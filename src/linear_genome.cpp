@@ -1,0 +1,405 @@
+#include "linear_genome.hpp"
+
+#include <iostream>
+#include <random>
+#include <ranges>
+#include <numeric>
+#include <algorithm>
+
+TFBS::TFBS(std::size_t gene_id, double weight, const Parameters &params) {
+  this->gene_id = gene_id;
+  this->weight = weight;
+  this->binding_affinity = params.init_binding_affinity;
+}
+
+double TFBS::random_weight(rng::RNG &rng) {
+  if (rng::uniform(rng) < 0.5) {
+    return 1.0;
+  } else {
+    return -1.0;
+  }
+}
+
+Gene::Gene(std::size_t id, const Parameters &params) {
+  std::vector<TFBS> tfbss;
+  tfbss.reserve(Gene::TFBS_RESERVE_SIZE);
+
+  this->id = id;
+  this->max_expr = params.init_max_expr;
+  this->decay_rate = params.init_decay_rate;
+  this->tfbss = tfbss;
+}
+
+LinearGenome LinearGenome::new_random(const Parameters &params, rng::RNG &rng) {
+  LinearGenome genome(0, 0, 0);
+
+  // Create list of all gene numbers in random order
+  std::vector<std::size_t> gene_ids_order(params.n_gene_types);
+  std::iota(gene_ids_order.begin(), gene_ids_order.end(), 0);
+  std::shuffle(gene_ids_order.begin(), gene_ids_order.end(), rng);
+
+  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
+
+  for (auto &gene_id : gene_ids_order) {
+    Gene new_gene(gene_id, params);
+
+    // is this correct Pjotr?
+    const auto rand_n_tfbs = 1 + (int)(rng::uniform(rng)*(2 * params.n_avg_initial_tfbs - 2.0));
+
+    for (std::size_t i = 0; i < rand_n_tfbs; i++) {
+      const std::size_t tfbs_gene_id = gene_dist(rng);
+      const double tfbs_weight = TFBS::random_weight(rng);
+      TFBS new_tfbs(tfbs_gene_id, tfbs_weight, params);
+      new_gene.tfbss.push_back(new_tfbs);
+      genome.n_tfbs += 1;
+      genome.length += 1;
+    }
+
+    genome.chromosome.push_back(new_gene);
+    genome.n_genes += 1;
+    genome.length += 1;
+  }
+
+  return genome;
+}
+
+void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
+  std::vector<GeneMutations> mutations;
+  mutations.reserve(this->n_genes);
+
+  for (const auto &gene : this->chromosome) {
+    GeneMutations gene_mutations(gene.tfbss.size());
+
+    this->generate_mutate_gene_and_tfbs(gene, gene_mutations, params, rng);
+
+    mutations.push_back(gene_mutations);
+  }
+
+  this->apply_mutations(mutations, params, rng);
+
+  this->mutate_tfbs_innovate(params, rng);
+}
+
+/**
+ * @brief Generate the mutations which will occur on a gene and its TFBSs. This
+ * does not apply the mutations, it just populates the `mutations' struct which
+ * will later be used to mutate the chromosome.
+ *
+ * @param gene Gene to generate mutations for (including its TFBSs)
+ * @param mutations Mutations object to save mutations in
+ * @param params Parameters
+ * @param rng Random number generator
+ */
+void LinearGenome::generate_mutate_gene_and_tfbs(
+  const Gene &gene,
+  GeneMutations &mutations,
+  const Parameters &params,
+  rng::RNG &rng
+) const {
+  // First generate mutations for the TFBSs of the gene
+  const std::array<std::tuple<double, MutationType>, 5> tfbs_mutations = {
+    std::make_tuple(params.prob_tfbs_weight_rev, MutationType::TFBSReverseWeight),
+    std::make_tuple(params.prob_tfbs_duplication, MutationType::TFBSDuplication),
+    std::make_tuple(params.prob_tfbs_deletion, MutationType::TFBSDeletion),
+    std::make_tuple(params.prob_tfbs_type_change, MutationType::TFBSChangeType),
+    std::make_tuple(
+      params.prob_tfbs_binding_aff_change,
+      MutationType::TFBSChangeBindingAffinity
+    ),
+  };
+
+  for (std::size_t i = 0; i < gene.tfbss.size(); i++) {
+    mutations.tfbs_mutations[i] = this->generate_mutation(tfbs_mutations, rng);
+  }
+
+  // Then generate a possible gene mutation
+  const std::array<std::tuple<double, MutationType>, 4> gene_mutations = {
+    std::make_tuple(params.prob_gene_duplication, MutationType::GeneDuplication),
+    std::make_tuple(params.prob_gene_deletion, MutationType::GeneDeletion),
+    std::make_tuple(
+     params.prob_gene_max_expr_change,
+     MutationType::GeneChangeMaxExpr
+    ),
+    std::make_tuple(
+     params.prob_gene_decay_change,
+     MutationType::GeneChangeDecayRate
+    ),
+  };
+
+  mutations.gene_mutation = this->generate_mutation(gene_mutations, rng);
+}
+
+/**
+ * @brief Generate a potential mutation from a list of possible mutations and their
+ * probability of occurring.
+ *
+ * @param mutations List of possible mutations
+ * @param rng Random number generator
+ * @return Optional mutation that occurs
+ */
+template <std::size_t N>
+std::optional<MutationType> LinearGenome::generate_mutation(
+  const std::array<std::tuple<double, MutationType>, N> &mutations,
+  rng::RNG &rng
+) const {
+  const double r = rng::uniform(rng);
+  double cum_prob = 0.0;
+
+  for (const auto &[prob, mutation_type] : mutations) {
+    if (r < cum_prob + prob) {
+      // Said mutation occurs, save it and exit function
+      return mutation_type;
+    } else {
+      cum_prob += prob;
+    }
+  }
+
+  return {};
+}
+
+/**
+ * @brief Apply the generated mutations on the chromosome.
+ *
+ * @param mutations Mutation object containing mutations to apply
+ * @param params Parameters
+ * @param rng Random number generator
+ */
+void LinearGenome::apply_mutations(
+  const std::vector<GeneMutations> &mutations,
+  const Parameters &params,
+  rng::RNG &rng
+) {
+  std::vector<std::size_t> deleted_genes;
+  std::vector<Gene> duplicated_genes;
+
+  deleted_genes.reserve(this->n_genes);
+  duplicated_genes.reserve(this->n_genes);
+
+  std::vector<std::size_t> deleted_tfbs;
+  std::vector<TFBS> duplicated_tfbs;
+
+  deleted_tfbs.reserve(Gene::TFBS_RESERVE_SIZE);
+  duplicated_tfbs.reserve(Gene::TFBS_RESERVE_SIZE);
+
+  for (std::size_t i = 0; i < mutations.size(); i++) {
+    auto &gene = this->chromosome[i];
+    const auto &gene_mutations = mutations[i];
+
+    if (auto gene_mutation = gene_mutations.gene_mutation) {
+      switch (*gene_mutation) {
+        case MutationType::GeneDuplication:
+          duplicated_genes.push_back(this->chromosome[i]);
+          break;
+        case MutationType::GeneDeletion:
+          deleted_genes.push_back(i);
+          break;
+        case MutationType::GeneChangeMaxExpr:
+          this->mutate_gene_max_expr(gene, params, rng);
+          break;
+        case MutationType::GeneChangeDecayRate:
+          this->mutate_gene_decay_rate(gene, params, rng);
+          break;
+        default:
+          // TFBS mutations irrelevant for gene mutation field
+          break;
+      }
+    }
+
+    deleted_tfbs.clear();
+
+    for (std::size_t j = 0; j < gene_mutations.tfbs_mutations.size(); j++) {
+      if (auto tfbs_mutation = gene_mutations.tfbs_mutations[j]) {
+        auto &tfbs = gene.tfbss[j];
+
+        switch (*tfbs_mutation) {
+          case MutationType::TFBSReverseWeight:
+            this->mutate_tfbs_weight_rev(tfbs, params);
+            break;
+          case MutationType::TFBSDuplication:
+            duplicated_tfbs.push_back(this->chromosome[i].tfbss[j]);
+            break;
+          case MutationType::TFBSDeletion:
+            deleted_tfbs.push_back(j);
+            break;
+          case MutationType::TFBSChangeType:
+            this->mutate_tfbs_type_change(tfbs, params, rng);
+            break;
+          case MutationType::TFBSChangeBindingAffinity:
+            this->mutate_tfbs_binding_aff_change(tfbs, params, rng);
+            break;
+          default:
+            // Gene mutations irrelevant for gene mutation field
+            break;
+        }
+      }
+    }
+
+    // Need to be sorted in descending order for deleting
+    std::sort(deleted_tfbs.begin(), deleted_tfbs.end(), [](const std::size_t &a, const std::size_t &b) {
+      return a > b;
+    });
+
+    this->mutate_tfbs_delete(gene, deleted_tfbs);
+  }
+
+    std::sort(deleted_genes.begin(), deleted_genes.end(), [](const std::size_t &a, const std::size_t &b) {
+      return a > b;
+    });
+
+    this->mutate_gene_delete(deleted_genes);
+
+    this->mutate_tfbs_duplicate(duplicated_tfbs, rng);
+
+    this->mutate_gene_duplicate(duplicated_genes, rng);
+
+    // Do we want mutations to occur on newly duplicated TFBS/genes in the same pass?
+    // In the current application this does not happen, but this implementation
+    // grants full control of this, so if desired it could be implemented.
+}
+
+void LinearGenome::mutate_gene_max_expr(Gene &gene, const Parameters &params, rng::RNG &rng) {
+  std::normal_distribution<double> normal(0.0, params.std_gene_max_expr);
+  double r = normal(rng);
+  gene.max_expr += r;
+
+  if (gene.max_expr > params.max_gene_max_expr) {
+    gene.max_expr = params.max_gene_max_expr;
+  } else if (gene.max_expr < params.min_gene_max_expr) {
+    gene.max_expr = params.min_gene_max_expr;
+  }
+}
+
+void LinearGenome::mutate_gene_decay_rate(Gene &gene, const Parameters &params, rng::RNG &rng) {
+  std::normal_distribution<double> normal(0.0, params.std_gene_decay);
+  double r = normal(rng);
+  gene.decay_rate += r;
+
+  if (gene.decay_rate > params.max_gene_decay) {
+    gene.decay_rate = params.max_gene_decay;
+  } else if (gene.decay_rate < params.min_gene_decay) {
+    gene.decay_rate = params.min_gene_decay;
+  }
+}
+
+void LinearGenome::mutate_tfbs_weight_rev(TFBS &tfbs, const Parameters &params) {
+  tfbs.weight = -tfbs.weight;
+}
+
+void LinearGenome::mutate_tfbs_type_change(TFBS &tfbs, const Parameters &params, rng::RNG &rng) {
+  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
+  tfbs.gene_id = gene_dist(rng);
+}
+
+void LinearGenome::mutate_tfbs_binding_aff_change(TFBS &tfbs, const Parameters &params, rng::RNG &rng) {
+  std::normal_distribution<double> normal(0.0, params.std_tfbs_binding_aff);
+  double r = normal(rng);
+  tfbs.binding_affinity += r;
+
+  if (tfbs.binding_affinity > params.max_tfbs_binding_aff) {
+    tfbs.binding_affinity = params.max_tfbs_binding_aff;
+  } else if (tfbs.binding_affinity < params.min_tfbs_binding_aff) {
+    tfbs.binding_affinity = params.min_tfbs_binding_aff;
+  }
+}
+
+void LinearGenome::mutate_tfbs_delete(
+  Gene &gene,
+  const std::vector<std::size_t> &deleted_tfbs
+) {
+  for (const auto &j : deleted_tfbs) {
+    gene.tfbss.erase(gene.tfbss.begin() + j);
+
+    this->n_tfbs -= 1;
+    this->length -= 1;
+  }
+}
+
+void LinearGenome::mutate_gene_delete(const std::vector<std::size_t> &deleted_genes) {
+  for (const auto &i : deleted_genes) {
+    std::size_t gene_n_tfbs = this->chromosome[i].tfbss.size();
+    this->chromosome.erase(this->chromosome.begin() + i);
+
+    this->n_genes -= 1;
+    this->n_tfbs -= gene_n_tfbs;
+    this->length -= 1 + gene_n_tfbs;
+  }
+}
+
+void LinearGenome::mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs, rng::RNG &rng) {
+  std::uniform_int_distribution<std::size_t> gene_dist(0, this->n_genes);
+
+  for (const auto &tfbs : duplicated_tfbs) {
+    const auto rand_gene = gene_dist(rng);
+    this->chromosome[rand_gene].tfbss.push_back(tfbs);
+
+    this->n_tfbs += 1;
+    this->length += 1;
+  }
+}
+
+void LinearGenome::mutate_gene_duplicate(std::vector<Gene> &duplicated_genes, rng::RNG &rng) {
+  std::uniform_int_distribution<std::size_t> chromosome_position_dist(0, this->n_genes + 1);
+
+  for (const auto &gene : duplicated_genes) {
+    const double gene_n_tfbs = gene.tfbss.size();
+    const std::size_t rand_position = chromosome_position_dist(rng);
+    this->chromosome.insert(this->chromosome.begin() + rand_position, gene);
+
+    this->n_genes += 1;
+    this->n_tfbs += gene_n_tfbs;
+    this->length += 1 + gene_n_tfbs;
+  }
+}
+
+void LinearGenome::mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng) {
+  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
+  std::uniform_int_distribution<std::size_t> genome_gene_dist(0, this->n_genes);
+
+  if (rng::uniform(rng) * this->length) {
+    const std::size_t tfbs_gene_id = gene_dist(rng);
+    const double tfbs_weight = TFBS::random_weight(rng);
+
+    TFBS new_tfbs(tfbs_gene_id, tfbs_weight, params);
+
+    const std::size_t rand_gene = genome_gene_dist(rng);
+
+    this->chromosome[rand_gene].tfbss.push_back(new_tfbs);
+
+    this->length += 1;
+    this->n_tfbs += 1;
+  }
+}
+
+// Functions for printing the linear genome
+std::ostream& operator<<(std::ostream &out, const TFBS &tfbs) {
+    out << "TFBS(" << tfbs.gene_id << ")";
+
+    return out;
+}
+
+std::ostream& operator<<(std::ostream &out, const Gene &gene) {
+    for (const auto &tfbs : gene.tfbss) {
+      out << tfbs << " ";
+    }
+
+    out << "Gene(" << gene.id << ")";
+
+    return out;
+}
+
+std::ostream& operator<<(std::ostream &out, const LinearGenome &genome) {
+    out << "chromosome: ";
+
+    for (const auto &gene : genome.chromosome) {
+      out << gene << " ";
+    }
+
+    out << ", ";
+    out << "n_genes: " << genome.n_genes;
+    out << ", ";
+    out << "n_tfbs: " << genome.n_tfbs;
+    out << ", ";
+    out << "length: " << genome.length;
+
+    return out;
+}

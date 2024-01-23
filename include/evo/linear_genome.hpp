@@ -1,0 +1,113 @@
+#ifndef _LINEAR_GENOME
+#define _LINEAR_GENOME
+
+#include <array>
+#include <optional>
+#include <vector>
+#include <cstddef>
+
+#include "parameters.hpp"
+#include "rng.hpp"
+
+enum MutationType : unsigned short;
+struct GeneMutations;
+
+struct TFBS {
+  std::size_t gene_id;
+  double weight;
+  double binding_affinity;
+
+  TFBS(std::size_t gene_id, double weight, double binding_affinity)
+    : gene_id(gene_id), weight(weight), binding_affinity(binding_affinity) {};
+  TFBS(std::size_t gene_id, double weight, const Parameters &params);
+
+  friend std::ostream& operator<<(std::ostream& out, const TFBS &tfbs);
+
+  static double random_weight(rng::RNG &rng);
+};
+
+struct Gene {
+  std::size_t id;
+  double max_expr;
+  double decay_rate;
+  std::vector<TFBS> tfbss;
+
+  Gene(std::size_t id, double max_expr, double decay_rate, std::vector<TFBS> tfbss)
+    : id(id), max_expr(max_expr), decay_rate(decay_rate), tfbss(tfbss) {};
+  Gene(std::size_t id, const Parameters &params);
+
+  friend std::ostream& operator<<(std::ostream& out, const Gene &gene);
+
+  static const std::size_t TFBS_RESERVE_SIZE = 20;
+};
+
+struct LinearGenome {
+  std::vector<Gene> chromosome;
+  std::size_t n_genes;
+  std::size_t n_tfbs;
+  std::size_t length;
+
+  LinearGenome(std::size_t n_genes, std::size_t n_tfbs, std::size_t length)
+    : n_genes(n_genes), n_tfbs(n_tfbs), length(length) {};
+
+  void mutate(const Parameters &params, rng::RNG &rng);
+  static LinearGenome new_random(const Parameters &params, rng::RNG &rng);
+
+  friend std::ostream& operator<<(std::ostream& out, const LinearGenome &genome);
+
+private:
+  void generate_mutate_gene_and_tfbs(
+    const Gene &gene,
+    GeneMutations &mutations,
+    const Parameters &params,
+    rng::RNG &rng
+  ) const;
+  template <std::size_t N>
+  std::optional<MutationType> generate_mutation(
+    const std::array<std::tuple<double, MutationType>, N> &mutations,
+    rng::RNG &rng
+  ) const;
+  void apply_mutations(
+    const std::vector<GeneMutations> &mutations,
+    const Parameters &params,
+    rng::RNG &rng
+  );
+
+  void mutate_gene_max_expr(Gene &gene, const Parameters &params, rng::RNG &rng);
+  void mutate_gene_decay_rate(Gene &gene, const Parameters &params, rng::RNG &rng);
+  void mutate_tfbs_weight_rev(TFBS &tfbs, const Parameters &params);
+  void mutate_tfbs_type_change(TFBS &tfbs, const Parameters &params, rng::RNG &rng);
+  void mutate_tfbs_binding_aff_change(TFBS &tfbs, const Parameters &params, rng::RNG &rng);
+  void mutate_tfbs_delete(Gene &gene, const std::vector<std::size_t> &deleted_tfbs);
+  void mutate_gene_delete(const std::vector<std::size_t> &deleted_genes);
+  void mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs, rng::RNG &rng);
+  void mutate_gene_duplicate(std::vector<Gene> &duplicated_genes, rng::RNG &rng);
+  void mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
+};
+
+enum MutationType : unsigned short {
+    GeneDuplication,
+    GeneDeletion,
+    GeneChangeMaxExpr,
+    GeneChangeDecayRate,
+
+    TFBSReverseWeight,
+    TFBSDuplication,
+    TFBSDeletion,
+    TFBSChangeType,
+    TFBSChangeBindingAffinity,
+};
+
+struct GeneMutations {
+  std::optional<MutationType> gene_mutation;
+  std::vector<std::optional<MutationType>> tfbs_mutations;
+
+  GeneMutations(std::size_t n_tfbs) {
+    this->gene_mutation = std::nullopt;
+
+    std::vector<std::optional<MutationType>> tfbs_mutations(n_tfbs);
+    this->tfbs_mutations = tfbs_mutations;
+  }
+};
+
+#endif // !LINEAR_GENOME
