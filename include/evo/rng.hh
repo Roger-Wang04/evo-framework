@@ -1,5 +1,4 @@
-#ifndef _RNG
-#define _RNG
+#pragma once
 
 #include <cstdint>
 #include <random>
@@ -11,5 +10,3 @@ extern std::uniform_real_distribution<double> uniform;
 
 RNG init_seeded_rng(std::uint64_t seed);
 }
-
-#endif // !RNG

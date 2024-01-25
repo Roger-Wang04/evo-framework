@@ -15,4 +15,18 @@ set(CMAKE_CXX_STANDARD 20)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_subdirectory(src)
+# Main library
+set(EVO_SRC_DIR "${PROJECT_SOURCE_DIR}/src/evo")
+set(EVO_LIB_SOURCES
+  "${EVO_SRC_DIR}/linear_genome.cc"
+  "${EVO_SRC_DIR}/rng.cc"
+)
+add_library(evo_lib ${EVO_LIB_SOURCES})
+target_include_directories(evo_lib PRIVATE "${PROJECT_SOURCE_DIR}/include/evo")
+
+# Main executable
+add_executable(evo "${EVO_SRC_DIR}/main.cc" ${EVO_LIB_SOURCES})
+target_include_directories(evo PRIVATE "${PROJECT_SOURCE_DIR}/include/evo")
+target_link_libraries(evo PRIVATE evo_lib)
+
+add_subdirectory(tests)

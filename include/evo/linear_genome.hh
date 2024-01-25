@@ -1,13 +1,13 @@
-#ifndef _LINEAR_GENOME
-#define _LINEAR_GENOME
+#pragma once
 
 #include <array>
 #include <optional>
 #include <vector>
 #include <cstddef>
 
-#include "parameters.hpp"
-#include "rng.hpp"
+#include "parameters.hh"
+#include "rng.hh"
+#include "gpm.hh"
 
 enum MutationType : unsigned short;
 struct GeneMutations;
@@ -41,21 +41,20 @@ struct Gene {
   static const std::size_t TFBS_RESERVE_SIZE = 20;
 };
 
-struct LinearGenome {
+struct LinearGenome : public EvolvableGenotype {
   std::vector<Gene> chromosome;
   std::size_t n_genes;
   std::size_t n_tfbs;
   std::size_t length;
 
-  LinearGenome(std::size_t n_genes, std::size_t n_tfbs, std::size_t length)
-    : n_genes(n_genes), n_tfbs(n_tfbs), length(length) {};
+  LinearGenome() : n_genes(0), n_tfbs(0), length(0) {};
 
   void mutate(const Parameters &params, rng::RNG &rng);
-  static LinearGenome new_random(const Parameters &params, rng::RNG &rng);
+  void init_random(const Parameters &params, rng::RNG &rng);
 
   friend std::ostream& operator<<(std::ostream& out, const LinearGenome &genome);
 
-private:
+  std::vector<GeneMutations> generate_mutations(const Parameters &params, rng::RNG &rng) const;
   void generate_mutate_gene_and_tfbs(
     const Gene &gene,
     GeneMutations &mutations,
@@ -73,6 +72,7 @@ private:
     rng::RNG &rng
   );
 
+private:
   void mutate_gene_max_expr(Gene &gene, const Parameters &params, rng::RNG &rng);
   void mutate_gene_decay_rate(Gene &gene, const Parameters &params, rng::RNG &rng);
   void mutate_tfbs_weight_rev(TFBS &tfbs, const Parameters &params);
@@ -103,11 +103,9 @@ struct GeneMutations {
   std::vector<std::optional<MutationType>> tfbs_mutations;
 
   GeneMutations(std::size_t n_tfbs) {
-    this->gene_mutation = std::nullopt;
+    this->gene_mutation = {};
 
     std::vector<std::optional<MutationType>> tfbs_mutations(n_tfbs);
     this->tfbs_mutations = tfbs_mutations;
   }
 };
-
-#endif // !LINEAR_GENOME

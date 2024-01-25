@@ -1,4 +1,4 @@
-#include "linear_genome.hpp"
+#include "linear_genome.hh"
 
 #include <iostream>
 #include <random>
@@ -12,6 +12,12 @@ TFBS::TFBS(std::size_t gene_id, double weight, const Parameters &params) {
   this->binding_affinity = params.init_binding_affinity;
 }
 
+/**
+ * @brief Generate a random TFBS weight.
+ *
+ * @param rng Random number generator
+ * @return Random TFBS weight (-1.0 or 1.0)
+ */
 double TFBS::random_weight(rng::RNG &rng) {
   if (rng::uniform(rng) < 0.5) {
     return 1.0;
@@ -30,40 +36,61 @@ Gene::Gene(std::size_t id, const Parameters &params) {
   this->tfbss = tfbss;
 }
 
-LinearGenome LinearGenome::new_random(const Parameters &params, rng::RNG &rng) {
-  LinearGenome genome(0, 0, 0);
+void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
+  this->length = 0;
+  this->n_genes = 0;
+  this->n_tfbs = 0;
 
-  // Create list of all gene numbers in random order
+  // Create list of all gene numbers in random order so that genes appear in
+  // random order in the genome
   std::vector<std::size_t> gene_ids_order(params.n_gene_types);
   std::iota(gene_ids_order.begin(), gene_ids_order.end(), 0);
   std::shuffle(gene_ids_order.begin(), gene_ids_order.end(), rng);
 
+  // Discrete uniform distribution used for sampling the gene type of TFBSs
   std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
+
+  // Discrete uniform distribution with mean n_avg_initial_tfbs with a = 1 gives
+  // b = 2*n_avg_initial_tfbs - 1. Used for determining the random initial number
+  // of TFBSs for a gene
+  std::uniform_int_distribution<std::size_t> n_tfbs_dist(1, 2*params.n_avg_initial_tfbs - 1);
 
   for (auto &gene_id : gene_ids_order) {
     Gene new_gene(gene_id, params);
 
-    // is this correct Pjotr?
-    const auto rand_n_tfbs = 1 + (int)(rng::uniform(rng)*(2 * params.n_avg_initial_tfbs - 2.0));
+    const auto rand_n_tfbs = n_tfbs_dist(rng);
 
+    // Create random TFBSs for the gene
     for (std::size_t i = 0; i < rand_n_tfbs; i++) {
       const std::size_t tfbs_gene_id = gene_dist(rng);
       const double tfbs_weight = TFBS::random_weight(rng);
       TFBS new_tfbs(tfbs_gene_id, tfbs_weight, params);
       new_gene.tfbss.push_back(new_tfbs);
-      genome.n_tfbs += 1;
-      genome.length += 1;
+      this->n_tfbs += 1;
+      this->length += 1;
     }
 
-    genome.chromosome.push_back(new_gene);
-    genome.n_genes += 1;
-    genome.length += 1;
+    this->chromosome.push_back(new_gene);
+    this->n_genes += 1;
+    this->length += 1;
   }
-
-  return genome;
 }
 
 void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
+  std::vector<GeneMutations> mutations = this->generate_mutations(params, rng);
+
+  this->apply_mutations(mutations, params, rng);
+}
+
+/**
+ * @brief Generate the mutations which will occur on the genome. This
+ * does not apply the mutations, it just populates the `mutations' struct which
+ * will later be used to mutate the chromosome.
+ *
+ * @param params Parameters
+ * @param rng Random number generator
+ */
+std::vector<GeneMutations> LinearGenome::generate_mutations(const Parameters &params, rng::RNG &rng) const {
   std::vector<GeneMutations> mutations;
   mutations.reserve(this->n_genes);
 
@@ -75,15 +102,11 @@ void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
     mutations.push_back(gene_mutations);
   }
 
-  this->apply_mutations(mutations, params, rng);
-
-  this->mutate_tfbs_innovate(params, rng);
+  return mutations;
 }
 
 /**
- * @brief Generate the mutations which will occur on a gene and its TFBSs. This
- * does not apply the mutations, it just populates the `mutations' struct which
- * will later be used to mutate the chromosome.
+ * @brief Generate the mutations which will occur on a gene and its TFBSs.
  *
  * @param gene Gene to generate mutations for (including its TFBSs)
  * @param mutations Mutations object to save mutations in
@@ -188,7 +211,7 @@ void LinearGenome::apply_mutations(
     if (auto gene_mutation = gene_mutations.gene_mutation) {
       switch (*gene_mutation) {
         case MutationType::GeneDuplication:
-          duplicated_genes.push_back(this->chromosome[i]);
+          duplicated_genes.push_back(gene);
           break;
         case MutationType::GeneDeletion:
           deleted_genes.push_back(i);
@@ -216,7 +239,7 @@ void LinearGenome::apply_mutations(
             this->mutate_tfbs_weight_rev(tfbs, params);
             break;
           case MutationType::TFBSDuplication:
-            duplicated_tfbs.push_back(this->chromosome[i].tfbss[j]);
+            duplicated_tfbs.push_back(tfbs);
             break;
           case MutationType::TFBSDeletion:
             deleted_tfbs.push_back(j);
@@ -242,19 +265,23 @@ void LinearGenome::apply_mutations(
     this->mutate_tfbs_delete(gene, deleted_tfbs);
   }
 
-    std::sort(deleted_genes.begin(), deleted_genes.end(), [](const std::size_t &a, const std::size_t &b) {
-      return a > b;
-    });
+  std::sort(deleted_genes.begin(), deleted_genes.end(), [](const std::size_t &a, const std::size_t &b) {
+    return a > b;
+  });
 
-    this->mutate_gene_delete(deleted_genes);
+  // We process deletions, duplicates, and TFBS innovations at the end as they
+  // change the structue of the genome
+  this->mutate_gene_delete(deleted_genes);
 
-    this->mutate_tfbs_duplicate(duplicated_tfbs, rng);
+  this->mutate_gene_duplicate(duplicated_genes, rng);
 
-    this->mutate_gene_duplicate(duplicated_genes, rng);
+  this->mutate_tfbs_duplicate(duplicated_tfbs, rng);
 
-    // Do we want mutations to occur on newly duplicated TFBS/genes in the same pass?
-    // In the current application this does not happen, but this implementation
-    // grants full control of this, so if desired it could be implemented.
+  this->mutate_tfbs_innovate(params, rng);
+
+  // Do we want mutations to occur on newly duplicated TFBS/genes in the same pass?
+  // In the current application this does not happen, but this implementation
+  // grants full control of this, so if desired it could be implemented.
 }
 
 void LinearGenome::mutate_gene_max_expr(Gene &gene, const Parameters &params, rng::RNG &rng) {
@@ -355,7 +382,7 @@ void LinearGenome::mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng)
   std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
   std::uniform_int_distribution<std::size_t> genome_gene_dist(0, this->n_genes);
 
-  if (rng::uniform(rng) * this->length) {
+  if (rng::uniform(rng) < params.prob_tfbs_innovation * (double)this->length) {
     const std::size_t tfbs_gene_id = gene_dist(rng);
     const double tfbs_weight = TFBS::random_weight(rng);
 
@@ -372,34 +399,34 @@ void LinearGenome::mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng)
 
 // Functions for printing the linear genome
 std::ostream& operator<<(std::ostream &out, const TFBS &tfbs) {
-    out << "TFBS(" << tfbs.gene_id << ")";
+  out << "TFBS(" << tfbs.gene_id << ")";
 
-    return out;
+  return out;
 }
 
 std::ostream& operator<<(std::ostream &out, const Gene &gene) {
-    for (const auto &tfbs : gene.tfbss) {
-      out << tfbs << " ";
-    }
+  for (const auto &tfbs : gene.tfbss) {
+    out << tfbs << " ";
+  }
 
-    out << "Gene(" << gene.id << ")";
+  out << "Gene(" << gene.id << ")";
 
-    return out;
+  return out;
 }
 
 std::ostream& operator<<(std::ostream &out, const LinearGenome &genome) {
-    out << "chromosome: ";
+  out << "chromosome: ";
 
-    for (const auto &gene : genome.chromosome) {
-      out << gene << " ";
-    }
+  for (const auto &gene : genome.chromosome) {
+    out << gene << " ";
+  }
 
-    out << ", ";
-    out << "n_genes: " << genome.n_genes;
-    out << ", ";
-    out << "n_tfbs: " << genome.n_tfbs;
-    out << ", ";
-    out << "length: " << genome.length;
+  out << ", ";
+  out << "n_genes: " << genome.n_genes;
+  out << ", ";
+  out << "n_tfbs: " << genome.n_tfbs;
+  out << ", ";
+  out << "length: " << genome.length;
 
-    return out;
+  return out;
 }

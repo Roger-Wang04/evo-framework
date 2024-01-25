@@ -1,4 +1,4 @@
-#include "rng.hpp"
+#include "rng.hh"
 
 namespace rng {
 std::uniform_real_distribution<double> uniform(0.0, 1.0);
