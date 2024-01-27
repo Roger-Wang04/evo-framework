@@ -1,10 +1,30 @@
 #pragma once
 
 #include <cstddef>
+#include <unordered_set>
 
 struct Parameters {
+  // Evolutionary parameters
+  std::size_t pop_size;
+  std::size_t n_generations;
+  std::size_t freq_save_data;
+
+  // Development parameters
+  std::size_t n_dev_steps;
+  std::size_t fitness_n_dev_steps;
+  std::size_t n_dev_cells;
+  double diffusion_coeff;
+  double protein_decay;
+
+  // Integration
+  double dt;
+
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
+  std::size_t n_diff_gene_types;
+  std::size_t n_signal_gene_types;
+  std::unordered_set<std::size_t> phenotype_gene_ids;
+  std::unordered_set<std::size_t> morphogen_gene_ids;
   std::size_t n_avg_initial_tfbs;
   double init_max_expr;
   double init_decay_rate;
@@ -39,7 +59,26 @@ struct Parameters {
 };
 
 inline Parameters::Parameters() {
+  // Evolutionary parameters
+  this->pop_size = 1000;
+  this->n_generations = 100;
+  this->freq_save_data = 10;
+
+  // Development parameters
+  this->n_dev_steps = 700;
+  this->fitness_n_dev_steps = 200;
+  this->n_dev_cells = 320;
+  this->diffusion_coeff = 1.0;
+  this->protein_decay = 0.2;
+
+  // Integration
+  this->dt = 0.1;
+
   this->n_gene_types = 12;
+  this->n_diff_gene_types = 3;
+  this->n_signal_gene_types = 3;
+  this->phenotype_gene_ids = {7, 8};
+  this->morphogen_gene_ids = {0};
   this->n_avg_initial_tfbs = 2;
   this->init_max_expr = 25.0;
   this->init_decay_rate = 0.2;

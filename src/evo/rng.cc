@@ -1,9 +1,26 @@
-#include "rng.hh"
+#include "evo/rng.hh"
 
 namespace rng {
 std::uniform_real_distribution<double> uniform(0.0, 1.0);
 
 RNG init_seeded_rng(std::uint64_t seed) {
   return RNG(seed);
+}
+
+std::vector<RNG> init_parallel_rngs(std::size_t n_threads, std::uint64_t seed) {
+  // First RNG without jump
+  RNG rng(seed);
+
+  std::vector<RNG> rngs = {rng};
+
+  // Other n_threads RNGs jump 2^128 calls from the previous rng. Note that we initialize
+  // n_threads + 1 RNGs, one for the main thread and one for each child thread.
+  for (std::size_t i = 1; i < n_threads + 1; i++) {
+      RNG rng_i = rngs[i - 1];
+      rng_i.jump();
+      rngs.push_back(rng_i);
+  }
+
+  return rngs;
 }
 }

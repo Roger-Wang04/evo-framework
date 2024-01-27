@@ -14,12 +14,13 @@ enable_testing()
 add_executable(
   test
   linear_genome_test.cc
+  grn_test.cc
 )
 target_link_libraries(
   test
   GTest::gtest_main evo_lib
 )
-target_include_directories(test PRIVATE "${PROJECT_SOURCE_DIR}/include/evo")
+target_include_directories(test PRIVATE "${PROJECT_SOURCE_DIR}/include")
 
 include(GoogleTest)
 gtest_discover_tests(test)

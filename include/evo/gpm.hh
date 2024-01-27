@@ -1,8 +1,11 @@
 #pragma once
 
+#include <type_traits>
+
 #include "rng.hh"
 #include "parameters.hh"
 
+namespace gpm {
 class EvolvableGenotype {
 public:
   /**
@@ -11,7 +14,6 @@ public:
    *
    * @param params Parameters
    * @param rng Random number generator
-   * @return New genotype
    */
   virtual void init_random(const Parameters &params, rng::RNG &rng) = 0;
 
@@ -25,36 +27,40 @@ public:
   virtual void mutate(const Parameters &params, rng::RNG &rng) = 0;
 };
 
+template<class G> requires std::is_base_of_v<EvolvableGenotype, G>
 class Phenotype {
 public:
+  double fitness;
+
   /**
    * @brief Initialize a new phenotype.
    *
    * @param params Parameters
    */
-  void init(const Parameters &params);
+  virtual void init(const Parameters &params) = 0;
 
   /**
-   * @brief Map the genotype to its phenotype. This is called during evaluation before
-   * determining the fitness.
+   * @brief Map the genotype to its phenotype. This is called during evaluation
+   * before determining the fitness.
    *
    * @param genotype Genotype of an individual
    * @param params Parameters
    * @param rng Randon number generator
    */
-  void from_genotype(EvolvableGenotype &genotype, const Parameters &params, rng::RNG &rng);
+  virtual void from_genotype(
+    const G &genotype,
+    const Parameters &params,
+    rng::RNG &rng
+  ) = 0;
 
   /**
    * @brief Calculate the fitness of an individual based on its phenotype.
    *
    * @param params Parameters
    */
-  void determine_fitness(const Parameters &params);
-
-  /**
-   * @brief Get the phenotype's fitness.
-   *
-   * @return Fitness of the phenotype
-   */
-  double get_fitness();
+  virtual void determine_fitness(const Parameters &params) = 0;
 };
+
+template<class G, class P>
+concept GPM = std::is_base_of_v<EvolvableGenotype, G> && std::is_base_of_v<Phenotype<G>, P>;
+}

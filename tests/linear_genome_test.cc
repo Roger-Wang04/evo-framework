@@ -1,8 +1,8 @@
-#include "linear_genome.hh"
+#include "evo/genotypes/linear_genome.hh"
 
 #include <gtest/gtest.h>
 
-auto RNG = rng::init_seeded_rng(11);
+rng::RNG RNG = rng::init_seeded_rng(11);
 
 void test_genome_statistics_correct(const LinearGenome &genome) {
   std::size_t n_genes = 0;
@@ -42,7 +42,7 @@ TEST(LinearGenome, AverageTFBSRandomInitalisation) {
 
   double cum_avg_n_tfbs = 0;
 
-  const std::size_t REPETITIONS = 10000;
+  const std::size_t REPETITIONS = 50000;
 
   for (std::size_t i = 0; i < REPETITIONS; i++) {
     LinearGenome genome;

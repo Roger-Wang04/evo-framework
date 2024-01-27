@@ -5,9 +5,9 @@
 #include <vector>
 #include <cstddef>
 
-#include "parameters.hh"
-#include "rng.hh"
-#include "gpm.hh"
+#include "evo/parameters.hh"
+#include "evo/rng.hh"
+#include "evo/gpm.hh"
 
 enum MutationType : unsigned short;
 struct GeneMutations;
@@ -41,13 +41,15 @@ struct Gene {
   static const std::size_t TFBS_RESERVE_SIZE = 20;
 };
 
-struct LinearGenome : public EvolvableGenotype {
+class LinearGenome : public gpm::EvolvableGenotype {
+public:
   std::vector<Gene> chromosome;
   std::size_t n_genes;
   std::size_t n_tfbs;
   std::size_t length;
 
   LinearGenome() : n_genes(0), n_tfbs(0), length(0) {};
+  LinearGenome(std::vector<Gene> chromosome);
 
   void mutate(const Parameters &params, rng::RNG &rng);
   void init_random(const Parameters &params, rng::RNG &rng);

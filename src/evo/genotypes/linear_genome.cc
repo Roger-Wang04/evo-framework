@@ -1,4 +1,4 @@
-#include "linear_genome.hh"
+#include "evo/genotypes/linear_genome.hh"
 
 #include <iostream>
 #include <random>
@@ -36,6 +36,15 @@ Gene::Gene(std::size_t id, const Parameters &params) {
   this->tfbss = tfbss;
 }
 
+LinearGenome::LinearGenome(std::vector<Gene> chromosome) {
+  this->chromosome = chromosome;
+  this->n_genes = this->chromosome.size();
+
+  for (const auto &gene : this->chromosome) {
+    this->n_tfbs += gene.tfbss.size();
+  }
+}
+
 void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
   this->length = 0;
   this->n_genes = 0;
@@ -55,7 +64,7 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
   // of TFBSs for a gene
   std::uniform_int_distribution<std::size_t> n_tfbs_dist(1, 2*params.n_avg_initial_tfbs - 1);
 
-  for (auto &gene_id : gene_ids_order) {
+  for (const auto &gene_id : gene_ids_order) {
     Gene new_gene(gene_id, params);
 
     const auto rand_n_tfbs = n_tfbs_dist(rng);
@@ -204,6 +213,8 @@ void LinearGenome::apply_mutations(
   deleted_tfbs.reserve(Gene::TFBS_RESERVE_SIZE);
   duplicated_tfbs.reserve(Gene::TFBS_RESERVE_SIZE);
 
+  const std::size_t n_mutations = mutations.size();
+
   for (std::size_t i = 0; i < mutations.size(); i++) {
     auto &gene = this->chromosome[i];
     const auto &gene_mutations = mutations[i];
@@ -334,6 +345,9 @@ void LinearGenome::mutate_tfbs_delete(
   const std::vector<std::size_t> &deleted_tfbs
 ) {
   for (const auto &j : deleted_tfbs) {
+    // Note that we can erase while iterating because we ensure that the indices
+    // are sorted in descendent order such that the indices don't change when we remove
+    // an item
     gene.tfbss.erase(gene.tfbss.begin() + j);
 
     this->n_tfbs -= 1;
@@ -382,7 +396,9 @@ void LinearGenome::mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng)
   std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
   std::uniform_int_distribution<std::size_t> genome_gene_dist(0, this->n_genes);
 
-  if (rng::uniform(rng) < params.prob_tfbs_innovation * (double)this->length) {
+  double tfbs_innovate_prob = params.prob_tfbs_innovation * (double)this->length;
+
+  if (rng::uniform(rng) < tfbs_innovate_prob) {
     const std::size_t tfbs_gene_id = gene_dist(rng);
     const double tfbs_weight = TFBS::random_weight(rng);
 
