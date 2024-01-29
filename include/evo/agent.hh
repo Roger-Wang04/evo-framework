@@ -33,10 +33,8 @@ Agent<G, P>::Agent(std::size_t id, const Parameters &params, rng::RNG &rng) {
   this->ancestor = -1;
   this->fitness = -1.0;
 
-  this->genotype = G();
   this->genotype.init_random(params, rng);
 
-  this->phenotype = P();
   this->phenotype.init(params);
 }
 
@@ -52,12 +50,12 @@ Agent<G, P>::Agent(std::size_t id, const Parameters &params, rng::RNG &rng) {
 template<class G, class P> requires gpm::GPM<G, P>
 Agent<G, P>::Agent(std::size_t id, const Parameters &params, const Agent<G, P> &parent) {
   this->id = id;
-  this->parent_id = -1;
+  this->parent_id = parent.id;
   this->ancestor = parent.ancestor;
   this->fitness = -1.0;
   this->genotype = parent.genotype;
 
   // Reset phenotype --- recalculated for new genotype in next generation
-  this->phenotype = P();
+  this->phenotype = std::move(P());
   this->phenotype.init(params);
 }

@@ -10,6 +10,7 @@ template<class G, class P> requires gpm::GPM<G, P>
 class Population {
 public:
   std::size_t generation;
+  std::vector<Agent<G, P>> new_agents;
   std::vector<Agent<G, P>> agents;
   std::map<std::size_t, std::size_t> ancestors;
 
@@ -19,10 +20,12 @@ public:
   void init_thread_pool_and_rngs(std::size_t n_threads, std::size_t seed);
   void init_random_population(const Parameters &params);
   Aggregate<double> evaluate_agents_parallel(const Parameters &params);
+  void selection(const Parameters &params);
+  void mutate(const Parameters &params);
+  void next_generation();
 
 private:
   BS::thread_pool pool;
-  std::vector<Agent<G, P>> new_agents;
 };
 
 #include "population.ipp"

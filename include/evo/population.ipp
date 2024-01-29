@@ -4,7 +4,9 @@
 #include "evo/population.hh"
 #include "evo/rng.hh"
 #include "thirdparty/BS_thread_pool.hpp"
+
 #include <iostream>
+#include <iterator>
 
 thread_local rng::RNG thread_rng;
 
@@ -42,13 +44,13 @@ template<class G, class P> requires gpm::GPM<G, P>
 void Population<G, P>::init_random_population(const Parameters &params) {
   for (std::size_t i = 0; i < params.pop_size; i++) {
     Agent<G, P> random_agent(i, params, thread_rng);
-    this->agents.push_back(random_agent);
+    this->agents.push_back(std::move(random_agent));
   }
 }
 
 template<class G, class P> requires gpm::GPM<G, P>
 Aggregate<double> Population<G, P>::evaluate_agents_parallel(const Parameters &params) {
-  BS::multi_future<double> futures = this->pool.submit_sequence(std::size_t{0}, this->agents.size(), [&](const unsigned long i) {
+  BS::multi_future<double> futures = this->pool.submit_sequence(std::size_t{0}, params.pop_size, [&](const std::size_t i) {
     Agent<G, P> &agent = this->agents[i];
 
     agent.phenotype.from_genotype(agent.genotype, params, thread_rng);
@@ -60,4 +62,54 @@ Aggregate<double> Population<G, P>::evaluate_agents_parallel(const Parameters &p
   std::vector<double> fitness_data = futures.get();
 
   return Aggregate(fitness_data);
+}
+
+template<class G, class P> requires gpm::GPM<G, P>
+void Population<G, P>::selection(const Parameters &params) {
+  // Sum of all agent's fitness, to be used in proportional selection
+  const double sum_fit = std::accumulate(
+    this->agents.begin(),
+    this->agents.end(),
+    0.0,
+    [](double accum, Agent<G, P> &agent) {
+      return accum + agent.fitness;
+    }
+  );
+
+  // Proportional selection
+  for (std::size_t i = 0; i < params.pop_size; i++) {
+    const double r = rng::uniform(thread_rng) * sum_fit;
+    double cum_fit = 0.0;
+
+    for (const auto &agent : this->agents) {
+      cum_fit += agent.phenotype.fitness;
+
+      if (cum_fit >= r) {
+        Agent<G, P> progeny(this->largest_id, params, agent);
+        this->new_agents.push_back(std::move(progeny));
+        this->largest_id += 1;
+
+        break;
+      }
+    }
+  }
+}
+
+template<class G, class P> requires gpm::GPM<G, P>
+void Population<G, P>::mutate(const Parameters &params) {
+  for (Agent<G, P> &new_agent : this->new_agents) {
+    this->pool.detach_task([&new_agent, &params] {
+      new_agent.genotype.mutate(params, thread_rng);
+    });
+  }
+
+  this->pool.wait();
+}
+
+template<class G, class P> requires gpm::GPM<G, P>
+void Population<G, P>::next_generation() {
+  // Move mutated population into new population
+  this->agents = std::move(this->new_agents);
+  this->new_agents.reserve(this->agents.size());
+  this->generation += 1;
 }

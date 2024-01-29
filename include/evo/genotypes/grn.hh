@@ -17,7 +17,7 @@ struct Edge {
   double weight;
   double binding_affinity;
   double binding_affinity2;
-  const Vertex &vertex_from;
+  Vertex vertex_from;
   bool in_use;
 };
 

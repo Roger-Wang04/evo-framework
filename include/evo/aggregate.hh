@@ -8,6 +8,7 @@ struct Aggregate {
     double stddev;
     double count;
     T max;
+    std::size_t max_idx;
     T min;
 
     Aggregate(std::vector<T> data);
@@ -22,12 +23,15 @@ Aggregate<T>::Aggregate(std::vector<T> data) {
   T sum;
   T sum2;
 
-  for (const auto &d : data) {
+  for (std::size_t i = 0; i < data.size(); i++) {
+    const auto &d = data[i];
+
     sum += d;
     sum2 += d * d;
 
     if (d > this->max) {
       this->max = d;
+      this->max_idx = i;
     }
 
     if (d < this->min) {

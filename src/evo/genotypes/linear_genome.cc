@@ -367,7 +367,7 @@ void LinearGenome::mutate_gene_delete(const std::vector<std::size_t> &deleted_ge
 }
 
 void LinearGenome::mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs, rng::RNG &rng) {
-  std::uniform_int_distribution<std::size_t> gene_dist(0, this->n_genes);
+  std::uniform_int_distribution<std::size_t> gene_dist(0, this->chromosome.size() - 1);
 
   for (const auto &tfbs : duplicated_tfbs) {
     const auto rand_gene = gene_dist(rng);
@@ -379,12 +379,13 @@ void LinearGenome::mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs, rng
 }
 
 void LinearGenome::mutate_gene_duplicate(std::vector<Gene> &duplicated_genes, rng::RNG &rng) {
-  std::uniform_int_distribution<std::size_t> chromosome_position_dist(0, this->n_genes + 1);
-
   for (const auto &gene : duplicated_genes) {
-    const double gene_n_tfbs = gene.tfbss.size();
+    std::uniform_int_distribution<std::size_t> chromosome_position_dist(0, this->chromosome.size());
     const std::size_t rand_position = chromosome_position_dist(rng);
+
     this->chromosome.insert(this->chromosome.begin() + rand_position, gene);
+
+    const double gene_n_tfbs = gene.tfbss.size();
 
     this->n_genes += 1;
     this->n_tfbs += gene_n_tfbs;
@@ -394,7 +395,7 @@ void LinearGenome::mutate_gene_duplicate(std::vector<Gene> &duplicated_genes, rn
 
 void LinearGenome::mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng) {
   std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
-  std::uniform_int_distribution<std::size_t> genome_gene_dist(0, this->n_genes);
+  std::uniform_int_distribution<std::size_t> genome_gene_dist(0, this->chromosome.size() - 1);
 
   double tfbs_innovate_prob = params.prob_tfbs_innovation * (double)this->length;
 
