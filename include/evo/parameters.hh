@@ -68,7 +68,7 @@ inline Parameters::Parameters() {
   this->n_dev_steps = 700;
   this->fitness_n_dev_steps = 200;
   this->n_dev_cells = 320;
-  this->diffusion_coeff = 1.0;
+  this->diffusion_coeff = 5.0;
   this->protein_decay = 0.2;
 
   // Integration

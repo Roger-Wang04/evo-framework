@@ -1,7 +1,22 @@
 #include "evo/rng.hh"
 
+#include <loguru.hpp>
+#include <chrono>
+
 namespace rng {
 std::uniform_real_distribution<double> uniform(0.0, 1.0);
+
+std::uint64_t get_user_seed_or_use_unix_time(std::optional<std::uint64_t> user_seed) {
+  if (user_seed.has_value()) {
+    return *user_seed;
+  }
+
+  LOG_F(INFO, "No user seed provided, generating seed based on current time");
+
+  uint64_t time_seed = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+
+  return time_seed;
+}
 
 RNG init_seeded_rng(std::uint64_t seed) {
   return RNG(seed);

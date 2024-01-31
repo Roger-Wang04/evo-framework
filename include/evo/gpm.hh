@@ -1,5 +1,6 @@
 #pragma once
 
+#include <iostream>
 #include <type_traits>
 
 #include "rng.hh"
@@ -30,7 +31,16 @@ public:
 template<class G> requires std::is_base_of_v<EvolvableGenotype, G>
 class Phenotype {
 public:
-  double fitness;
+  double fitness = -1.0;
+
+  /**
+   * @brief Function that will be called before the evolutionary loop starts.
+   * Things such as caches can be initialized within this function.
+   * If not applicable, do not override this function.
+   *
+   * @param params Parameters
+   */
+  static void pre_run(const Parameters &) {}
 
   /**
    * @brief Initialize a new phenotype.

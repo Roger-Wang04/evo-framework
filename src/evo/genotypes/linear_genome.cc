@@ -213,8 +213,6 @@ void LinearGenome::apply_mutations(
   deleted_tfbs.reserve(Gene::TFBS_RESERVE_SIZE);
   duplicated_tfbs.reserve(Gene::TFBS_RESERVE_SIZE);
 
-  const std::size_t n_mutations = mutations.size();
-
   for (std::size_t i = 0; i < mutations.size(); i++) {
     auto &gene = this->chromosome[i];
     const auto &gene_mutations = mutations[i];
@@ -247,7 +245,7 @@ void LinearGenome::apply_mutations(
 
         switch (*tfbs_mutation) {
           case MutationType::TFBSReverseWeight:
-            this->mutate_tfbs_weight_rev(tfbs, params);
+            this->mutate_tfbs_weight_rev(tfbs);
             break;
           case MutationType::TFBSDuplication:
             duplicated_tfbs.push_back(tfbs);
@@ -319,7 +317,7 @@ void LinearGenome::mutate_gene_decay_rate(Gene &gene, const Parameters &params, 
   }
 }
 
-void LinearGenome::mutate_tfbs_weight_rev(TFBS &tfbs, const Parameters &params) {
+void LinearGenome::mutate_tfbs_weight_rev(TFBS &tfbs) {
   tfbs.weight = -tfbs.weight;
 }
 

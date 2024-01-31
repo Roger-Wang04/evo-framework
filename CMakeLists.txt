@@ -5,24 +5,33 @@ project(evo
   DESCRIPTION "An evolutionary simulation framework"
   LANGUAGES CXX)
 
-# set(CMAKE_CXX_FLAGS
-#   "-g -Wall -O3 -march=native -mavx2 -mmmx -msse -msse2
-# 	 -DDSFMT_MEXP=521 -DHAVE_SSE2 -DNDEBUG
-# 	 -fno-trapping-math -fno-signed-zeros -fveclib=libmvec -gdwarf-4")
+# Default to release build
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE "Release")
+endif()
+
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 20)
-
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+add_compile_options(
+  "-g" "-Wall" "-Wpedantic" "-Wextra"
+  "$<$<CONFIG:DEBUG>:-Og;-g2;-ggdb>"
+)
+
+MESSAGE(STATUS "Build type: " ${CMAKE_BUILD_TYPE})
 
 # Logging library
 set(CMAKE_CXX_COMPILER /usr/bin/c++)
 include(FetchContent)
 FetchContent_Declare(LoguruGitRepo
-    GIT_REPOSITORY "https://github.com/emilk/loguru"
-    GIT_TAG        "master"
+  GIT_REPOSITORY "https://github.com/emilk/loguru"
+  GIT_TAG        "master"
 )
 
 set(LOGURU_WITH_STREAMS TRUE)
+set(LOGURU_FILENAME_WIDTH 10)
+set(LOGURU_STACKTRACES 0)
 FetchContent_MakeAvailable(LoguruGitRepo)
 
 set(CMAKE_CXX_COMPILER clang++)
@@ -41,10 +50,20 @@ set(EVO_LIB_SOURCES
 )
 add_library(evo_lib ${EVO_LIB_SOURCES})
 target_include_directories(evo_lib PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(evo_lib PRIVATE loguru::loguru)
 
-# Main executable
-add_executable(evo "${EVO_SRC_DIR}/main.cc")
+# Main simulation executable
+set(EVO_BIN_SRC_DIR "${PROJECT_SOURCE_DIR}/src/evo-bin")
+add_executable(evo
+  "${EVO_BIN_SRC_DIR}/main.cc"
+  "${EVO_BIN_SRC_DIR}/cli.cc"
+)
 target_include_directories(evo PRIVATE "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(evo PRIVATE evo_lib loguru::loguru)
 
-add_subdirectory(tests)
+# Tests
+option(BUILD_TEST "Build the unit tests" OFF)
+
+if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug" OR BUILD_TEST)
+  add_subdirectory(tests)
+endif()

@@ -16,16 +16,16 @@ public:
 
   std::int64_t largest_id;
 
+  Population() {}
   Population(const Parameters &params, std::size_t n_threads, std::size_t seed);
-  void init_thread_pool_and_rngs(std::size_t n_threads, std::size_t seed);
+
   void init_random_population(const Parameters &params);
   Aggregate<double> evaluate_agents_parallel(const Parameters &params);
   void selection(const Parameters &params);
   void mutate(const Parameters &params);
   void next_generation();
-
-private:
-  BS::thread_pool pool;
 };
+
+void init_thread_pool_and_rngs(std::size_t n_threads, std::size_t seed);
 
 #include "population.ipp"

@@ -1,8 +1,12 @@
 #include <vector>
 #include <cmath>
 #include <limits>
+#include <concepts>
 
-template<class T>
+template<typename T>
+concept arithmetic = std::integral<T> or std::floating_point<T>;
+
+template<arithmetic T>
 struct Aggregate {
     double mean;
     double stddev;
@@ -14,14 +18,14 @@ struct Aggregate {
     Aggregate(std::vector<T> data);
 };
 
-template<class T>
+template<arithmetic T>
 Aggregate<T>::Aggregate(std::vector<T> data) {
   this->count = data.size();
   this->min = std::numeric_limits<T>::max();
   this->max = std::numeric_limits<T>::min();
 
-  T sum;
-  T sum2;
+  T sum{};
+  T sum2{};
 
   for (std::size_t i = 0; i < data.size(); i++) {
     const auto &d = data[i];

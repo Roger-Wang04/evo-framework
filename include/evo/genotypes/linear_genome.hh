@@ -77,7 +77,7 @@ public:
 private:
   void mutate_gene_max_expr(Gene &gene, const Parameters &params, rng::RNG &rng);
   void mutate_gene_decay_rate(Gene &gene, const Parameters &params, rng::RNG &rng);
-  void mutate_tfbs_weight_rev(TFBS &tfbs, const Parameters &params);
+  void mutate_tfbs_weight_rev(TFBS &tfbs);
   void mutate_tfbs_type_change(TFBS &tfbs, const Parameters &params, rng::RNG &rng);
   void mutate_tfbs_binding_aff_change(TFBS &tfbs, const Parameters &params, rng::RNG &rng);
   void mutate_tfbs_delete(Gene &gene, const std::vector<std::size_t> &deleted_tfbs);

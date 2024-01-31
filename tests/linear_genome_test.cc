@@ -13,10 +13,8 @@ void test_genome_statistics_correct(const LinearGenome &genome) {
     n_genes += 1;
     length += 1;
 
-    for (const auto &tfbs : gene.tfbss) {
-      n_tfbs += 1;
-      length += 1;
-    }
+    n_tfbs += gene.tfbss.size();
+    length += gene.tfbss.size();
   }
 
   EXPECT_EQ(genome.n_genes, n_genes);
