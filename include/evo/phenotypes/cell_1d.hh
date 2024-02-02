@@ -29,17 +29,6 @@ private:
   // Cell-cell signalling matrix
   sparse_matrix signaling_matrix;
 
-  // Gene and TFBS maps
-  std::vector<std::size_t> tfbs_gene_map;
-
-  std::vector<std::size_t> gene_types;
-  std::vector<double> genes_max_exprs;
-  std::vector<double> genes_decay_rates;
-
-  std::vector<std::size_t> tfbs_types;
-  std::vector<double> tfbs_weights;
-  std::vector<double> tfbs_binding_affinities2;
-
   void develop(const Parameters &params);
   void diffusion(const Parameters &params, Eigen::MatrixXd &b, Eigen::MatrixXd &x, solver &solver);
   void cell_cell_signalling(const Parameters &params);

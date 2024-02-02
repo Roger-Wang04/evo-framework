@@ -48,6 +48,17 @@ TEST(LinearGenome, AverageTFBSRandomInitalisation) {
 
     test_genome_statistics_correct(genome);
 
+    // The gene_ids should be within the correct range
+    for (const auto &gene : genome.chromosome) {
+      EXPECT_LT(gene.id, params.n_gene_types);
+      EXPECT_GE(gene.id, 0);
+
+      for (const auto &tfbs : gene.tfbss) {
+        EXPECT_LT(tfbs.gene_id, params.n_gene_types);
+        EXPECT_GE(tfbs.gene_id, 0);
+      }
+    }
+
     std::size_t cum_n_tfbs_sum = 0;
     for (const auto &gene : genome.chromosome) {
       cum_n_tfbs_sum += gene.tfbss.size();

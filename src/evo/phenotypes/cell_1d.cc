@@ -8,9 +8,7 @@ bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params);
 
 void Cell1DPhenotype::pre_run(const Parameters &) {}
 
-void Cell1DPhenotype::init(const Parameters &) {
-  this->fitness = -1.0;
-}
+void Cell1DPhenotype::init(const Parameters &) {}
 
 void Cell1DPhenotype::from_genotype(const LinearGenome &genotype, const Parameters &params, rng::RNG &) {
   // Map linear genome to GRN
@@ -19,8 +17,6 @@ void Cell1DPhenotype::from_genotype(const LinearGenome &genotype, const Paramete
   // Remove unused vertices to save computation down the road
   this->grn_pruned = this->grn;
   this->grn_pruned.prune_unused_vertices(params);
-
-  this->map_genes_and_tfbs(genotype);
 
   this->get_diffusing_gene_ids(genotype, params);
 
@@ -129,12 +125,6 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
     std::vector<double>(params.n_dev_cells, 0.0)
   );
 
-  // Reset change in mRNA
-  this->mrna_states_dt = cells_concentrations(
-    this->mrna_states_dt.size(),
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
-
   for (std::size_t gene_i = 0; gene_i < this->grn_pruned.vertices.size(); gene_i++) {
     const Vertex &v = this->grn_pruned.vertices[gene_i];
 
@@ -162,9 +152,7 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
       // Calculate the gene's transcriptional activity by integrating the
       // concentrations of proteins for which it has a TFBSs
       for (const auto &e : this->grn_pruned.edges[gene_i]) {
-        if (!e.in_use) {
-          continue;
-        }
+        // Unused edges are removed from the pruned GRN
 
         std::size_t protein_type = e.vertex_from.gene_id;
         if (is_signalling_gene_type(protein_type, params)) {
@@ -275,35 +263,6 @@ void Cell1DPhenotype::init_signaling_matrix(const Parameters &params) {
   }
 
   this->signaling_matrix.makeCompressed();
-}
-
-/**
- * @brief Map the TFBS and genes in a linear genome to contiguous memory.
- * For example, given the genome
- *    TFBS(2) TFBS(0) Gene(0) TFBS(0) Gene(2) TFBS(2) Gene(3)
- * This will be converted to the following vectors
- *    tfbs_gene_map = [0, 0, 1, 2]
- *    gene_types = [0, 2, 3]
- *    tfbs_types = [2, 0, 0, 2]
- *
- * @param genotype Linear genome
- */
-void Cell1DPhenotype::map_genes_and_tfbs(const LinearGenome &genotype) {
-  for (std::size_t gene_i = 0; gene_i < genotype.chromosome.size(); gene_i++) {
-    const auto &gene = genotype.chromosome[gene_i];
-
-    for (const auto &tfbs : gene.tfbss) {
-      this->tfbs_gene_map.push_back(gene_i);
-
-      this->tfbs_types.push_back(tfbs.gene_id);
-      this->tfbs_weights.push_back(tfbs.weight);
-      this->tfbs_binding_affinities2.push_back(tfbs.binding_affinity2);
-    }
-
-    this->gene_types.push_back(gene.id);
-    this->genes_max_exprs.push_back(gene.max_expr);
-    this->genes_decay_rates.push_back(gene.decay_rate);
-  }
 }
 
 void Cell1DPhenotype::get_diffusing_gene_ids(const LinearGenome &genome, const Parameters &params) {

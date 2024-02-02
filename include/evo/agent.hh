@@ -23,8 +23,6 @@ public:
   Agent() {}
   Agent(std::int64_t id, const Parameters &params, rng::RNG &rng);
   Agent(std::int64_t id, const Parameters &params, const Agent<G, P> &parent);
-
-  friend std::ostream& operator<<(std::ostream& out, const Agent &agent);
 };
 
 /**

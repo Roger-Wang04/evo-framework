@@ -57,7 +57,7 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
   std::shuffle(gene_ids_order.begin(), gene_ids_order.end(), rng);
 
   // Discrete uniform distribution used for sampling the gene type of TFBSs
-  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
+  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types - 1);
 
   // Discrete uniform distribution with mean n_avg_initial_tfbs with a = 1 gives
   // b = 2*n_avg_initial_tfbs - 1. Used for determining the random initial number
@@ -322,7 +322,7 @@ void LinearGenome::mutate_tfbs_weight_rev(TFBS &tfbs) {
 }
 
 void LinearGenome::mutate_tfbs_type_change(TFBS &tfbs, const Parameters &params, rng::RNG &rng) {
-  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
+  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types - 1);
   tfbs.gene_id = gene_dist(rng);
 }
 
@@ -392,7 +392,7 @@ void LinearGenome::mutate_gene_duplicate(std::vector<Gene> &duplicated_genes, rn
 }
 
 void LinearGenome::mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng) {
-  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types);
+  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types - 1);
   std::uniform_int_distribution<std::size_t> genome_gene_dist(0, this->chromosome.size() - 1);
 
   double tfbs_innovate_prob = params.prob_tfbs_innovation * (double)this->length;

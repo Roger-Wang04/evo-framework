@@ -101,4 +101,13 @@ void GRN::prune_unused_vertices(const Parameters &params) {
     this->vertices.erase(this->vertices.begin() + idx);
     this->edges.erase(this->edges.begin() + idx);
   }
+  // Also remove non-used edges
+  for (std::size_t vertex_i = 0; vertex_i < this->vertices.size(); vertex_i++) {
+    this->edges[vertex_i].erase(
+      std::remove_if(
+        this->edges[vertex_i].begin(), this->edges[vertex_i].end(),
+        [](const auto &e) { return !e.in_use; }),
+      this->edges[vertex_i].end()
+    );
+  }
 }
