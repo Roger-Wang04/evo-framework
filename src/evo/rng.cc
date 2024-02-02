@@ -38,4 +38,4 @@ std::vector<RNG> init_parallel_rngs(std::size_t n_threads, std::uint64_t seed) {
 
   return rngs;
 }
-}
+} // namespace rng

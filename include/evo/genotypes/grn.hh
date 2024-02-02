@@ -1,10 +1,11 @@
 #pragma once
 
+#include "evo/genotypes/linear_genome.hh"
+
 #include <cstddef>
 #include <unordered_map>
 #include <vector>
-
-#include "evo/genotypes/linear_genome.hh"
+#include <thirdparty/json.hpp>
 
 struct Vertex {
   std::size_t label;
@@ -13,6 +14,15 @@ struct Vertex {
   double decay_rate;
 };
 
+// Serialization
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
+  Vertex,
+  label,
+  gene_id,
+  max_expr,
+  decay_rate
+)
+
 struct Edge {
   double weight;
   double binding_affinity;
@@ -20,6 +30,15 @@ struct Edge {
   Vertex vertex_from;
   bool in_use;
 };
+
+// Serialization
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
+  Edge,
+  weight,
+  binding_affinity,
+  vertex_from,
+  in_use
+)
 
 class GRN {
 public:
@@ -34,3 +53,10 @@ private:
   std::unordered_map<std::size_t, std::size_t> vertex_in_degrees;
   std::unordered_map<std::size_t, std::size_t> gene_id_out_degrees;
 };
+
+// Serialization
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
+  GRN,
+  vertices,
+  edges
+)

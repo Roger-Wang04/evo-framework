@@ -410,6 +410,7 @@ TEST(LinearGenome, TFBSDuplication) {
       // the TFBS was duplicated into
       const auto &tfbs_copy = gene_after.tfbss.back();
 
+      EXPECT_EQ(tfbs_copy.binding_affinity2, duplicated_tfbs.binding_affinity2);
       EXPECT_EQ(tfbs_copy.binding_affinity, duplicated_tfbs.binding_affinity);
       EXPECT_EQ(tfbs_copy.gene_id, duplicated_tfbs.gene_id);
       EXPECT_EQ(tfbs_copy.weight, duplicated_tfbs.weight);

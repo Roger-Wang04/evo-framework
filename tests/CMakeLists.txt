@@ -19,7 +19,7 @@ add_executable(
 )
 target_link_libraries(
   test
-  GTest::gtest_main evo_lib
+  GTest::gtest_main evo_lib loguru::loguru
 )
 target_include_directories(test PRIVATE "${PROJECT_SOURCE_DIR}/include")
 

@@ -2,11 +2,13 @@
 
 #include "evo/agent.hh"
 #include "evo/aggregate.hh"
+#include "evo/serializer.hh"
 
 #include <map>
 #include <thirdparty/BS_thread_pool.hpp>
 
-template<class G, class P> requires gpm::GPM<G, P>
+template<class G, class P>
+requires gpm::GPM<G, P>
 class Population {
 public:
   std::size_t generation;
@@ -24,6 +26,8 @@ public:
   void selection(const Parameters &params);
   void mutate(const Parameters &params);
   void next_generation();
+  void persist_ancestry(Serializer &serializer, std::size_t generation_of_ancestry);
+  void update_ancestry();
 };
 
 void init_thread_pool_and_rngs(std::size_t n_threads, std::size_t seed);

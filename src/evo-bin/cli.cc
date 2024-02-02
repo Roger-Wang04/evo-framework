@@ -1,13 +1,13 @@
+#include "evo-bin/cli.hh"
+
 #include <getopt.h>
 #include <iostream>
 #include <sstream>
+#include <filesystem>
 
-#include "evo-bin/cli.hh"
+namespace fs = std::filesystem;
 
-const std::string DEFAULT_OUTPUT_DIR = "./results";
-const std::size_t DEFAULT_N_THREADS = 1;
-
-void print_help(int argc, char *argv[]);
+void print_help(const char *program_name);
 
 CLIArgs::CLIArgs(int argc, char *argv[]) {
   const char* const short_opts = "p:o:n:R:t:s:h";
@@ -21,9 +21,6 @@ CLIArgs::CLIArgs(int argc, char *argv[]) {
       {"help", no_argument, nullptr, 'h'},
       {nullptr, no_argument, nullptr, 0},
   };
-
-  this->output_dir = DEFAULT_OUTPUT_DIR;
-  this->n_threads = DEFAULT_N_THREADS;
 
   while (true) {
     const auto opt = getopt_long(argc, argv, short_opts, long_opts, nullptr);
@@ -80,10 +77,43 @@ CLIArgs::CLIArgs(int argc, char *argv[]) {
       case 'h': // -h or --help
       case '?': // Unrecognized option
       default:
-        print_help(argc, argv);
+        print_help(argv[0]);
         break;
     }
   }
+}
+
+void CLIArgs::set_defaults() {
+  if (!this->n_threads) {
+    this->n_threads = DEFAULT_N_THREADS;
+  }
+
+  if (!this->output_dir) {
+    this->output_dir = DEFAULT_OUTPUT_DIR;
+  }
+
+  if (!this->run_name) {
+    this->run_name = this->generate_unique_run_name();
+  }
+}
+
+std::string CLIArgs::generate_unique_run_name() {
+  std::size_t run_idx = 0;
+  fs::path output_dir(*this->output_dir);
+
+  while (true) {
+    std::string run_name = "run_" + std::to_string(run_idx);
+
+    fs::path run_path = output_dir / fs::path(run_name);
+
+    if (!fs::exists(run_path)) {
+      return run_name;
+    }
+
+    run_idx += 1;
+  }
+
+  // Unreachable
 }
 
 template<class T>
@@ -97,33 +127,35 @@ void print_optional(std::ostream& os, std::optional<T> const& opt)
 }
 
 std::ostream& operator<<(std::ostream &out, const CLIArgs &cli_args) {
-  out << "  parameter_file: ";
+  out << "parameter_file: ";
   print_optional(out, cli_args.parameter_file);
   out << '\n';
 
-  out << "  output_dir: " << cli_args.output_dir;
+  out << "output_dir: ";
+  print_optional(out, cli_args.output_dir);
   out << '\n';
 
-  out << "  run_name: ";
+  out << "run_name: ";
   print_optional(out, cli_args.run_name);
   out << '\n';
 
-  out << "  recover_run: ";
+  out << "recover_run: ";
   print_optional(out, cli_args.recover_run);
   out << '\n';
 
-  out << "  n_threads: " << cli_args.n_threads;
+  out << "n_threads: ";
+  print_optional(out, cli_args.n_threads);
   out << '\n';
 
-  out << "  seed: ";
+  out << "seed: ";
   print_optional(out, cli_args.seed);
   out << '\n';
 
   return out;
 }
 
-void print_help(int argc, char *argv[]) {
-  std::cerr << "Usage: " << argv[0] << " [OPTIONS]" << "\n"
+void print_help(const char *program_name) {
+  std::cerr << "Usage: " << program_name << " [OPTIONS]" << "\n"
     "\n"
     "Options:\n"
     "  -p, --parameter-file <PARAMETER_FILE>\n"

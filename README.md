@@ -1,13 +1,10 @@
 # evo-framework
 
 ## TODOs
-- CLI arguments parsing
-- Parameters file config
 - 2D tissue phenotypes
-- Data persistance (cereal?) (json/bson? https://json.nlohmann.me/features/binary_formats/bson/)
-    - Support legacy formats
-    - New format (binary or plain text? or both)
 - Analysis binary
+- Population statistics
+- Ancestry
 
 ## Building
 To create a debug build:

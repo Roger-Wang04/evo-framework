@@ -2,8 +2,14 @@
 
 #include <cstddef>
 #include <unordered_set>
+#include <thirdparty/json.hpp>
+
+using json = nlohmann::json;
 
 struct Parameters {
+  bool enable_ancestry;
+  std::size_t freq_save_ancestry;
+
   // Evolutionary parameters
   std::size_t pop_size;
   std::size_t n_generations;
@@ -59,6 +65,9 @@ struct Parameters {
 };
 
 inline Parameters::Parameters() {
+  this->enable_ancestry = true;
+  this->freq_save_ancestry = 50;
+
   // Evolutionary parameters
   this->pop_size = 1000;
   this->n_generations = 100;
@@ -109,3 +118,55 @@ inline Parameters::Parameters() {
   this->std_gene_decay = 0.01;
   this->std_tfbs_binding_aff = 10.0;
 }
+
+// Serialization setup --- each field in Parameters should be present here as well
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
+  Parameters,
+
+  enable_ancestry,
+  freq_save_ancestry,
+
+  pop_size,
+  n_generations,
+  freq_save_data,
+
+  n_dev_steps,
+  fitness_n_dev_steps,
+  n_dev_cells,
+  diffusion_coeff,
+  protein_decay,
+
+  dt,
+
+  n_gene_types,
+  n_diff_gene_types,
+  n_signal_gene_types,
+  phenotype_gene_ids,
+  morphogen_gene_ids,
+  n_avg_initial_tfbs,
+  init_max_expr,
+  init_decay_rate,
+  init_binding_affinity,
+
+  max_gene_max_expr,
+  min_gene_max_expr,
+  max_gene_decay,
+  min_gene_decay,
+  max_tfbs_binding_aff,
+  min_tfbs_binding_aff,
+
+  prob_gene_duplication,
+  prob_gene_deletion,
+  prob_gene_max_expr_change,
+  prob_gene_decay_change,
+  prob_tfbs_weight_rev,
+  prob_tfbs_duplication,
+  prob_tfbs_deletion,
+  prob_tfbs_type_change,
+  prob_tfbs_binding_aff_change,
+  prob_tfbs_innovation,
+
+  std_gene_max_expr,
+  std_gene_decay,
+  std_tfbs_binding_aff
+)

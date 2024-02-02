@@ -51,7 +51,7 @@ void GRN::from_genome(const LinearGenome &genome) {
         Edge new_edge = {
           .weight =  tfbs.weight,
           .binding_affinity = tfbs.binding_affinity,
-          .binding_affinity2 = tfbs.binding_affinity * tfbs.binding_affinity,
+          .binding_affinity2 = tfbs.binding_affinity2,
           .vertex_from = v,
           .in_use = true,
         };

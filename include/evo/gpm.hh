@@ -28,7 +28,8 @@ public:
   virtual void mutate(const Parameters &params, rng::RNG &rng) = 0;
 };
 
-template<class G> requires std::is_base_of_v<EvolvableGenotype, G>
+template<class G>
+requires std::is_base_of_v<EvolvableGenotype, G>
 class Phenotype {
 public:
   double fitness = -1.0;
@@ -73,4 +74,4 @@ public:
 
 template<class G, class P>
 concept GPM = std::is_base_of_v<EvolvableGenotype, G> && std::is_base_of_v<Phenotype<G>, P>;
-}
+} // namespace grn

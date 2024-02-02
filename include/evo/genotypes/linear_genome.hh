@@ -4,21 +4,22 @@
 #include <optional>
 #include <vector>
 #include <cstddef>
+#include <thirdparty/json.hpp>
 
 #include "evo/parameters.hh"
 #include "evo/rng.hh"
 #include "evo/gpm.hh"
 
-enum MutationType : unsigned short;
-struct GeneMutations;
-
 struct TFBS {
   std::size_t gene_id;
   double weight;
   double binding_affinity;
+  double binding_affinity2;
 
+  TFBS() {}
   TFBS(std::size_t gene_id, double weight, double binding_affinity)
-    : gene_id(gene_id), weight(weight), binding_affinity(binding_affinity) {};
+    : gene_id(gene_id), weight(weight), binding_affinity(binding_affinity),
+      binding_affinity2(binding_affinity * binding_affinity) {};
   TFBS(std::size_t gene_id, double weight, const Parameters &params);
 
   friend std::ostream& operator<<(std::ostream& out, const TFBS &tfbs);
@@ -26,12 +27,21 @@ struct TFBS {
   static double random_weight(rng::RNG &rng);
 };
 
+// Serialization
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
+  TFBS,
+  gene_id,
+  weight,
+  binding_affinity
+)
+
 struct Gene {
   std::size_t id;
   double max_expr;
   double decay_rate;
   std::vector<TFBS> tfbss;
 
+  Gene() {}
   Gene(std::size_t id, double max_expr, double decay_rate, std::vector<TFBS> tfbss)
     : id(id), max_expr(max_expr), decay_rate(decay_rate), tfbss(tfbss) {};
   Gene(std::size_t id, const Parameters &params);
@@ -40,6 +50,18 @@ struct Gene {
 
   static const std::size_t TFBS_RESERVE_SIZE = 20;
 };
+
+// Serialization
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
+  Gene,
+  id,
+  max_expr,
+  decay_rate,
+  tfbss
+)
+
+enum MutationType : unsigned short;
+struct GeneMutations;
 
 class LinearGenome : public gpm::EvolvableGenotype {
 public:
@@ -86,6 +108,15 @@ private:
   void mutate_gene_duplicate(std::vector<Gene> &duplicated_genes, rng::RNG &rng);
   void mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
 };
+
+// Serialization
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
+  LinearGenome,
+  chromosome,
+  n_genes,
+  n_tfbs,
+  length
+)
 
 enum MutationType : unsigned short {
     GeneDuplication,
