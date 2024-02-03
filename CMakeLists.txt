@@ -16,7 +16,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(
-  "-gdwarf-4" "-Wall" "-Wpedantic" "-Wextra"
+  "-Wall" "-Wpedantic" "-Wextra" "-march=native"
   "$<$<CONFIG:DEBUG>:-Og;-g2;-ggdb>"
 )
 
@@ -43,7 +43,6 @@ set(EVO_SRC_DIR "${PROJECT_SOURCE_DIR}/src/evo")
 set(EVO_LIB_SOURCES
   "${EVO_SRC_DIR}/rng.cc"
   "${EVO_SRC_DIR}/serializer.cc"
-  "${EVO_SRC_DIR}/math.cc"
 
   # Genotypes
   "${EVO_SRC_DIR}/genotypes/linear_genome.cc"

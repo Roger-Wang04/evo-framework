@@ -162,13 +162,13 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
         }
 
         from_protein_conc2 = from_protein_conc * from_protein_conc;
-        trscr += e.weight * math::hill2(from_protein_conc2, e.binding_affinity2);
+        trscr += e.weight * hill2(from_protein_conc2, e.binding_affinity2);
       }
 
       enhancer = 0.0;
       if (trscr > 0.0) {
         trscr2 = trscr * trscr;
-        enhancer = v.max_expr * math::hill2(trscr2, 1.0);
+        enhancer = v.max_expr * hill2(trscr2, 1.0);
       }
 
       // RK4 for mRNA derivative
@@ -182,8 +182,22 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
 
   // Update protein states (translation and decay)
   // Iter over all proteins
-  for (std::size_t p = 0; p < this->protein_states.size(); p++) {
+  for (std::size_t p = 0; p < params.n_gene_types; p++) {
     // Iter over all cells
+    // std::transform(
+    //   this->protein_states[p].cbegin(),
+    //   this->protein_states[p].cend(),
+    //   this->transls[p].cbegin(),
+    //   this->protein_states[p].begin(),
+    //   [&params](double protein_state, double transls) {
+    //     return protein_state + math::rk4_birth_death(
+    //       protein_state,
+    //       transls,
+    //       params.protein_decay,
+    //       params.dt
+    //     );
+    //   }
+    // );
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
       this->protein_states[p][n] += math::rk4_birth_death(
         this->protein_states[p][n],
@@ -198,9 +212,16 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
   // Iter over all mRNAs
   for (std::size_t m = 0; m < this->mrna_states.size(); m++) {
     // Iter over all cells
-    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->mrna_states[m][n] += this->mrna_states_dt[m][n];
-    }
+    std::transform(
+      this->mrna_states[m].cbegin(),
+      this->mrna_states[m].cend(),
+      this->mrna_states_dt[m].cbegin(),
+      this->mrna_states[m].begin(),
+      std::plus<>{}
+    );
+    // for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    //   this->mrna_states[m][n] += this->mrna_states_dt[m][n];
+    // }
   }
 }
 
