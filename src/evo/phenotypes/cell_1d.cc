@@ -8,7 +8,9 @@ bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params);
 
 void Cell1DPhenotype::pre_run(const Parameters &) {}
 
-void Cell1DPhenotype::init(const Parameters &) {}
+void Cell1DPhenotype::init(const Parameters &) {
+  this->fitness = -1.0;
+}
 
 void Cell1DPhenotype::from_genotype(const LinearGenome &genotype, const Parameters &params, rng::RNG &) {
   // Map linear genome to GRN
@@ -17,6 +19,8 @@ void Cell1DPhenotype::from_genotype(const LinearGenome &genotype, const Paramete
   // Remove unused vertices to save computation down the road
   this->grn_pruned = this->grn;
   this->grn_pruned.prune_unused_vertices(params);
+
+  this->map_genes_and_tfbs(genotype);
 
   this->get_diffusing_gene_ids(genotype, params);
 
@@ -111,12 +115,13 @@ void Cell1DPhenotype::cell_cell_signalling(const Parameters &params) {
 }
 
 void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
+  static const __m256d dts = _mm256_set1_pd(params.dt);
+  static const __m256d decays = _mm256_set1_pd(params.protein_decay);
   static const std::size_t constitutive_gene_type = 0;
 
-  double trscr;
+  std::size_t n_genes = this->gene_types.size();
+
   double trscr2;
-  double from_protein_conc;
-  double from_protein_conc2;
   double enhancer;
 
   // Reset protein translations
@@ -125,91 +130,98 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
     std::vector<double>(params.n_dev_cells, 0.0)
   );
 
-  for (std::size_t gene_i = 0; gene_i < this->grn_pruned.vertices.size(); gene_i++) {
-    const Vertex &v = this->grn_pruned.vertices[gene_i];
+  // First: calculate change in mRNA states (transcription and decay).
+  // This does _not_ update the mRNA states yet, it just calculates the
+  // change in mRNA concentrations. We need the mRNA concentrations of the
+  // current time step for the protein integration, so we update the mRNA
+  // concentrations _after_ updating the protein concentrations.
+  std::size_t tfbs_index = 0;
+
+  for (std::size_t gene_i = 0; gene_i < n_genes; gene_i++) {
+    std::vector<double> transcrs(params.n_dev_cells, 0.0);
+
+    // const std::size_t gene_id = this->gene_types[gene_i];
+
+    const std::size_t gene_n_tfbs = this->genes_n_tfbs[gene_i];
+    const double gene_max_expr = this->genes_max_exprs[gene_i];
+    const double gene_decay = this->genes_decay_rates[gene_i];
+
+    // TODO: handle dimers
+
+    // Get mRNA transcription rates based on protein concentrations in the
+    // current timestep.
+    //
+    // Calculate the gene's transcriptional activity by integrating the
+    // concentrations of proteins for which it has a TFBSs
+    for (std::size_t j = 0; j < gene_n_tfbs; j++) {
+      // TODO: this currently doesn't prevent genes counting double towards
+      // transcription?
+      const std::size_t tfbs_type = this->tfbs_types[tfbs_index];
+      const double weight = this->tfbs_weights[tfbs_index];
+      const double binding_affinity2 = this->tfbs_binding_affinities2[tfbs_index];
+
+      if (is_signalling_gene_type(tfbs_type, params)) {
+        for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+          double from_protein_conc = this->signal_states(tfbs_type - params.n_diff_gene_types, n);
+          double from_protein_conc2 = from_protein_conc * from_protein_conc;
+          transcrs[n] += weight * hill2(from_protein_conc2, binding_affinity2);
+        }
+      } else {
+        for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+          double from_protein_conc = this->protein_states[tfbs_type][n];
+          double from_protein_conc2 = from_protein_conc * from_protein_conc;
+          transcrs[n] += weight * hill2(from_protein_conc2, binding_affinity2);
+        }
+      }
+
+      tfbs_index++;
+    }
+
+    // Then calculate and store the change in mRNA concentrations
+    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      auto &mrna_dt_i = this->mrna_states_dt[gene_i][n];
+      auto &mrna_i = this->mrna_states[gene_i][n];
+
+      enhancer = 0.0;
+      if (transcrs[n] > 0.0) {
+        trscr2 = transcrs[n] * transcrs[n];
+        enhancer = gene_max_expr * hill2(trscr2, 1.0);
+      }
+
+      mrna_dt_i = math::rk4_birth_death(mrna_i, enhancer, gene_decay, params.dt);
+    }
+  }
+
+  // Second: get protein translation rates based on mRNA concentrations in the
+  // current timestep. Save these but don't update protein concentrations yet
+  // as we need the current timestep's protein concentrations to calculate the
+  // mRNA transcriptions
+  for (std::size_t gene_i = 0; gene_i < n_genes; gene_i++) {
+    const std::size_t gene_id = this->gene_types[gene_i];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
       const bool is_constitutive_cell = n == 0;
 
-      auto &transls_n_gene = this->transls[v.gene_id][n];
+      auto &transls_n_gene = this->transls[gene_id][n];
       auto &mrna_i = this->mrna_states[gene_i][n];
       auto &mrna_dt_i = this->mrna_states_dt[gene_i][n];
 
       // Constitutive gene expression (initial signal)
-      if (is_constitutive_cell && v.gene_id == constitutive_gene_type) {
+      if (is_constitutive_cell && gene_id == constitutive_gene_type) {
         mrna_i = 600.0;
         // Keep change in mRNA concentration 0 for constitutive genes
         // as we directly set it to the constant above
         mrna_dt_i = 0.0;
-
-        transls_n_gene += mrna_i;
-
-        continue;
       }
 
-      trscr = 0.0;
-
-      // Calculate the gene's transcriptional activity by integrating the
-      // concentrations of proteins for which it has a TFBSs
-      for (const auto &e : this->grn_pruned.edges[gene_i]) {
-        // Unused edges are removed from the pruned GRN
-
-        std::size_t protein_type = e.vertex_from.gene_id;
-        if (is_signalling_gene_type(protein_type, params)) {
-          from_protein_conc = this->signal_states(protein_type - params.n_diff_gene_types, n);
-        } else {
-          from_protein_conc = this->protein_states[protein_type][n];
-        }
-
-        from_protein_conc2 = from_protein_conc * from_protein_conc;
-        trscr += e.weight * hill2(from_protein_conc2, e.binding_affinity2);
-      }
-
-      enhancer = 0.0;
-      if (trscr > 0.0) {
-        trscr2 = trscr * trscr;
-        enhancer = v.max_expr * hill2(trscr2, 1.0);
-      }
-
-      // RK4 for mRNA derivative
-      mrna_dt_i = math::rk4_birth_death(mrna_i, enhancer, v.decay_rate, params.dt);
-
-      // Also sum all the mRNA concentrations to the correct protein type.
+      // Sum all the mRNA concentrations to the correct protein type.
       // To be used in protein translation integration
       transls_n_gene += mrna_i;
     }
   }
 
-  // Update protein states (translation and decay)
-  // Iter over all proteins
-  for (std::size_t p = 0; p < params.n_gene_types; p++) {
-    // Iter over all cells
-    // std::transform(
-    //   this->protein_states[p].cbegin(),
-    //   this->protein_states[p].cend(),
-    //   this->transls[p].cbegin(),
-    //   this->protein_states[p].begin(),
-    //   [&params](double protein_state, double transls) {
-    //     return protein_state + math::rk4_birth_death(
-    //       protein_state,
-    //       transls,
-    //       params.protein_decay,
-    //       params.dt
-    //     );
-    //   }
-    // );
-    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->protein_states[p][n] += math::rk4_birth_death(
-        this->protein_states[p][n],
-        this->transls[p][n],
-        params.protein_decay,
-        params.dt
-      );
-    }
-  }
-
-  // Finally, update mRNA states
-  // Iter over all mRNAs
+  // Third: update mRNA states
+  // Iter over all gene types
   for (std::size_t m = 0; m < this->mrna_states.size(); m++) {
     // Iter over all cells
     std::transform(
@@ -219,9 +231,46 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
       this->mrna_states[m].begin(),
       std::plus<>{}
     );
-    // for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    //   this->mrna_states[m][n] += this->mrna_states_dt[m][n];
-    // }
+  }
+
+  // Fourth and finally: update protein states
+  // Iter over all gene types
+  for (std::size_t p = 0; p < params.n_gene_types; p++) {
+    auto &proteins = this->protein_states[p];
+    const auto &transls = this->transls[p];
+
+    std::size_t iters = params.n_dev_cells / 4;
+    for (std::size_t n = 0; n < iters; n++) {
+      std::size_t idx = n*4;
+
+      // Note: register order is reversed
+      const __m256d state = _mm256_set_pd(
+        proteins[idx + 3],
+        proteins[idx + 2],
+        proteins[idx + 1],
+        proteins[idx]
+      );
+      const __m256d births = _mm256_set_pd(
+        transls[idx + 3],
+        transls[idx + 2],
+        transls[idx + 1],
+        transls[idx]
+      );
+
+      __m256d ret = math::rk4_birth_death_avx2(state, births, decays, dts);
+
+      proteins[idx] += ret[0];
+      proteins[idx + 1] += ret[1];
+      proteins[idx + 2] += ret[2];
+      proteins[idx + 3] += ret[3];
+
+      // this->protein_states[p][n] += math::rk4_birth_death(
+      //   this->protein_states[p][n],
+      //   this->transls[p][n],
+      //   params.protein_decay,
+      //   params.dt
+      // );
+    }
   }
 }
 
@@ -284,6 +333,35 @@ void Cell1DPhenotype::init_signaling_matrix(const Parameters &params) {
   }
 
   this->signaling_matrix.makeCompressed();
+}
+
+/**
+ * @brief Map the TFBS and genes in a linear genome to contiguous memory.
+ * For example, given the genome
+ *    TFBS(2) TFBS(0) Gene(0) TFBS(0) Gene(2) TFBS(2) Gene(3)
+ * This will be converted to the following vectors
+ *    gene_types = [0, 2, 3]
+ *    tfbs_types = [2, 0, 0, 2]
+ *    genes_n_tfbs = [2, 1, 1]
+ *
+ * @param genotype Linear genome
+ */
+void Cell1DPhenotype::map_genes_and_tfbs(const LinearGenome &genotype) {
+  for (std::size_t gene_i = 0; gene_i < genotype.chromosome.size(); gene_i++) {
+    const auto &gene = genotype.chromosome[gene_i];
+
+    this->genes_n_tfbs.push_back(gene.tfbss.size());
+    this->gene_types.push_back(gene.id);
+    this->unique_gene_ids.insert(gene.id);
+    this->genes_max_exprs.push_back(gene.max_expr);
+    this->genes_decay_rates.push_back(gene.decay_rate);
+
+    for (const auto &tfbs : gene.tfbss) {
+      this->tfbs_types.push_back(tfbs.gene_id);
+      this->tfbs_weights.push_back(tfbs.weight);
+      this->tfbs_binding_affinities2.push_back(tfbs.binding_affinity2);
+    }
+  }
 }
 
 void Cell1DPhenotype::get_diffusing_gene_ids(const LinearGenome &genome, const Parameters &params) {
