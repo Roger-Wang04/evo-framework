@@ -8,7 +8,8 @@ bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params);
 
 void Cell1DPhenotype::pre_run(const Parameters &) {}
 
-void Cell1DPhenotype::init(const Parameters &) {
+void Cell1DPhenotype::init(const Parameters &params) {
+  this->n_cells = params.n_dev_cells;
   this->fitness = -1.0;
 }
 
@@ -24,21 +25,17 @@ void Cell1DPhenotype::from_genotype(const LinearGenome &genotype, const Paramete
 
   // Initialise state and integration vectors
   this->mrna_states = cells_concentrations(
-    genotype.n_genes,
-    std::vector<double>(params.n_dev_cells, 0.0)
+    genotype.n_genes * params.n_dev_cells, 0.0
   );
   this->mrna_states_dt = cells_concentrations(
-    genotype.n_genes,
-    std::vector<double>(params.n_dev_cells, 0.0)
+    genotype.n_genes * params.n_dev_cells, 0.0
   );
   this->protein_states = cells_concentrations(
-    params.n_gene_types,
-    std::vector<double>(params.n_dev_cells, 0.0)
+    params.n_gene_types * params.n_dev_cells, 0.0
   );
   this->signal_states.resize(params.n_signal_gene_types, params.n_dev_cells);
   this->transls = cells_concentrations(
-    params.n_gene_types,
-    std::vector<double>(params.n_dev_cells, 0.0)
+    params.n_gene_types * params.n_dev_cells, 0.0
   );
 }
 
@@ -47,7 +44,7 @@ void Cell1DPhenotype::determine_fitness(const Parameters &params) {
 
   this->fitness = 1.0;
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    this->fitness += this->protein_states[5][n];
+    this->fitness += this->protein_states[idx(5, n)];
   }
 }
 
@@ -80,7 +77,7 @@ void Cell1DPhenotype::diffusion(
   std::size_t d_idx = 0;
   for (const auto &d : this->diffusing_gene_ids) {
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      b(n, d_idx) = this->protein_states[d][n];
+      b(n, d_idx) = this->protein_states[idx(d, n)];
     }
 
     d_idx++;
@@ -93,7 +90,7 @@ void Cell1DPhenotype::diffusion(
     std::size_t d_idx = 0;
     for (const auto &d : this->diffusing_gene_ids) {
       for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-        this->protein_states[d][n] = x(n, d_idx);
+        this->protein_states[idx(d, n)] = x(n, d_idx);
       }
 
       d_idx++;
@@ -104,10 +101,9 @@ void Cell1DPhenotype::diffusion(
 void Cell1DPhenotype::cell_cell_signalling(const Parameters &params) {
   for (std::size_t d = 0; d < params.n_signal_gene_types; d++) {
     const std::size_t signal_corrected_id = d + params.n_diff_gene_types;
-    const auto &protein_states = this->protein_states[signal_corrected_id];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->signal_states(d, n) = protein_states[n];
+      this->signal_states(d, n) = this->protein_states[idx(signal_corrected_id, n)];
     }
   }
 
@@ -121,15 +117,13 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
   double enhancer;
 
   // Reset protein translations
-  for (auto &transl : this->transls) {
-    std::fill(transl.begin(), transl.end(), 0.0);
-  }
+  std::fill(this->transls.begin(), this->transls.end(), 0.0);
 
   // Set constitutively expressed gene mRNA before doing anything
   static const std::size_t constitutive_gene_type = 0;
   const bool constitutive_cell = 0;
 
-  this->mrna_states[constitutive_gene_type][constitutive_cell] = 600.0;;
+  this->mrna_states[idx(constitutive_gene_type, constitutive_cell)] = 600.0;;
 
   // First: calculate change in mRNA states (transcription and decay).
   // This does _not_ update the mRNA states yet, it just calculates the
@@ -169,7 +163,7 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
         }
       } else {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-          double from_protein_conc = this->protein_states[tfbs_type][n];
+          double from_protein_conc = this->protein_states[idx(tfbs_type, n)];
           double from_protein_conc2 = from_protein_conc * from_protein_conc;
           transcrs[n] += weight * math::hill2(from_protein_conc2, binding_affinity2);
         }
@@ -180,8 +174,8 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
 
     // Then calculate and store the change in mRNA concentrations
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      auto &mrna_dt_i = this->mrna_states_dt[gene_i][n];
-      auto &mrna_i = this->mrna_states[gene_i][n];
+      auto &mrna_dt_i = this->mrna_states_dt[idx(gene_i, n)];
+      auto &mrna_i = this->mrna_states[idx(gene_i, n)];
 
       enhancer = 0.0;
       if (transcrs[n] > 0.0) {
@@ -195,7 +189,7 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
 
   // Keep change in mRNA concentration 0 for constitutive genes as we directly
   // set it to the constant above
-  this->mrna_states_dt[constitutive_gene_type][constitutive_cell] = 0.0;
+  this->mrna_states_dt[idx(constitutive_gene_type, constitutive_cell)] = 0.0;
 
   // Second: get protein translation rates based on mRNA concentrations in the
   // current timestep. Calculate the translation rates but don't update protein
@@ -208,40 +202,46 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
     // That is,
     //   transls[gene_id][n] += mrna_states[gene_i][n]
     // To be used in protein translation integration
-    std::transform(
-      this->transls[gene_id].cbegin(),
-      this->transls[gene_id].cend(),
-      this->mrna_states[gene_i].cbegin(),
-      this->transls[gene_id].begin(),
-      std::plus<>{}
-    );
+    // std::transform(
+    //   this->transls[gene_id].cbegin(),
+    //   this->transls[gene_id].cend(),
+    //   this->mrna_states[gene_i].cbegin(),
+    //   this->transls[gene_id].begin(),
+    //   std::plus<>{}
+    // );
+
+    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      this->transls[idx(gene_id, n)] += this->mrna_states[idx(gene_id, n)];
+    }
   }
 
   // Third: update mRNA states
   // Iter over all gene types
-  for (std::size_t m = 0; m < this->mrna_states.size(); m++) {
+  for (std::size_t m = 0; m < n_genes; m++) {
     // Add the change in mRNA to the mRNA concentrations:
     //   mrna_states[m][n] += mrna_states_dt[m][n]
-    std::transform(
-      this->mrna_states[m].cbegin(),
-      this->mrna_states[m].cend(),
-      this->mrna_states_dt[m].cbegin(),
-      this->mrna_states[m].begin(),
-      std::plus<>{}
-    );
+    // std::transform(
+    //   this->mrna_states[m].cbegin(),
+    //   this->mrna_states[m].cend(),
+    //   this->mrna_states_dt[m].cbegin(),
+    //   this->mrna_states[m].begin(),
+    //   std::plus<>{}
+    // );
+
+    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      this->mrna_states[idx(m, n)] += this->mrna_states_dt[idx(m, n)];
+    }
   }
 
   // Fourth and finally: update protein states
   // Iter over all gene types
   for (const auto &p : this->unique_gene_ids) {
   // for (std::size_t p = 0; p < params.n_gene_types; p++) {
-    auto &proteins = this->protein_states[p];
-    const auto &transls = this->transls[p];
-
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      proteins[n] += math::rk4_birth_death(
-        proteins[n],
-        transls[n],
+      auto &protein = this->protein_states[idx(p, n)];
+      protein += math::rk4_birth_death(
+        protein,
+        this->transls[idx(p, n)],
         params.protein_decay,
         params.dt
       );

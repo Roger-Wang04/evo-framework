@@ -13,7 +13,9 @@ typedef Eigen::SparseLU<sparse_matrix> solver;
 
 class Cell1DPhenotype : public gpm::Phenotype<LinearGenome> {
 private:
-  typedef std::vector<std::vector<double>> cells_concentrations;
+  typedef std::vector<double> cells_concentrations;
+
+  std::size_t n_cells;
 
   cells_concentrations mrna_states;
   cells_concentrations mrna_states_dt;
@@ -60,6 +62,7 @@ public:
   void init(const Parameters &params);
   void from_genotype(const LinearGenome &genotype, const Parameters &params, rng::RNG &rng);
   void determine_fitness(const Parameters &params);
+  inline std::size_t idx(std::size_t i, std::size_t j) { return i*this->n_cells + j; }
 
   // Serialization
   NLOHMANN_DEFINE_TYPE_INTRUSIVE(
