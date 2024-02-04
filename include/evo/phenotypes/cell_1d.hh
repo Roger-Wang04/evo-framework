@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <thirdparty/json.hpp>
+#include <set>
 
 typedef Eigen::SparseMatrix<double> sparse_matrix;
 typedef Eigen::SparseLU<sparse_matrix> solver;
@@ -21,7 +22,7 @@ private:
   // Sums of mRNA concentrations used for translation in protein integration
   cells_concentrations transls;
 
-  std::vector<std::size_t> diffusing_gene_ids;
+  std::set<std::size_t> diffusing_gene_ids;
   std::vector<std::vector<std::size_t>> neighbours_map;
 
   // Diffusion matrix
@@ -29,7 +30,6 @@ private:
   // Cell-cell signalling matrix
   sparse_matrix signaling_matrix;
 
-  // Gene and TFBS maps
   std::unordered_set<std::size_t> unique_gene_ids;
 
   std::vector<std::size_t> genes_n_tfbs;
@@ -53,7 +53,6 @@ private:
 
 public:
   GRN grn;
-  GRN grn_pruned;
 
   Cell1DPhenotype() {}
 

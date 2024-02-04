@@ -11,7 +11,10 @@ namespace math {
  * @param h2 Dissociation constant squared
  * @return TFBS activity
  */
-#define hill2(x2, h2) x2 / (x2 + h2);
+inline double hill2(double x2, double h2) {
+  return x2 / (x2 + h2);
+}
+//#define hill2(x2, h2) x2 / (x2 + h2);
 
 const double ONE_OVER_SIX = 1.0 / 6.0;
 
