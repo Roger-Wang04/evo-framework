@@ -18,11 +18,13 @@ private:
   cells_concentrations mrna_states;
   cells_concentrations mrna_states_dt;
   cells_concentrations protein_states;
+  std::vector<double> pigment_states;
   Eigen::MatrixXd signal_states;
   // Sums of mRNA concentrations used for translation in protein integration
   cells_concentrations transls;
 
   Morphology morphology;
+  std::unordered_map<int, double> bullseye_targets;
 
   std::set<std::size_t> diffusing_gene_ids;
 
@@ -38,12 +40,16 @@ private:
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
 
-  void develop(const Parameters &params);
   void diffusion(const Parameters &params, Eigen::MatrixXd &b, Eigen::MatrixXd &x, solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
   void map_genes_and_tfbs(const LinearGenome &genotype);
   void get_diffusing_gene_ids(const LinearGenome &genotype, const Parameters &params);
+
+  // Fitness related functions
+  std::tuple<double, double> current_fitness(const Parameters &params);
+  void determine_bullseye_targets(const Parameters &params);
+  std::tuple<double, double> determine_ellipse(const Parameters &params);
 
 public:
   GRN grn;
@@ -59,9 +65,9 @@ public:
   NLOHMANN_DEFINE_TYPE_INTRUSIVE(
     PetalPhenotype,
     protein_states,
+    pigment_states,
     grn,
     fitness,
     morphology
   )
 };
-

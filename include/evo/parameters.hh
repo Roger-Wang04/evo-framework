@@ -18,9 +18,18 @@ struct Parameters {
   std::size_t n_dev_cells;
   double diffusion_coeff;
   double protein_decay;
+  double k_pigment;
 
   std::size_t n_morphologies;
   std::string morphology_database;
+
+  // Petal morphology params
+  double c_x;
+  double c_y;
+  double c_r;
+  double e_x;
+  double e_y;
+  double e_r;
 
   // Integration
   double dt;
@@ -76,9 +85,18 @@ inline Parameters::Parameters() {
   this->n_dev_cells = 320;
   this->diffusion_coeff = 5.0;
   this->protein_decay = 0.2;
+  this->k_pigment = 0.01;
 
-  n_morphologies = 500;
-  morphology_database = "./databases/petal_database_320_voronoi_n500";
+  this->n_morphologies = 500;
+  this->morphology_database = "./databases/petal_database_320_voronoi_n500";
+
+  // Petal morphology params
+  this->c_x = 40;
+  this->c_y = 40;
+  this->c_r = 40;
+  this->e_x = 40;
+  this->e_y = 0;
+  this->e_r = 33;
 
   // Integration
   this->dt = 0.2;
@@ -126,7 +144,16 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   pop_size,
   n_generations,
   freq_save_data,
+
   n_morphologies,
+  morphology_database,
+
+  c_x,
+  c_y,
+  c_r,
+  e_x,
+  e_y,
+  e_r,
 
   n_dev_steps,
   fitness_n_dev_steps,

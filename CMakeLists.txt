@@ -16,7 +16,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(
-  "-gdwarf-4" "-Wall" "-Wpedantic" "-Wextra" "-march=native"
+  "-gdwarf-4" "-Wall" "-Wpedantic" "-Wextra" "-march=native" "-fno-math-errno"
+  "-DNDEBUG" "-mfma" "-funroll-loops" "-ffast-math"
   "$<$<CONFIG:DEBUG>:-Og;-g2;-ggdb>"
 )
 
@@ -24,7 +25,6 @@ MESSAGE(STATUS "Build type: " ${CMAKE_BUILD_TYPE})
 
 # External libraries
 # Logging library
-set(CMAKE_CXX_COMPILER /usr/bin/c++)
 include(FetchContent)
 FetchContent_Declare(LoguruGitRepo
   GIT_REPOSITORY "https://github.com/emilk/loguru"
