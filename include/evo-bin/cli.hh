@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <string>
+#include <cstdint>
 
 const std::string DEFAULT_OUTPUT_DIR = "./results";
 const std::size_t DEFAULT_N_THREADS = 1;

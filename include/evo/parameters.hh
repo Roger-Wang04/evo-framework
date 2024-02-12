@@ -7,9 +7,6 @@
 using json = nlohmann::json;
 
 struct Parameters {
-  bool enable_ancestry;
-  std::size_t freq_save_ancestry;
-
   // Evolutionary parameters
   std::size_t pop_size;
   std::size_t n_generations;
@@ -21,6 +18,9 @@ struct Parameters {
   std::size_t n_dev_cells;
   double diffusion_coeff;
   double protein_decay;
+
+  std::size_t n_morphologies;
+  std::string morphology_database;
 
   // Integration
   double dt;
@@ -65,9 +65,6 @@ struct Parameters {
 };
 
 inline Parameters::Parameters() {
-  this->enable_ancestry = true;
-  this->freq_save_ancestry = 50;
-
   // Evolutionary parameters
   this->pop_size = 1000;
   this->n_generations = 100;
@@ -80,8 +77,11 @@ inline Parameters::Parameters() {
   this->diffusion_coeff = 5.0;
   this->protein_decay = 0.2;
 
+  n_morphologies = 500;
+  morphology_database = "./databases/petal_database_320_voronoi_n500";
+
   // Integration
-  this->dt = 0.1;
+  this->dt = 0.2;
 
   this->n_gene_types = 12;
   this->n_diff_gene_types = 3;
@@ -123,12 +123,10 @@ inline Parameters::Parameters() {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   Parameters,
 
-  enable_ancestry,
-  freq_save_ancestry,
-
   pop_size,
   n_generations,
   freq_save_data,
+  n_morphologies,
 
   n_dev_steps,
   fitness_n_dev_steps,

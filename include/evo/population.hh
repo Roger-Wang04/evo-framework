@@ -14,7 +14,6 @@ public:
   std::size_t generation;
   std::vector<Agent<G, P>> new_agents;
   std::vector<Agent<G, P>> agents;
-  std::map<std::size_t, std::size_t> ancestors;
 
   std::int64_t largest_id;
 
@@ -26,7 +25,6 @@ public:
   void selection(const Parameters &params);
   void mutate(const Parameters &params);
   void next_generation();
-  void persist_ancestry(Serializer &serializer, std::size_t generation_of_ancestry);
   void update_ancestry();
 };
 

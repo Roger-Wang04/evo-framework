@@ -28,7 +28,7 @@ private:
   // Diffusion matrix
   sparse_matrix diffusion_laplacian;
   // Cell-cell signalling matrix
-  sparse_matrix signaling_matrix;
+  sparse_matrix signalling_matrix;
 
   std::unordered_set<std::size_t> unique_gene_ids;
 
@@ -47,7 +47,7 @@ private:
   void intracellular_dynamics(const Parameters &params);
   void init_neighbours_map(const Parameters &params);
   void init_diffusion_laplacian(const Parameters &params);
-  void init_signaling_matrix(const Parameters &params);
+  void init_signalling_matrix(const Parameters &params);
   void map_genes_and_tfbs(const LinearGenome &genotype);
   void get_diffusing_gene_ids(const LinearGenome &genotype, const Parameters &params);
 

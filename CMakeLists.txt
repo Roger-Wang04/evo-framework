@@ -50,6 +50,9 @@ set(EVO_LIB_SOURCES
 
   # Phenotypes
   "${EVO_SRC_DIR}/phenotypes/cell_1d.cc"
+
+  "${EVO_SRC_DIR}/phenotypes/petal/petal.cc"
+  "${EVO_SRC_DIR}/phenotypes/petal/morphology.cc"
 )
 add_library(evo_lib ${EVO_LIB_SOURCES})
 target_include_directories(evo_lib PRIVATE "${PROJECT_SOURCE_DIR}/include")

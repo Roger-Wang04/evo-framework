@@ -1,3 +1,4 @@
+#include "evo/phenotypes/petal/petal.hh"
 #include "evo/rng.hh"
 #include "evo-bin/cli.hh"
 #include "evo-bin/simulation.hh"
@@ -8,7 +9,7 @@
 
 // Genotype and phenotype to use
 using Genotype = LinearGenome;
-using Phenotype = Cell1DPhenotype;
+using Phenotype = PetalPhenotype;
 
 void init_logging(int argc, char *argv[]);
 
@@ -101,10 +102,8 @@ int main (int argc, char *argv[]) {
       s.serializer.persist_json_in_dir(best_agent_filename, best_agent_json);
 
       // TODO: population statistics
-    }
 
-    if (s.params.enable_ancestry && t % s.params.freq_save_ancestry == 0) {
-      s.population.persist_ancestry(s.serializer, t - s.params.freq_save_ancestry);
+      s.population.update_ancestry();
     }
 
     s.population.selection(s.params);

@@ -54,7 +54,7 @@ void Cell1DPhenotype::determine_fitness(const Parameters &params) {
 void Cell1DPhenotype::develop(const Parameters &params) {
   this->init_neighbours_map(params);
   this->init_diffusion_laplacian(params);
-  this->init_signaling_matrix(params);
+  this->init_signalling_matrix(params);
 
   solver solver;
   solver.analyzePattern(this->diffusion_laplacian);
@@ -111,7 +111,7 @@ void Cell1DPhenotype::cell_cell_signalling(const Parameters &params) {
     }
   }
 
-  this->signal_states *= this->signaling_matrix;
+  this->signal_states *= this->signalling_matrix;
 }
 
 void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
@@ -129,7 +129,7 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
   static const std::size_t constitutive_gene_type = 0;
   const bool constitutive_cell = 0;
 
-  this->mrna_states[constitutive_gene_type][constitutive_cell] = 600.0;;
+  this->mrna_states[constitutive_gene_type][constitutive_cell] = 600.0;
 
   // First: calculate change in mRNA states (transcription and decay).
   // This does _not_ update the mRNA states yet, it just calculates the
@@ -293,21 +293,21 @@ void Cell1DPhenotype::init_diffusion_laplacian(const Parameters &params) {
   this->diffusion_laplacian.makeCompressed();
 }
 
-void Cell1DPhenotype::init_signaling_matrix(const Parameters &params) {
-  this->signaling_matrix.resize(params.n_dev_cells, params.n_dev_cells);
+void Cell1DPhenotype::init_signalling_matrix(const Parameters &params) {
+  this->signalling_matrix.resize(params.n_dev_cells, params.n_dev_cells);
   // 7 = estimated number of non-zero enties per column
-  this->signaling_matrix.reserve(Eigen::VectorXi::Constant(params.n_dev_cells, 7));
+  this->signalling_matrix.reserve(Eigen::VectorXi::Constant(params.n_dev_cells, 7));
 
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     for (const auto &nb : this->neighbours_map[n]) {
       if (nb > n) {
-        this->signaling_matrix.insert(n, nb) = 1;
-        this->signaling_matrix.insert(nb, n) = 1;
+        this->signalling_matrix.insert(n, nb) = 1;
+        this->signalling_matrix.insert(nb, n) = 1;
       }
     }
   }
 
-  this->signaling_matrix.makeCompressed();
+  this->signalling_matrix.makeCompressed();
 }
 
 /**

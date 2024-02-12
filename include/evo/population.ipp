@@ -129,33 +129,8 @@ void Population<G, P>::next_generation() {
 
 template<class G, class P>
 requires gpm::GPM<G, P>
-void Population<G, P>::persist_ancestry(Serializer &serializer, std::size_t generation_of_ancestry) {
-  if (this->generation > 0) {
-    std::unordered_set<std::int64_t> ancestor_ids_to_save;
-    ancestor_ids_to_save.reserve(this->agents.size());
-
-    for (auto &agent : this->agents) {
-      auto anc_tag = agent.ancestor;
-
-      if (!this->ancestors.contains(anc_tag)) {
-        std::cerr << "Ancestry error: ancestors map does not contain anc_tag =" << anc_tag;
-        exit(1);
-      }
-
-      // TODO: persist in csv format
-
-      ancestor_ids_to_save.insert(anc_tag);
-    }
-  }
-
-  this->update_ancestry();
-}
-
-template<class G, class P>
-requires gpm::GPM<G, P>
 void Population<G, P>::update_ancestry() {
   for (auto &agent : this->agents) {
-    this->ancestors[agent.id] = agent.ancestor;
     agent.ancestor = agent.id;
   }
 }
@@ -167,7 +142,6 @@ void to_json(json &j, const Population<G, P> &pop) {
   j = json{
     {"generation", pop.generation},
     {"agents", pop.agents},
-    {"ancestors", pop.ancestors},
     {"largest_id", pop.largest_id},
   };
 }
@@ -177,6 +151,5 @@ requires gpm::GPM<G, P>
 void from_json(const json &j, Population<G, P> &pop) {
   j.at("generation").get_to(pop.generation);
   j.at("agents").get_to(pop.agents);
-  j.at("ancestors").get_to(pop.ancestors);
   j.at("largest_id").get_to(pop.largest_id);
 }

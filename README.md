@@ -4,7 +4,7 @@
 - 2D tissue phenotypes
 - Analysis binary
 - Population statistics
-- Ancestry
+- Whole genome duplication
 
 ## Building
 To create a debug build:
