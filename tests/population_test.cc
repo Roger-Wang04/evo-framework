@@ -7,7 +7,7 @@
 using Genotype = LinearGenome;
 using Phenotype = Cell1DPhenotype;
 
-TEST(GRN, InitRandomPopulation) {
+TEST(Population, InitRandomPopulation) {
   Parameters params;
 
   // Initialize random initial population
@@ -16,6 +16,7 @@ TEST(GRN, InitRandomPopulation) {
 
   for (std::size_t i = 0; i < params.pop_size; i++) {
     ASSERT_EQ(population.agents[i].id, i);
+    ASSERT_EQ(population.agents[i].ancestor, -1);
   }
 
   ASSERT_EQ(population.largest_id, params.pop_size);
@@ -23,7 +24,7 @@ TEST(GRN, InitRandomPopulation) {
   ASSERT_EQ(population.agents.size(), params.pop_size);
 }
 
-TEST(GRN, AdvancePopulationGeneration) {
+TEST(Population, AdvancePopulationGeneration) {
   Parameters params;
 
   // Initialize random initial population

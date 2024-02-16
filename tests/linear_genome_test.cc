@@ -22,6 +22,29 @@ void test_genome_statistics_correct(const LinearGenome &genome) {
   EXPECT_EQ(genome.length, length);
 }
 
+void test_evolvable_bounds(const LinearGenome &genome, const Parameters &params) {
+  // The gene ids, max_exprs, and decay_rate should be within the correct range
+  for (const auto &gene : genome.chromosome) {
+    EXPECT_LT(gene.id, params.n_gene_types);
+    EXPECT_GE(gene.id, 0);
+
+    EXPECT_LT(gene.max_expr, params.max_gene_max_expr);
+    EXPECT_GE(gene.max_expr, params.min_gene_max_expr);
+
+    EXPECT_LT(gene.decay_rate, params.max_gene_decay);
+    EXPECT_GE(gene.decay_rate, params.min_gene_decay);
+
+    // Likewise for TFBS ids and binding affinities
+    for (const auto &tfbs : gene.tfbss) {
+      EXPECT_LT(tfbs.gene_id, params.n_gene_types);
+      EXPECT_GE(tfbs.gene_id, 0);
+
+      EXPECT_LT(tfbs.binding_affinity, params.max_tfbs_binding_aff);
+      EXPECT_GE(tfbs.binding_affinity, params.min_tfbs_binding_aff);
+    }
+  }
+}
+
 void set_probabilities_zero(Parameters &params) {
   params.prob_gene_duplication = 0.0;
   params.prob_gene_deletion = 0.0;
@@ -48,16 +71,8 @@ TEST(LinearGenome, AverageTFBSRandomInitalisation) {
 
     test_genome_statistics_correct(genome);
 
-    // The gene_ids should be within the correct range
-    for (const auto &gene : genome.chromosome) {
-      EXPECT_LT(gene.id, params.n_gene_types);
-      EXPECT_GE(gene.id, 0);
-
-      for (const auto &tfbs : gene.tfbss) {
-        EXPECT_LT(tfbs.gene_id, params.n_gene_types);
-        EXPECT_GE(tfbs.gene_id, 0);
-      }
-    }
+    // The gene ids, max_exprs, and decay_rate should be within the correct range
+    test_evolvable_bounds(genome, params);
 
     std::size_t cum_n_tfbs_sum = 0;
     for (const auto &gene : genome.chromosome) {
@@ -71,6 +86,24 @@ TEST(LinearGenome, AverageTFBSRandomInitalisation) {
   const double avg_n_tfbs_per_gene = cum_avg_n_tfbs / (double)REPETITIONS;
   const double delta_n_tfbs_per_gene = std::abs(params.n_avg_initial_tfbs - avg_n_tfbs_per_gene);
   EXPECT_LT(delta_n_tfbs_per_gene, 1.0e-3);
+}
+
+TEST(LinearGenome, MutationsBoundsCorrect) {
+  Parameters params;
+
+  const std::size_t N_MUTATIONS = 50000;
+
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  for (std::size_t i = 0; i < N_MUTATIONS; i++) {
+    genome.mutate(params, RNG);
+
+    // Ensure that evolvable variables remain in the correct bounds and that the
+    // genome statistics get updated correctly
+    test_genome_statistics_correct(genome);
+    test_evolvable_bounds(genome, params);
+  }
 }
 
 TEST(LinearGenome, MutationRatesCorrect) {
@@ -425,6 +458,43 @@ TEST(LinearGenome, TFBSDuplication) {
       EXPECT_EQ(tfbs_copy.binding_affinity, duplicated_tfbs.binding_affinity);
       EXPECT_EQ(tfbs_copy.gene_id, duplicated_tfbs.gene_id);
       EXPECT_EQ(tfbs_copy.weight, duplicated_tfbs.weight);
+    }
+  }
+}
+
+TEST(LinearGenome, WholeGenomeDuplication) {
+  Parameters params;
+  set_probabilities_zero(params);
+  params.prob_whole_genome_duplication = 1.0;
+
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  const auto genome_before = genome;
+
+  genome.mutate(params, RNG);
+
+  EXPECT_EQ(genome_before.chromosome.size() * 2, genome.chromosome.size());
+  EXPECT_EQ(genome_before.n_genes * 2, genome.n_genes);
+  EXPECT_EQ(genome_before.length * 2, genome.length);
+  EXPECT_EQ(genome_before.n_tfbs * 2, genome.n_tfbs);
+
+  // Assure the genes and TFBSs have been duplicated correctly
+  for (std::size_t i = 0; i < genome_before.chromosome.size(); i++) {
+    const std::size_t duplicated_i = genome_before.chromosome.size() + i;
+
+    const auto &gene = genome.chromosome[i];
+    const auto &duplicated_gene = genome.chromosome[duplicated_i];
+
+    EXPECT_EQ(gene.id, duplicated_gene.id);
+    EXPECT_EQ(gene.max_expr, duplicated_gene.max_expr);
+    EXPECT_EQ(gene.tfbss.size(), duplicated_gene.tfbss.size());
+
+    // Ensure that the TFBSs are the same in all copies of the duplicated gene
+    for (std::size_t j = 0; j < gene.tfbss.size(); j++) {
+      EXPECT_EQ(gene.tfbss[j].gene_id, duplicated_gene.tfbss[j].gene_id);
+      EXPECT_EQ(gene.tfbss[j].weight, duplicated_gene.tfbss[j].weight);
+      EXPECT_EQ(gene.tfbss[j].binding_affinity, duplicated_gene.tfbss[j].binding_affinity);
     }
   }
 }

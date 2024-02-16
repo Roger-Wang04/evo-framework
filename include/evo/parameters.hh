@@ -58,6 +58,7 @@ struct Parameters {
   double prob_gene_deletion;
   double prob_gene_max_expr_change;
   double prob_gene_decay_change;
+  double prob_whole_genome_duplication;
   double prob_tfbs_weight_rev;
   double prob_tfbs_duplication;
   double prob_tfbs_deletion;
@@ -124,6 +125,7 @@ inline Parameters::Parameters() {
   this->prob_gene_deletion = 0.009;
   this->prob_gene_max_expr_change = 0.0015;
   this->prob_gene_decay_change = 0.0015;
+  this->prob_whole_genome_duplication = 0.0; // 0.001
   this->prob_tfbs_weight_rev = 0.0006;
   this->prob_tfbs_duplication = 0.0015;
   this->prob_tfbs_deletion = 0.0021;
@@ -160,6 +162,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   n_dev_cells,
   diffusion_coeff,
   protein_decay,
+  k_pigment,
 
   dt,
 
@@ -184,6 +187,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   prob_gene_deletion,
   prob_gene_max_expr_change,
   prob_gene_decay_change,
+  prob_whole_genome_duplication,
   prob_tfbs_weight_rev,
   prob_tfbs_duplication,
   prob_tfbs_deletion,

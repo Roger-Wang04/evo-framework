@@ -27,13 +27,10 @@ double TFBS::random_weight(rng::RNG &rng) {
 }
 
 Gene::Gene(std::size_t id, const Parameters &params) {
-  std::vector<TFBS> tfbss;
-  tfbss.reserve(Gene::TFBS_RESERVE_SIZE);
-
   this->id = id;
   this->max_expr = params.init_max_expr;
   this->decay_rate = params.init_decay_rate;
-  this->tfbss = tfbss;
+  this->tfbss.reserve(Gene::TFBS_RESERVE_SIZE);
 }
 
 LinearGenome::LinearGenome(std::vector<Gene> chromosome) {
@@ -86,6 +83,15 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
 }
 
 void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
+  // Whole genome duplication goes first such that the duplicated genome gets
+  // mutated during this round of mutations
+  const std::array<std::tuple<double, MutationType>, 1> wgd_mutation = {
+    std::make_tuple(params.prob_whole_genome_duplication, MutationType::WholeGenomeDuplication)
+  };
+  if (this->generate_mutation(wgd_mutation, rng)) {
+    this->mutate_whole_genome_duplicate();
+  }
+
   std::vector<GeneMutations> mutations = this->generate_mutations(params, rng);
 
   this->apply_mutations(mutations, params, rng);
@@ -137,7 +143,7 @@ void LinearGenome::generate_mutate_gene_and_tfbs(
     std::make_tuple(
       params.prob_tfbs_binding_aff_change,
       MutationType::TFBSChangeBindingAffinity
-    ),
+    )
   };
 
   for (std::size_t i = 0; i < gene.tfbss.size(); i++) {
@@ -149,13 +155,13 @@ void LinearGenome::generate_mutate_gene_and_tfbs(
     std::make_tuple(params.prob_gene_duplication, MutationType::GeneDuplication),
     std::make_tuple(params.prob_gene_deletion, MutationType::GeneDeletion),
     std::make_tuple(
-     params.prob_gene_max_expr_change,
-     MutationType::GeneChangeMaxExpr
+      params.prob_gene_max_expr_change,
+      MutationType::GeneChangeMaxExpr
     ),
     std::make_tuple(
-     params.prob_gene_decay_change,
-     MutationType::GeneChangeDecayRate
-    ),
+      params.prob_gene_decay_change,
+      MutationType::GeneChangeDecayRate
+    )
   };
 
   mutations.gene_mutation = this->generate_mutation(gene_mutations, rng);
@@ -410,6 +416,21 @@ void LinearGenome::mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng)
     this->length += 1;
     this->n_tfbs += 1;
   }
+}
+
+void LinearGenome::mutate_whole_genome_duplicate() {
+  // Need to explicitely copy the genome in order to insert it properly behind
+  // the original copy
+  const auto chromosome_copy = this->chromosome;
+  std::copy(
+    chromosome_copy.begin(),
+    chromosome_copy.end(),
+    std::back_inserter(this->chromosome)
+  );
+
+  this->n_genes *= 2;
+  this->n_tfbs *= 2;
+  this->length *= 2;
 }
 
 // Functions for printing the linear genome

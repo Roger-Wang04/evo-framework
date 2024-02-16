@@ -28,6 +28,17 @@ public:
   virtual void mutate(const Parameters &params, rng::RNG &rng) = 0;
 };
 
+class PrunableGenotype {
+public:
+  /**
+   * @brief Randomly mutate the genotype in an attempt to remove (prune) unnecessary
+   * elements from the genotype.
+   *
+   * @param rng Random number generator
+   */
+  virtual void random_prune(rng::RNG &rng) = 0;
+};
+
 template<class G>
 requires std::is_base_of_v<EvolvableGenotype, G>
 class Phenotype {
@@ -73,5 +84,9 @@ public:
 };
 
 template<class G, class P>
-concept GPM = std::is_base_of_v<EvolvableGenotype, G> && std::is_base_of_v<Phenotype<G>, P>;
+concept GPM = std::is_base_of_v<EvolvableGenotype, G> &&
+              std::is_base_of_v<Phenotype<G>, P>;
+
+template<class G>
+concept Prunable = std::is_base_of_v<PrunableGenotype, G>;
 } // namespace grn

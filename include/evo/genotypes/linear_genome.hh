@@ -106,6 +106,7 @@ private:
   void mutate_gene_delete(const std::vector<std::size_t> &deleted_genes);
   void mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs, rng::RNG &rng);
   void mutate_gene_duplicate(std::vector<Gene> &duplicated_genes, rng::RNG &rng);
+  void mutate_whole_genome_duplicate();
   void mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
 };
 
@@ -123,6 +124,8 @@ enum MutationType : unsigned short {
     GeneDeletion,
     GeneChangeMaxExpr,
     GeneChangeDecayRate,
+
+    WholeGenomeDuplication,
 
     TFBSReverseWeight,
     TFBSDuplication,
