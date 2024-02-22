@@ -99,7 +99,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
   this->fitness = std::max(1.0, running_fitness / (double)params.fitness_n_dev_steps);
 }
 
-std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &params) {
+std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &params) const {
   double mse = 0.0;
   // Set the target percentage (as a fraction) of purple and cream cells
   const static double purple_target = 0.15 * params.n_dev_cells;
@@ -115,7 +115,7 @@ std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &par
     const auto &pigment = this->pigment_states[n];
 
     // calculate the squared error
-    double diff_pigment = (pigment - this->bullseye_targets[n]);
+    double diff_pigment = (pigment - this->bullseye_targets.at(n));
     mse += std::abs(diff_pigment);
     // count purple (but not cream) cells
     if (pigment >= target_pigment) {
@@ -381,7 +381,7 @@ void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
   }
 }
 
-std::tuple<double, double> PetalPhenotype::determine_ellipse(const Parameters &params) {
+std::tuple<double, double> PetalPhenotype::determine_ellipse(const Parameters &params) const {
   // Indices of PRIG and DIG
   const std::size_t target_antho_idx = params.n_diff_gene_types + params.n_signal_gene_types + 1;
   const std::size_t target_flavo_idx = params.n_diff_gene_types + params.n_signal_gene_types + 2;
@@ -477,6 +477,14 @@ void init_morphologies(const Parameters &params) {
   }
 }
 
+/**
+ * @brief Check if a gene type is a signalling gene type,
+ * i.e. n_diff_gene_types <= gene_type < n_diff_gene_types + n_signal_gene_types.
+ *
+ * @param gene_type Gene type
+ * @param params Parameters
+ * @return True if gene_type is within the signalling gene type range, otherwise false
+ */
 bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params) {
   std::int8_t mini = params.n_diff_gene_types;
   std::int8_t maxi = mini + params.n_signal_gene_types - 1;

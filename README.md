@@ -1,10 +1,9 @@
 # evo-framework
 
 ## TODOs
-- 2D tissue phenotypes
 - Analysis binary
 - Population statistics
-- Whole genome duplication
+- Mutation tracking
 
 ## Building
 To create a debug build:

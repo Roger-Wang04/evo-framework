@@ -36,4 +36,6 @@ public:
   static std::size_t find_run_last_generation(const fs::path &run_dir);
 };
 
+void init_logging(int argc, char *argv[]);
+
 #include "evo/simulation.ipp"

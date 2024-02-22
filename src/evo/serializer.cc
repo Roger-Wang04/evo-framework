@@ -1,9 +1,10 @@
 #include "evo/serializer.hh"
 
+#include <filesystem>
 #include <fstream>
 
-void Serializer::persist_msgpack_in_dir(fs::path file, const std::vector<std::uint8_t> &data) {
-  fs::path path(this->run_output_dir / file);
+void Serializer::persist_msgpack_in_dir(fs::path file, const std::vector<std::uint8_t> &data) const {
+  fs::path path(this->output_dir / file);
   std::ofstream out_file(path, std::ios::out | std::ios::binary);
 
   LOG_S(INFO) << "Persisting " << path;
@@ -11,11 +12,11 @@ void Serializer::persist_msgpack_in_dir(fs::path file, const std::vector<std::ui
   out_file.write(reinterpret_cast<const char*>(data.data()), data.size());
 }
 
-void Serializer::persist_json_in_dir(fs::path file, json data, bool pretty) {
-  this->persist_json(this->run_output_dir / file, data, pretty);
+void Serializer::persist_json_in_dir(fs::path file, json data, bool pretty) const {
+  this->persist_json(this->output_dir / file, data, pretty);
 }
 
-void Serializer::persist_json(fs::path path, json data, bool pretty) {
+void Serializer::persist_json(fs::path path, json data, bool pretty) const {
   std::ofstream out_file(path);
 
   LOG_S(INFO) << "Persisting " << path;
@@ -27,7 +28,12 @@ void Serializer::persist_json(fs::path path, json data, bool pretty) {
   out_file << data << '\n';
 }
 
-json Serializer::load_json(fs::path path) {
+json Serializer::load_json(fs::path path) const {
+  if (!fs::exists(path)) {
+    LOG_S(ERROR) << "Cannot find file " << path;
+    exit(-1);
+  }
+
   std::ifstream in_file(path);
   return json::parse(in_file);
 }
@@ -38,7 +44,7 @@ void Serializer::persist_csv_in_dir(
   std::vector<std::vector<std::string>> rows,
   std::string sep,
   bool append
-) {
+) const {
   auto flags = std::fstream::out;
   if (append) {
     flags |= std::fstream::app;
@@ -46,7 +52,7 @@ void Serializer::persist_csv_in_dir(
     flags |= std::fstream::trunc;
   }
 
-  fs::path path(this->run_output_dir / file);
+  fs::path path(this->output_dir / file);
   std::ofstream out_file(path, flags);
 
   LOG_S(INFO) << "Persisting " << path;
@@ -73,5 +79,4 @@ void Serializer::persist_csv_in_dir(
       }
     }
   }
-
 }

@@ -13,7 +13,7 @@ using Phenotype = PetalPhenotype;
 
 void init_logging(int argc, char *argv[]);
 
-int main (int argc, char *argv[]) {
+int main(int argc, char *argv[]) {
   // Parse command-line arguments
   CLIArgs cli_args(argc, argv);
 
@@ -101,7 +101,7 @@ int main (int argc, char *argv[]) {
 
       s.serializer.persist_json_in_dir(best_agent_filename, best_agent_json);
 
-      // TODO: population statistics
+      // TODO: population statistics (?)
 
       s.population.update_ancestry();
     }
@@ -112,13 +112,4 @@ int main (int argc, char *argv[]) {
   }
 
   return 0;
-}
-
-void init_logging(int argc, char *argv[]) {
-  loguru::g_preamble_header = false;
-  loguru::g_preamble_date = false;
-  loguru::g_preamble_file = false;
-  loguru::g_preamble_uptime = false;
-  loguru::g_preamble_thread = false;
-  loguru::init(argc, argv);
 }

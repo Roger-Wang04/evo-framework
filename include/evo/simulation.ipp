@@ -26,8 +26,8 @@ void Simulation<G, P>::new_run(
 ) {
   // Create the output directory
   this->serializer = Serializer(fs::path(output_dir) / fs::path(run_name));
-  fs::create_directories(this->serializer.run_output_dir);
-  LOG_S(INFO) << "Creating run output directory " << this->serializer.run_output_dir;
+  fs::create_directories(this->serializer.output_dir);
+  LOG_S(INFO) << "Creating run output directory " << this->serializer.output_dir;
 
   // Save parameters to parameter file in output directory
   // (default Parameters constructor sets up default parameters)
@@ -61,21 +61,21 @@ void Simulation<G, P>::recover_run(
   std::uint64_t seed
 ) {
   this->serializer = Serializer(fs::path(recover_run_dir));
-  if (!fs::is_directory(this->serializer.run_output_dir)) {
-    LOG_S(ERROR) << "Invalid directory " << this->serializer.run_output_dir << '\n';
+  if (!fs::is_directory(this->serializer.output_dir)) {
+    LOG_S(ERROR) << "Invalid directory " << this->serializer.output_dir << '\n';
     exit(1);
   }
 
-  fs::path params_file_path(this->serializer.run_output_dir / "parameters.json");
+  fs::path params_file_path(this->serializer.output_dir / "parameters.json");
   this->set_parameters_from_json_file(params_file_path);
 
   // Find the population of the last generation
-  std::size_t last_run_gen = find_run_last_generation(this->serializer.run_output_dir);
+  std::size_t last_run_gen = find_run_last_generation(this->serializer.output_dir);
   LOG_S(INFO) << "Recovering from generation " << last_run_gen;
 
   std::string pop_file_name = "population_" + std::to_string(last_run_gen) + ".json";
 
-  json population_json = this->serializer.load_json(this->serializer.run_output_dir / pop_file_name);
+  json population_json = this->serializer.load_json(this->serializer.output_dir / pop_file_name);
 
   this->population = std::move(Population<G, P>(params, n_threads, seed));
   from_json(population_json, this->population);
@@ -110,4 +110,13 @@ std::size_t Simulation<G, P>::find_run_last_generation(const fs::path &run_dir) 
   }
 
   return last_gen;
+}
+
+void init_logging(int argc, char *argv[]) {
+  loguru::g_preamble_header = false;
+  loguru::g_preamble_date = false;
+  loguru::g_preamble_file = false;
+  loguru::g_preamble_uptime = false;
+  loguru::g_preamble_thread = false;
+  loguru::init(argc, argv);
 }

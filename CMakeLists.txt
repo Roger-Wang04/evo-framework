@@ -16,8 +16,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(
-  "-gdwarf-4" "-Wall" "-Wpedantic" "-Wextra" "-march=native" "-fno-math-errno"
-  "-DNDEBUG" "-mfma" "-funroll-loops" "-ffast-math"
+  "-gdwarf-4" "-Wall" "-Wpedantic" "-Wextra" "-march=native" "-fno-math-errno" "-fno-trapping-math"
+  "-DNDEBUG" "-mfma" "-funroll-loops"
   "$<$<CONFIG:DEBUG>:-Og;-g2;-ggdb>"
 )
 
@@ -43,6 +43,7 @@ set(EVO_SRC_DIR "${PROJECT_SOURCE_DIR}/src/evo")
 set(EVO_LIB_SOURCES
   "${EVO_SRC_DIR}/rng.cc"
   "${EVO_SRC_DIR}/serializer.cc"
+  "${EVO_SRC_DIR}/population.cc"
 
   # Genotypes
   "${EVO_SRC_DIR}/genotypes/linear_genome.cc"
@@ -66,6 +67,15 @@ add_executable(evo
 )
 target_include_directories(evo PRIVATE "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(evo PRIVATE evo_lib loguru::loguru)
+
+# Analyse executable
+set(EVO_ANALYSE_SRC_DIR "${PROJECT_SOURCE_DIR}/src/analyse-bin")
+add_executable(analyse
+  "${EVO_ANALYSE_SRC_DIR}/main.cc"
+  "${EVO_ANALYSE_SRC_DIR}/cli.cc"
+)
+target_include_directories(analyse PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(analyse PRIVATE evo_lib loguru::loguru)
 
 # Tests
 option(BUILD_TEST "Build the unit tests" OFF)

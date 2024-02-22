@@ -47,9 +47,9 @@ private:
   void get_diffusing_gene_ids(const LinearGenome &genotype, const Parameters &params);
 
   // Fitness related functions
-  std::tuple<double, double> current_fitness(const Parameters &params);
+  std::tuple<double, double> current_fitness(const Parameters &params) const;
   void determine_bullseye_targets(const Parameters &params);
-  std::tuple<double, double> determine_ellipse(const Parameters &params);
+  std::tuple<double, double> determine_ellipse(const Parameters &params) const;
 
 public:
   GRN grn;

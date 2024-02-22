@@ -117,8 +117,7 @@ std::string CLIArgs::generate_unique_run_name() {
 }
 
 template<class T>
-void print_optional(std::ostream& os, std::optional<T> const& opt)
-{
+void print_optional(std::ostream& os, std::optional<T> const& opt) {
   if (opt.has_value()) {
     os << *opt;
   } else {

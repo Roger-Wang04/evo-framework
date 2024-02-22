@@ -29,11 +29,14 @@ const double ONE_OVER_SIX = 1.0 / 6.0;
  * @return Change in x during dt
  */
 inline double rk4_birth_death(double x, double birth, double death_rate, double dt) {
-  double k1 = (birth - death_rate * x) * dt;
-  double k2 = (birth - death_rate * (x + 0.5 * k1)) * dt;
-  double k3 = (birth - death_rate * (x + 0.5 * k2)) * dt;
-  double k4 = (birth - death_rate * (x + k3)) * dt;
-  return ONE_OVER_SIX * (k1 + 2.0 * (k2 + k3) + k4);
+  static const double dt_half = dt * 0.5;
+  static const double dt_over_six = dt/6.0;
+
+  double k1 = (birth - death_rate * x);
+  double k2 = (birth - death_rate * (x + dt_half * k1));
+  double k3 = (birth - death_rate * (x + dt_half * k2));
+  double k4 = (birth - death_rate * (x + dt * k3));
+  return dt_over_six * ((k1 + k4) + 2.0 * (k2 + k3));
 }
 
 const __m256d halfs = _mm256_set1_pd(0.5);
