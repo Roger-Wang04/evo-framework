@@ -34,14 +34,14 @@ void Simulation<G, P>::new_run(
   this->serializer.persist_json_in_dir("parameters.json", this->params, true);
 
   // Prerun callback _before_ population gets created
-  P::pre_run(params);
+  P::pre_run(this->params);
 
   // Initialize random initial population
-  this->population = std::move(Population<G, P>(params, n_threads, seed));
-  this->population.init_random_population(params);
+  this->population = std::move(Population<G, P>(this->params, n_threads, seed));
+  this->population.init_random_population(this->params);
 
   this->generation_start = 0;
-  this->generation_end = params.n_generations;
+  this->generation_end = this->params.n_generations;
 }
 
 /**
@@ -69,6 +69,9 @@ void Simulation<G, P>::recover_run(
   fs::path params_file_path(this->serializer.output_dir / "parameters.json");
   this->set_parameters_from_json_file(params_file_path);
 
+  // Prerun callback _before_ population gets created
+  P::pre_run(this->params);
+
   // Find the population of the last generation
   std::size_t last_run_gen = find_run_last_generation(this->serializer.output_dir);
   LOG_S(INFO) << "Recovering from generation " << last_run_gen;
@@ -77,11 +80,11 @@ void Simulation<G, P>::recover_run(
 
   json population_json = this->serializer.load_json(this->serializer.output_dir / pop_file_name);
 
-  this->population = std::move(Population<G, P>(params, n_threads, seed));
+  this->population = std::move(Population<G, P>(this->params, n_threads, seed));
   from_json(population_json, this->population);
 
   this->generation_start = last_run_gen;
-  this->generation_end = params.n_generations;
+  this->generation_end = this->params.n_generations;
 }
 
 template<class G, class P>

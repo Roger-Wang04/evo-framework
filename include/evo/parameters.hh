@@ -33,6 +33,10 @@ struct Parameters {
 
   // Integration
   double dt;
+  // We also save dt/2.0 and dt/6.0 to save FLOPs down the road in our Runge Kutta
+  // integration
+  double dt_half;
+  double dt_over_six;
 
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
@@ -101,6 +105,8 @@ inline Parameters::Parameters() {
 
   // Integration
   this->dt = 0.2;
+  this->dt_half = 0.5 * this->dt;
+  this->dt_over_six = this->dt / 6.0;
 
   this->n_gene_types = 12;
   this->n_diff_gene_types = 3;
@@ -165,6 +171,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   k_pigment,
 
   dt,
+  // NOTE: we don't serialize dt_half and dt_over_six as they're computed from dt
 
   n_gene_types,
   n_diff_gene_types,

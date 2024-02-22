@@ -189,7 +189,14 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
         enhancer = gene_max_expr * math::hill2(trscr2, 1.0);
       }
 
-      mrna_dt_i = math::rk4_birth_death(mrna_i, enhancer, gene_decay, params.dt);
+      mrna_dt_i = math::rk4_birth_death(
+        mrna_i,
+        enhancer,
+        gene_decay,
+        params.dt,
+        params.dt_half,
+        params.dt_over_six
+      );
     }
   }
 
@@ -243,7 +250,9 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
         proteins[n],
         transls[n],
         params.protein_decay,
-        params.dt
+        params.dt,
+        params.dt_half,
+        params.dt_over_six
       );
     }
   }

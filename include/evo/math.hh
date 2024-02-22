@@ -26,12 +26,18 @@ const double ONE_OVER_SIX = 1.0 / 6.0;
  * @param birth Birth (unit C/t)
  * @param death_rate Death rate (unit 1/t)
  * @param dt Step size
+ * @param dt_half dt/2.0
+ * @param dt_over_six dt/6.0
  * @return Change in x during dt
  */
-inline double rk4_birth_death(double x, double birth, double death_rate, double dt) {
-  static const double dt_half = dt * 0.5;
-  static const double dt_over_six = dt/6.0;
-
+inline double rk4_birth_death(
+  double x,
+  double birth,
+  double death_rate,
+  double dt,
+  double dt_half,
+  double dt_over_six
+) {
   double k1 = (birth - death_rate * x);
   double k2 = (birth - death_rate * (x + dt_half * k1));
   double k3 = (birth - death_rate * (x + dt_half * k2));
