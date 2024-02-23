@@ -264,8 +264,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
         enhancer,
         gene_decay,
         params.dt,
-        params.dt_half,
-        params.dt_over_six
+        params.dt_over_24
       );
     }
 
@@ -326,8 +325,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
         transls[n],
         params.protein_decay,
         params.dt,
-        params.dt_half,
-        params.dt_over_six
+        params.dt_over_24
       );
     }
   }

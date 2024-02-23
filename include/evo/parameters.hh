@@ -35,8 +35,7 @@ struct Parameters {
   double dt;
   // We also save dt/2.0 and dt/6.0 to save FLOPs down the road in our Runge Kutta
   // integration
-  double dt_half;
-  double dt_over_six;
+  double dt_over_24;
 
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
@@ -105,8 +104,7 @@ inline Parameters::Parameters() {
 
   // Integration
   this->dt = 0.2;
-  this->dt_half = 0.5 * this->dt;
-  this->dt_over_six = this->dt / 6.0;
+  this->dt_over_24 = this->dt / 24.0;
 
   this->n_gene_types = 12;
   this->n_diff_gene_types = 3;
