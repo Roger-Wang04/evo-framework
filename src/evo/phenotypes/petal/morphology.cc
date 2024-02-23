@@ -3,8 +3,7 @@
 
 /**
  * @brief Create a morphology from a file. This initialisation should be done once
- * in the `pre_run` function of a phenotype to prevent reading from disk every time
- * a morphology is needed.
+ * per morphology to prevent reading from disk every time a morphology is needed.
  *
  * @param morphology_file Path to the morphology file
  * @param id Morphology id

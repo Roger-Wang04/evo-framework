@@ -23,7 +23,8 @@ private:
   // Sums of mRNA concentrations used for translation in protein integration
   cells_concentrations transls;
 
-  Morphology morphology;
+  std::size_t morphology_id;
+  const Morphology *morphology; // observing pointer
   std::unordered_map<int, double> bullseye_targets;
 
   std::set<std::size_t> diffusing_gene_ids;
@@ -68,6 +69,6 @@ public:
     pigment_states,
     grn,
     fitness,
-    morphology
+    morphology_id
   )
 };

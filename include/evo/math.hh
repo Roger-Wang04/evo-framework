@@ -15,8 +15,6 @@ inline double hill2(double x2, double h2) {
   return x2 / (x2 + h2);
 }
 
-const double ONE_OVER_SIX = 1.0 / 6.0;
-
 /**
  * @brief RK4 method for a simple birth-death process where only the death
  * involves the state variable. This shows up for mRNA transcription and
@@ -38,10 +36,10 @@ inline double rk4_birth_death(
   double dt_half,
   double dt_over_six
 ) {
-  double k1 = (birth - death_rate * x);
-  double k2 = (birth - death_rate * (x + dt_half * k1));
-  double k3 = (birth - death_rate * (x + dt_half * k2));
-  double k4 = (birth - death_rate * (x + dt * k3));
+  const double k1 = birth - death_rate * x;
+  const double k2 = birth - death_rate * (x + dt_half * k1);
+  const double k3 = birth - death_rate * (x + dt_half * k2);
+  const double k4 = birth - death_rate * (x + dt * k3);
   return dt_over_six * ((k1 + k4) + 2.0 * (k2 + k3));
 }
 

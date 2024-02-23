@@ -13,7 +13,7 @@ void init_thread_pool_and_rngs(std::size_t n_threads, std::size_t seed) {
   pool.reset(n_threads, [rngs] {
     auto thread_idx = BS::this_thread::get_index();
 
-    if (thread_idx == std::nullopt) {
+    if (!thread_idx) {
       std::cerr << "Failed to get thread index, crashing\n";
       exit(-1);
     }

@@ -1,3 +1,4 @@
+#define EIGEN_USE_BLAS
 #include "evo/phenotypes/petal/petal.hh"
 #include "evo/rng.hh"
 #include "evo-bin/cli.hh"
