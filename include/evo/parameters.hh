@@ -175,7 +175,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   k_pigment,
 
   dt,
-  // NOTE: we don't serialize dt_over_24 as they're computed from dt
+  // NOTE: we don't serialize dt_over_24 and dd_prod as they're computed from dt
 
   n_gene_types,
   n_diff_gene_types,

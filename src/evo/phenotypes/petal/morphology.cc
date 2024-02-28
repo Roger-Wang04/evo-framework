@@ -1,5 +1,4 @@
 #include "evo/phenotypes/petal/morphology.hh"
-#include <iostream>
 
 /**
  * @brief Create a morphology from a JSON-formatted morphology.
