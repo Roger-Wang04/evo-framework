@@ -1,4 +1,4 @@
-#define EIGEN_USE_BLAS
+#include "evo/gpm.hh"
 #include "evo/phenotypes/petal/petal.hh"
 #include "evo/rng.hh"
 #include "evo-bin/cli.hh"
@@ -80,7 +80,7 @@ int main(int argc, char *argv[]) {
     std::chrono::duration<double> elapsed = t2 - t1;
 
     if (t % 5 == 0) {
-      LOG_F(INFO, "[Gen %lu] Fitess: Max: %.2f, Min: %.2f, Mean: %.2f ± %.2f | Time: %.2fs",
+      LOG_F(INFO, "[Gen %lu] Fitness: Max: %.2f, Min: %.2f, Mean: %.2f ± %.2f | Time: %.2fs",
         t, fitness_agg.max, fitness_agg.min, fitness_agg.mean, fitness_agg.stddev,
         elapsed.count()
       );

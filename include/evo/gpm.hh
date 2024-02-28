@@ -7,8 +7,8 @@
 #include "parameters.hh"
 
 namespace gpm {
-class EvolvableGenotype {
-public:
+template <class G>
+concept EvolvableGenotype = requires(G genotype, const Parameters &params, rng::RNG &rng) {
   /**
    * @brief Create a random genome. This is called at the start to initialize the
    * population.
@@ -16,7 +16,7 @@ public:
    * @param params Parameters
    * @param rng Random number generator
    */
-  virtual void init_random(const Parameters &params, rng::RNG &rng) = 0;
+  { genotype.init_random(params, rng) } -> std::same_as<void>;
 
   /**
    * @brief Mutate the genome. This is called after selection to seed the next
@@ -25,25 +25,28 @@ public:
    * @param params Parameters
    * @param rng Random number generator
    */
-  virtual void mutate(const Parameters &params, rng::RNG &rng) = 0;
+  { genotype.mutate(params, rng) } -> std::same_as<void>;
 };
 
-class PrunableGenotype {
-public:
+template <class G>
+concept PrunableGenotype = requires(G g, rng::RNG &rng) {
   /**
    * @brief Randomly mutate the genotype in an attempt to remove (prune) unnecessary
    * elements from the genotype.
    *
    * @param rng Random number generator
    */
-  virtual void random_prune(rng::RNG &rng) = 0;
+  { g.random_prune(rng) } -> std::same_as<void>;
 };
 
-template<class G>
-requires std::is_base_of_v<EvolvableGenotype, G>
-class Phenotype {
-public:
-  double fitness = -1.0;
+template <class P, class G>
+concept Phenotype = requires(
+  P phenotype,
+  G genotype,
+  const Parameters &params,
+  rng::RNG &rng
+) {
+  { phenotype.fitness } -> std::same_as<double&>;
 
   /**
    * @brief Function that will be called before the evolutionary loop starts.
@@ -52,14 +55,14 @@ public:
    *
    * @param params Parameters
    */
-  static void pre_run(const Parameters &) {}
+  { P::pre_run(params) } -> std::same_as<void>;
 
   /**
    * @brief Initialize a new phenotype.
    *
    * @param params Parameters
    */
-  virtual void init(const Parameters &params) = 0;
+  { phenotype.init(params) } -> std::same_as<void>;
 
   /**
    * @brief Map the genotype to its phenotype. This is called during evaluation
@@ -69,24 +72,16 @@ public:
    * @param params Parameters
    * @param rng Randon number generator
    */
-  virtual void from_genotype(
-    const G &genotype,
-    const Parameters &params,
-    rng::RNG &rng
-  ) = 0;
+  { phenotype.from_genotype(genotype, params, rng) } -> std::same_as<void>;
 
   /**
    * @brief Calculate the fitness of an individual based on its phenotype.
    *
    * @param params Parameters
    */
-  virtual void determine_fitness(const Parameters &params) = 0;
+  { phenotype.determine_fitness(params) } -> std::same_as<void>;
 };
 
 template<class G, class P>
-concept GPM = std::is_base_of_v<EvolvableGenotype, G> &&
-              std::is_base_of_v<Phenotype<G>, P>;
-
-template<class G>
-concept Prunable = std::is_base_of_v<PrunableGenotype, G>;
+concept GPM = EvolvableGenotype<G> && Phenotype<P, G>;
 } // namespace grn

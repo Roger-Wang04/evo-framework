@@ -28,8 +28,7 @@ template<class G, class P>
 requires gpm::GPM<G, P>
 void Population<G, P>::init_random_population(const Parameters &params) {
   for (std::size_t i = 0; i < params.pop_size; i++) {
-    Agent<G, P> random_agent(i, params, thread_rng);
-    this->agents.push_back(std::move(random_agent));
+    this->agents.emplace_back(i, params, thread_rng);
   }
 }
 
@@ -63,7 +62,7 @@ void Population<G, P>::selection(const Parameters &params) {
     this->agents.begin(),
     this->agents.end(),
     0.0,
-    [](double accum, Agent<G, P> &agent) {
+    [](double accum, const Agent<G, P> &agent) {
       return accum + agent.fitness;
     }
   );
@@ -77,8 +76,7 @@ void Population<G, P>::selection(const Parameters &params) {
       cum_fit += agent.phenotype.fitness;
 
       if (cum_fit >= r) {
-        Agent<G, P> progeny(this->largest_id, params, agent);
-        this->new_agents.push_back(std::move(progeny));
+        this->new_agents.emplace_back(this->largest_id, params, agent);
         this->largest_id += 1;
 
         break;

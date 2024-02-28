@@ -13,7 +13,7 @@
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
-typedef Eigen::SparseMatrix<double> sparse_matrix;
+typedef Eigen::SparseMatrix<double, Eigen::ColMajor> sparse_matrix;
 
 struct Cell {
   std::size_t id;
@@ -54,12 +54,23 @@ public:
   std::vector<std::vector<CellInteraction>> interaction_list;
   // Diffusion matrix
   std::vector<sparse_matrix> diffusion_laplacians;
-  // Cell-cell signalling matrix
-  sparse_matrix signalling_matrix;
 
   Morphology() {}
   Morphology(
-    fs::path morphology_file,
+    const fs::path &morphology_file,
+    std::size_t id,
+    const Parameters &params,
+    const std::vector<double> &diffusion_coeffs,
+    std::size_t n_diffusion_laplacians
+  ) : Morphology(
+    json::parse(std::ifstream(morphology_file)),
+    id,
+    params,
+    diffusion_coeffs,
+    n_diffusion_laplacians
+  ) {}
+  Morphology(
+    const json &cells_json,
     std::size_t id,
     const Parameters &params,
     const std::vector<double> &diffusion_coeffs,
@@ -73,7 +84,6 @@ public:
     const Parameters &params
   );
   void set_diffusion_coeffs(const std::vector<double> &diffusion_coeffs, const Parameters &params);
-  void init_signalling_matrix(const Parameters &params);
 };
 
 // Serialization

@@ -56,6 +56,7 @@ void set_probabilities_zero(Parameters &params) {
   params.prob_tfbs_type_change = 0.0;
   params.prob_tfbs_binding_aff_change = 0.0;
   params.prob_tfbs_innovation = 0.0;
+  params.prob_whole_genome_duplication = 0.0;
 }
 
 TEST(LinearGenome, AverageTFBSRandomInitalisation) {
@@ -110,18 +111,18 @@ TEST(LinearGenome, MutationRatesCorrect) {
   Parameters params;
 
   // Increase the probabilities so we need fewer repetitions for a good sample
-  params.prob_gene_duplication = 0.2;
-  params.prob_gene_deletion = 0.2;
-  params.prob_gene_max_expr_change = 0.2;
-  params.prob_gene_decay_change = 0.2;
-  params.prob_tfbs_weight_rev = 0.2;
-  params.prob_tfbs_duplication = 0.2;
-  params.prob_tfbs_deletion = 0.2;
-  params.prob_tfbs_type_change = 0.2;
-  params.prob_tfbs_binding_aff_change = 0.2;
-  params.prob_tfbs_innovation = 0.2;
+  params.prob_gene_duplication = 0.01;
+  params.prob_gene_deletion = 0.02;
+  params.prob_gene_max_expr_change = 0.03;
+  params.prob_gene_decay_change = 0.04;
+  params.prob_tfbs_weight_rev = 0.05;
+  params.prob_tfbs_duplication = 0.06;
+  params.prob_tfbs_deletion = 0.07;
+  params.prob_tfbs_type_change = 0.08;
+  params.prob_tfbs_binding_aff_change = 0.09;
+  params.prob_tfbs_innovation = 0.095;
 
-  const std::size_t REPETITIONS = 1e5;
+  const std::size_t REPETITIONS = 3e5;
 
   std::map<MutationType, std::size_t> mutation_counts = {
     {MutationType::GeneDuplication, 0},
@@ -174,7 +175,7 @@ TEST(LinearGenome, MutationRatesCorrect) {
   for (const auto &[key, expected_mutation_rate] : expected_mutation_rates) {
     const double mutation_occured_rate = mutation_counts[key]/(double)REPETITIONS;
     const double delta = std::abs(mutation_occured_rate - expected_mutation_rate);
-    EXPECT_LT(delta, 5.0e-2);
+    EXPECT_LT(delta, 5.0e-3) << key;
   }
 }
 

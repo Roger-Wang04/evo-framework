@@ -16,7 +16,7 @@ $ make -j
 Or, alternatively:
 ```bash
 $ cmake -B build -DCMAKE_BUILD_TYPE=Debug
-$ cmake --build build -j
+$ cmake --build build
 ```
 
 Both options will build the binary `./build/evo`.

@@ -16,6 +16,7 @@ add_executable(
   linear_genome_test.cc
   grn_test.cc
   population_test.cc
+  morphology_test.cc
 )
 target_link_libraries(
   test

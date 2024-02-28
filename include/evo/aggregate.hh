@@ -15,11 +15,11 @@ struct Aggregate {
     std::size_t max_idx;
     T min;
 
-    Aggregate(std::vector<T> data);
+    Aggregate(const std::vector<T> &data);
 };
 
 template<arithmetic T>
-Aggregate<T>::Aggregate(std::vector<T> data) {
+Aggregate<T>::Aggregate(const std::vector<T> &data) {
   this->count = data.size();
   this->min = std::numeric_limits<T>::max();
   this->max = std::numeric_limits<T>::min();

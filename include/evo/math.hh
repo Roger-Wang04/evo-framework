@@ -1,7 +1,5 @@
 #pragma once
 
-#include <immintrin.h>
-
 namespace math {
 /**
  * @brief Hill function with n = 2. This function assumes the squares of the inputs
@@ -40,5 +38,28 @@ inline double rk4_birth_death(
 ) {
   double dd = dt*death_rate;
   return dt_over_24*(death_rate*x - birth)*(dd*(dd*(dd - 4) + 12) - 24);
+}
+
+/**
+ * @brief Equivalent of rk4_birth_death, but when `death_rate` is constant (such
+ * is the case in protein decay), the expression `(dd*(dd*(dd - 4) + 12) - 24)`
+ * becomes constant and we can save FLOPs by evaluating it only once and passing it
+ * as `dd_prod`.
+ *
+ * @param x State variable (unit C)
+ * @param birth Birth (unit C/t)
+ * @param death_rate Death rate (unit 1/t)
+ * @param dt_over_24 dt/24.0
+ * @param dd_prod Constant equivalent to (dd*(dd(dd - 4) + 12) - 24) above
+ * @return Change in x during dt
+ */
+inline double rk4_birth_death_dd(
+  double x,
+  double birth,
+  double death_rate,
+  double dt_over_24,
+  double dd_prod
+) {
+  return dt_over_24*(death_rate*x - birth)*dd_prod;
 }
 } // namespace math

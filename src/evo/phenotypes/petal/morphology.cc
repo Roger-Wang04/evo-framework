@@ -2,8 +2,7 @@
 #include <iostream>
 
 /**
- * @brief Create a morphology from a file. This initialisation should be done once
- * per morphology to prevent reading from disk every time a morphology is needed.
+ * @brief Create a morphology from a JSON-formatted morphology.
  *
  * @param morphology_file Path to the morphology file
  * @param id Morphology id
@@ -12,17 +11,14 @@
  * @param n_diffusion_laplacians Number of unique diffusion Laplacians
  */
 Morphology::Morphology(
-  fs::path morphology_file,
+  const json &cells_json,
   std::size_t id,
   const Parameters &params,
   const std::vector<double> &diffusion_coeffs,
   std::size_t n_diffusion_laplacians
 ) {
   this->id = id;
-
-  // Load cells from path
-  std::ifstream in_file(morphology_file);
-  this->cells = json::parse(in_file);
+  this->cells = cells_json;
 
   if (this->cells.size() != params.n_dev_cells) {
     LOG_S(ERROR) << "Mismatch between parameters cell numbers (" << params.n_dev_cells <<
@@ -35,23 +31,22 @@ Morphology::Morphology(
 
   // Initialise cell interaction matrices (diffusion and signalling)
   this->init_diffusion_laplacians(n_diffusion_laplacians, diffusion_coeffs, params);
-  this->init_signalling_matrix(params);
 }
 
 void Morphology::init_interaction_list() {
   this->interaction_list.reserve(this->cells.size());
 
   // This loop assumes that the cells are ordered in the morphology files.
-  for (const auto &cell: this->cells) {
+  for (const auto &cell : this->cells) {
     std::vector<CellInteraction> interactions;
     interactions.reserve(cell.neighbour_ids.size());
 
     std::transform(
-      cell.neighbour_ids.begin(),
-      cell.neighbour_ids.end(),
-      cell.neighbour_interactions.begin(),
+      cell.neighbour_ids.cbegin(),
+      cell.neighbour_ids.cend(),
+      cell.neighbour_interactions.cbegin(),
       std::back_inserter(interactions),
-      [](const std::size_t &cell_id, const double &interaction_strength) {
+      [](const std::size_t cell_id, const double interaction_strength) {
         return CellInteraction{
           .cell_id = cell_id,
           .interaction_strength = interaction_strength
@@ -100,7 +95,7 @@ void Morphology::set_diffusion_coeffs(
   const std::vector<double> &diffusion_coeffs,
   const Parameters &params
 ) {
-  for (std::size_t i = 0; i < diffusion_coeffs.size(); i++) {
+  for (std::size_t i = 0; i < this->diffusion_laplacians.size(); i++) {
     auto &laplacian = this->diffusion_laplacians[i];
     const double &diff_coeff = diffusion_coeffs[i];
 
@@ -127,23 +122,4 @@ void Morphology::set_diffusion_coeffs(
 
     laplacian.makeCompressed();
   }
-}
-
-void Morphology::init_signalling_matrix(const Parameters &params) {
-  this->signalling_matrix.resize(params.n_dev_cells, params.n_dev_cells);
-  // 7 = estimated number of non-zero enties per column
-  this->signalling_matrix.reserve(Eigen::VectorXi::Constant(params.n_dev_cells, 7));
-
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    const auto &interaction_list = this->interaction_list[n];
-
-    for (const auto &nb : interaction_list) {
-      if (nb.cell_id > n) {
-        this->signalling_matrix.insert(n, nb.cell_id) = nb.interaction_strength;
-        this->signalling_matrix.insert(nb.cell_id, n) = nb.interaction_strength;
-      }
-    }
-  }
-
-  this->signalling_matrix.makeCompressed();
 }

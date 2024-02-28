@@ -10,6 +10,7 @@ TFBS::TFBS(std::size_t gene_id, double weight, const Parameters &params) {
   this->gene_id = gene_id;
   this->weight = weight;
   this->binding_affinity = params.init_binding_affinity;
+  this->binding_affinity2 = this->binding_affinity * this->binding_affinity;
 }
 
 /**

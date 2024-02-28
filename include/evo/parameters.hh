@@ -33,9 +33,11 @@ struct Parameters {
 
   // Integration
   double dt;
-  // We also save dt/2.0 and dt/6.0 to save FLOPs down the road in our Runge Kutta
+  // We also save dt/24.0 to save FLOPs down the road in our Runge Kutta
   // integration
   double dt_over_24;
+  // Likewise, a constant part of the RK4 expression when the decay rate is constant
+  double dd_prod;
 
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
@@ -105,6 +107,10 @@ inline Parameters::Parameters() {
   // Integration
   this->dt = 0.2;
   this->dt_over_24 = this->dt / 24.0;
+  // Constant part of RK4 expression for calculating change in protein. See math.hh
+  // for more information
+  double dd = this->dt*this->protein_decay;
+  this->dd_prod = (dd*(dd*(dd - 4) + 12) - 24);
 
   this->n_gene_types = 12;
   this->n_diff_gene_types = 3;
@@ -169,7 +175,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   k_pigment,
 
   dt,
-  // NOTE: we don't serialize dt_half and dt_over_six as they're computed from dt
+  // NOTE: we don't serialize dt_over_24 as they're computed from dt
 
   n_gene_types,
   n_diff_gene_types,

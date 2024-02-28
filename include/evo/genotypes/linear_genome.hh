@@ -63,7 +63,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
 enum MutationType : unsigned short;
 struct GeneMutations;
 
-class LinearGenome : public gpm::EvolvableGenotype {
+class LinearGenome {
 public:
   std::vector<Gene> chromosome;
   std::size_t n_genes;
@@ -141,7 +141,7 @@ struct GeneMutations {
   GeneMutations(std::size_t n_tfbs) {
     this->gene_mutation = {};
 
-    std::vector<std::optional<MutationType>> tfbs_mutations(n_tfbs);
+    std::vector<std::optional<MutationType>> tfbs_mutations(n_tfbs, std::nullopt);
     this->tfbs_mutations = tfbs_mutations;
   }
 };
