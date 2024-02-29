@@ -10,6 +10,40 @@
 #include "evo/rng.hh"
 #include "evo/gpm.hh"
 
+enum MutationType {
+  GeneDuplication,
+  GeneDeletion,
+  GeneChangeMaxExpr,
+  GeneChangeDecayRate,
+
+  TFBSReverseWeight,
+  TFBSDuplication,
+  TFBSDeletion,
+  TFBSChangeType,
+  TFBSChangeBindingAffinity,
+
+  WholeGenomeDuplication,
+  TFBSInnovation
+};
+
+/**
+ * @class GeneMutations
+ * @brief A container that holds the mutations that occur on a gene and its
+ * correspondig TFBSs.
+ */
+class GeneMutations {
+public:
+  std::optional<MutationType> gene_mutation;
+  std::vector<std::optional<MutationType>> tfbs_mutations;
+
+  GeneMutations(std::size_t n_tfbs) {
+    this->gene_mutation = {};
+
+    std::vector<std::optional<MutationType>> tfbs_mutations(n_tfbs, std::nullopt);
+    this->tfbs_mutations = tfbs_mutations;
+  }
+};
+
 struct TFBS {
   std::size_t gene_id;
   double weight;
@@ -60,8 +94,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   tfbss
 )
 
-enum MutationType : unsigned short;
-struct GeneMutations;
+// A mutation is defined by the type of mutation and, optionally, its associated gene type
+typedef std::tuple<MutationType, std::size_t> Mutation;
 
 class LinearGenome {
 public:
@@ -70,15 +104,19 @@ public:
   std::size_t n_tfbs;
   std::size_t length;
 
+  // Track the mutations that occur in the generations between save points
+  std::vector<std::vector<Mutation>> tracked_mutations;
+
   LinearGenome() : n_genes(0), n_tfbs(0), length(0) {};
   LinearGenome(std::vector<Gene> chromosome);
 
   void mutate(const Parameters &params, rng::RNG &rng);
   void init_random(const Parameters &params, rng::RNG &rng);
+  void ancestry_callback();
 
   friend std::ostream& operator<<(std::ostream& out, const LinearGenome &genome);
 
-  std::vector<GeneMutations> generate_mutations(const Parameters &params, rng::RNG &rng) const;
+  std::vector<GeneMutations> generate_genome_mutations(const Parameters &params, rng::RNG &rng) const;
   void generate_mutate_gene_and_tfbs(
     const Gene &gene,
     GeneMutations &mutations,
@@ -107,7 +145,12 @@ private:
   void mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs, rng::RNG &rng);
   void mutate_gene_duplicate(std::vector<Gene> &duplicated_genes, rng::RNG &rng);
   void mutate_whole_genome_duplicate();
-  void mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
+  std::size_t mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
+
+  void track_genome_mutations(
+    std::vector<Mutation> &mutation_tracker,
+    const std::vector<GeneMutations> &genome_mutations
+  ) const;
 };
 
 // Serialization
@@ -116,32 +159,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   chromosome,
   n_genes,
   n_tfbs,
-  length
+  length,
+
+  tracked_mutations
 )
-
-enum MutationType : unsigned short {
-    GeneDuplication,
-    GeneDeletion,
-    GeneChangeMaxExpr,
-    GeneChangeDecayRate,
-
-    WholeGenomeDuplication,
-
-    TFBSReverseWeight,
-    TFBSDuplication,
-    TFBSDeletion,
-    TFBSChangeType,
-    TFBSChangeBindingAffinity,
-};
-
-struct GeneMutations {
-  std::optional<MutationType> gene_mutation;
-  std::vector<std::optional<MutationType>> tfbs_mutations;
-
-  GeneMutations(std::size_t n_tfbs) {
-    this->gene_mutation = {};
-
-    std::vector<std::optional<MutationType>> tfbs_mutations(n_tfbs, std::nullopt);
-    this->tfbs_mutations = tfbs_mutations;
-  }
-};

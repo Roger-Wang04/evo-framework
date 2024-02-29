@@ -111,6 +111,7 @@ requires gpm::GPM<G, P>
 void Population<G, P>::update_ancestry() {
   for (auto &agent : this->agents) {
     agent.ancestor = agent.id;
+    agent.genotype.ancestry_callback();
   }
 }
 

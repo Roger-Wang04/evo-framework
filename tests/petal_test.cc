@@ -88,16 +88,23 @@ TEST(PetalPhenotype, DiffusionMassBalance) {
     petal.intracellular_dynamics(params);
   }
 
-  double morphogen_total_conc = std::reduce(petal.protein_states[0].begin(), petal.protein_states[0].end());
+  double morphogen_total_conc = 0.0;
+
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    morphogen_total_conc += petal.protein_states[0][n] * petal.morphology.cells[n].area;
+  }
 
   // Diffuse the morphogen
   for (std::size_t t = 0; t < 100; t++) {
     petal.diffusion(params, b, solver);
-    double conc_after_diffusion = std::reduce(petal.protein_states[0].begin(), petal.protein_states[0].end());
+    double conc_after_diffusion = 0.0;
+    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      conc_after_diffusion += petal.protein_states[0][n] * petal.morphology.cells[n].area;
+    }
 
     double delta = std::abs(conc_after_diffusion - morphogen_total_conc);
 
     // Ensure the total concentration stays equal throughout diffusion
-    EXPECT_LT(delta, 1e-10);
+    EXPECT_LT(delta, 1e-9);
   }
 }

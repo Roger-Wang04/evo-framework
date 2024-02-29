@@ -84,18 +84,45 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
 }
 
 void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
+  // Track which mutations occur in this generation
+  std::vector<Mutation> mutation_tracker;
+  mutation_tracker.reserve(this->length);
+
   // Whole genome duplication goes first such that the duplicated genome gets
   // mutated during this round of mutations
   const std::array<std::tuple<double, MutationType>, 1> wgd_mutation = {
     std::make_tuple(params.prob_whole_genome_duplication, MutationType::WholeGenomeDuplication)
   };
+
   if (this->generate_mutation(wgd_mutation, rng)) {
     this->mutate_whole_genome_duplicate();
+    // Whole genome duplication occurred, track
+    mutation_tracker.push_back({MutationType::WholeGenomeDuplication, 0});
   }
 
-  std::vector<GeneMutations> mutations = this->generate_mutations(params, rng);
+  // Then we generate mutations for all genes and TFBSs
+  const std::vector<GeneMutations> mutations = this->generate_genome_mutations(params, rng);
+  this->track_genome_mutations(mutation_tracker, mutations);
 
+  // Perform generated mutations
   this->apply_mutations(mutations, params, rng);
+
+  // Finally, do the TFBS innovation mutation
+  const std::array<std::tuple<double, MutationType>, 1> tfbs_innov_mutation = {
+    std::make_tuple(params.prob_tfbs_innovation * this->length, MutationType::TFBSInnovation)
+  };
+
+  if (this->generate_mutation(tfbs_innov_mutation, rng)) {
+    auto tfbs_innovated_type = this->mutate_tfbs_innovate(params, rng);
+    // TFBS innovation occurred, track its gene type
+    mutation_tracker.push_back({MutationType::TFBSInnovation, tfbs_innovated_type});
+  }
+
+  this->tracked_mutations.push_back(mutation_tracker);
+}
+
+void LinearGenome::ancestry_callback() {
+  this->tracked_mutations.clear();
 }
 
 /**
@@ -106,7 +133,7 @@ void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
  * @param params Parameters
  * @param rng Random number generator
  */
-std::vector<GeneMutations> LinearGenome::generate_mutations(const Parameters &params, rng::RNG &rng) const {
+std::vector<GeneMutations> LinearGenome::generate_genome_mutations(const Parameters &params, rng::RNG &rng) const {
   std::vector<GeneMutations> mutations;
   mutations.reserve(this->n_genes);
 
@@ -293,8 +320,6 @@ void LinearGenome::apply_mutations(
 
   this->mutate_tfbs_duplicate(duplicated_tfbs, rng);
 
-  this->mutate_tfbs_innovate(params, rng);
-
   // Do we want mutations to occur on newly duplicated TFBS/genes in the same pass?
   // In the current application this does not happen, but this implementation
   // grants full control of this, so if desired it could be implemented.
@@ -398,25 +423,23 @@ void LinearGenome::mutate_gene_duplicate(std::vector<Gene> &duplicated_genes, rn
   }
 }
 
-void LinearGenome::mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng) {
+std::size_t LinearGenome::mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng) {
   std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types - 1);
   std::uniform_int_distribution<std::size_t> genome_gene_dist(0, this->chromosome.size() - 1);
 
-  double tfbs_innovate_prob = params.prob_tfbs_innovation * (double)this->length;
+  const std::size_t tfbs_gene_id = gene_dist(rng);
+  const double tfbs_weight = TFBS::random_weight(rng);
 
-  if (rng::uniform(rng) < tfbs_innovate_prob) {
-    const std::size_t tfbs_gene_id = gene_dist(rng);
-    const double tfbs_weight = TFBS::random_weight(rng);
+  TFBS new_tfbs(tfbs_gene_id, tfbs_weight, params);
 
-    TFBS new_tfbs(tfbs_gene_id, tfbs_weight, params);
+  const std::size_t rand_gene = genome_gene_dist(rng);
 
-    const std::size_t rand_gene = genome_gene_dist(rng);
+  this->chromosome[rand_gene].tfbss.push_back(new_tfbs);
 
-    this->chromosome[rand_gene].tfbss.push_back(new_tfbs);
+  this->length += 1;
+  this->n_tfbs += 1;
 
-    this->length += 1;
-    this->n_tfbs += 1;
-  }
+  return tfbs_gene_id;
 }
 
 void LinearGenome::mutate_whole_genome_duplicate() {
@@ -432,6 +455,29 @@ void LinearGenome::mutate_whole_genome_duplicate() {
   this->n_genes *= 2;
   this->n_tfbs *= 2;
   this->length *= 2;
+}
+
+void LinearGenome::track_genome_mutations(
+  std::vector<Mutation> &mutation_tracker,
+  const std::vector<GeneMutations> &genome_mutations
+) const {
+  for (std::size_t i = 0; i < genome_mutations.size(); i++) {
+    const GeneMutations &gene_mutations = genome_mutations[i];
+    const Gene &gene = this->chromosome[i];
+
+    if (gene_mutations.gene_mutation) {
+      // Gene mutation occurred, track which mutation and the type of the gene
+      mutation_tracker.push_back({*gene_mutations.gene_mutation, gene.id});
+    }
+
+    for (std::size_t j = 0; j < gene_mutations.tfbs_mutations.size(); j++) {
+      if (gene_mutations.tfbs_mutations[j]) {
+        const TFBS &tfbs = gene.tfbss[j];
+        // TFBS mutation occurred, track which mutation and the gene type of the TFBS
+        mutation_tracker.push_back({*gene_mutations.tfbs_mutations[j], tfbs.gene_id});
+      }
+    }
+  }
 }
 
 // Functions for printing the linear genome

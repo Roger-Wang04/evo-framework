@@ -26,6 +26,12 @@ concept EvolvableGenotype = requires(G genotype, const Parameters &params, rng::
    * @param rng Random number generator
    */
   { genotype.mutate(params, rng) } -> std::same_as<void>;
+
+  /**
+   * @brief Callback to run when ancestry gets updated (i.e. when the population gets persisted).
+   * This is useful for resetting states that are tracked in between persisted generations.
+   */
+  { genotype.ancestry_callback() } -> std::same_as<void>;
 };
 
 template <class G>

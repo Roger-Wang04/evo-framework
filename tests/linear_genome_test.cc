@@ -141,7 +141,7 @@ TEST(LinearGenome, MutationRatesCorrect) {
   genome.init_random(params, RNG);
 
   for (std::size_t i = 0; i < REPETITIONS; i++) {
-    std::vector<GeneMutations> mutations = genome.generate_mutations(params, RNG);
+    std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
 
     for (const auto &gene_mutations : mutations) {
       if (auto gene_mutation = gene_mutations.gene_mutation) {
@@ -191,7 +191,7 @@ TEST(LinearGenome, GeneDuplication) {
   const std::size_t initial_n_tfbs = genome.n_tfbs;
   const std::size_t initial_length = genome.length;
 
-  std::vector<GeneMutations> mutations = genome.generate_mutations(params, RNG);
+  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
 
   // Gene duplication should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -261,7 +261,7 @@ TEST(LinearGenome, GeneDeletion) {
   const std::size_t initial_n_tfbs = genome.n_tfbs;
   const std::size_t initial_length = genome.length;
 
-  std::vector<GeneMutations> mutations = genome.generate_mutations(params, RNG);
+  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
 
   // Gene deletion should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -310,7 +310,7 @@ TEST(LinearGenome, GeneChangeMaxExpr) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_mutations(params, RNG);
+  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
 
   // Gene max expr change should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -345,7 +345,7 @@ TEST(LinearGenome, GeneChangeDecayRate) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_mutations(params, RNG);
+  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
 
   // Gene decay rate change should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -378,7 +378,7 @@ TEST(LinearGenome, TFBSReverseWeight) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_mutations(params, RNG);
+  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
 
   // TFBS weight reverse should have been triggered for every TFBS
   for (const auto &gene_mutations : mutations) {
@@ -417,7 +417,7 @@ TEST(LinearGenome, TFBSDuplication) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_mutations(params, RNG);
+  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
 
   // TFBS duplication should have been triggered for every TFBS
   for (const auto &gene_mutations : mutations) {

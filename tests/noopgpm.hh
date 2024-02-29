@@ -6,6 +6,7 @@ public:
 
   void mutate(const Parameters &, rng::RNG &) {}
   void init_random(const Parameters &, rng::RNG &) {}
+  void ancestry_callback() {}
 };
 
 class NoopPhenotype {
