@@ -353,12 +353,3 @@ void Cell1DPhenotype::get_diffusing_gene_ids(const LinearGenome &genome, const P
     }
   }
 }
-
-bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params) {
-  std::int8_t mini = params.n_diff_gene_types;
-  std::int8_t maxi = mini + params.n_signal_gene_types - 1;
-
-  // Sneaky efficient interval check.
-  // Checks if mini <= protein_type <= maxi, i.e. if the gene is a signalling gene.
-  return (std::uint8_t)((std::int8_t)gene_type - mini) <= (std::uint8_t)(maxi - mini);
-}

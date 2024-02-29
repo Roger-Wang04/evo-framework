@@ -77,7 +77,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
   solver.analyzePattern(this->morphology.diffusion_laplacians[0]);
   solver.factorize(this->morphology.diffusion_laplacians[0]);
 
-  Eigen::VectorXd b = Eigen::VectorXd::Zero(params.n_dev_cells);
+  Eigen::VectorXd b(params.n_dev_cells);
 
   double running_fitness = 0.0;
 
@@ -135,7 +135,7 @@ std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &par
 
   // returns a tuple of the fitness term from Mean Squared Error and the Factor by which the fitness
   // is multiplied to ensure correct cell composition
-  return {2e5 / (1 + 0.01 * mse * mse), cream_penalty * purple_penalty};
+  return {100.0 / (1 + 0.01 * mse * mse), cream_penalty * purple_penalty};
 }
 
 void PetalPhenotype::diffusion(
@@ -318,7 +318,6 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
         proteins[n],
         transls[n],
         params.protein_decay,
-        params.dt_over_24,
         params.dd_prod
       );
     }

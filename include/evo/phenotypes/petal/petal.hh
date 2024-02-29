@@ -16,8 +16,14 @@ public:
   typedef Eigen::SparseLU<sparse_matrix> solver;
   typedef std::vector<std::vector<double>> cells_concentrations;
 
+  cells_concentrations mrna_states;
+  cells_concentrations protein_states;
+  std::vector<double> pigment_states;
+
   double fitness;
   GRN grn;
+  std::size_t morphology_id;
+  Morphology morphology;
 
   PetalPhenotype() {}
 
@@ -25,6 +31,10 @@ public:
   void init(const Parameters &params);
   void from_genotype(const Genotype &genotype, const Parameters &params, rng::RNG &rng);
   void determine_fitness(const Parameters &params);
+
+  void diffusion(const Parameters &params, Eigen::VectorXd &b, solver &solver);
+  void cell_cell_signalling(const Parameters &params);
+  void intracellular_dynamics(const Parameters &params);
 
   // Serialization
   NLOHMANN_DEFINE_TYPE_INTRUSIVE(
@@ -38,10 +48,7 @@ public:
   )
 
 private:
-  cells_concentrations mrna_states;
   cells_concentrations mrna_states_dt;
-  cells_concentrations protein_states;
-  std::vector<double> pigment_states;
   cells_concentrations signal_states;
   // Sums of mRNA concentrations used for translation in protein integration
   cells_concentrations transls;
@@ -62,12 +69,6 @@ private:
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
 
-  std::size_t morphology_id;
-  Morphology morphology;
-
-  void diffusion(const Parameters &params, Eigen::VectorXd &b, solver &solver);
-  void cell_cell_signalling(const Parameters &params);
-  void intracellular_dynamics(const Parameters &params);
   void map_genes_and_tfbs(const Genotype &genotype);
   void get_diffusing_gene_ids(const Genotype &genotype, const Parameters &params);
 

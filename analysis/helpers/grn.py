@@ -15,7 +15,7 @@ def create_grn(grn: dict, gene_color_map: list[(float, float, float)] = None) ->
     if gene_color_map is None:
         gene_color_map = DEFAULT_GENE_COLOR_MAP
 
-    G = nx.DiGraph()
+    G = nx.MultiDiGraph()
 
     # First loop to add genes as nodes
     for i, gene in enumerate(grn["vertices"]):
@@ -51,7 +51,7 @@ def create_compact_grn(grn: dict, gene_color_map: list[(float, float, float)] = 
     if gene_color_map is None:
         gene_color_map = DEFAULT_GENE_COLOR_MAP
 
-    G = nx.DiGraph()
+    G = nx.MultiDiGraph()
 
     idx_to_gene_map = defaultdict(int)
 

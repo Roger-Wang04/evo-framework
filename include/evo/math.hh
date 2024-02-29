@@ -18,7 +18,7 @@ inline double hill2(double x2, double h2) {
  * involves the state variable. This shows up for mRNA transcription and
  * mRNA -> protein translation in GRN-based phenotypes.
  *
- * Note that this function is a heavily optimized (only 7 instructions!) version
+ * Note that this function is a heavily optimized (only 6 instructions!) version
  * of the RK4 method for the birth-death process of the form dx/dt = b - δx. It
  * is a polynomial rewritten in Horner form to minimize the number of FLOPs.
  *
@@ -42,7 +42,7 @@ inline double rk4_birth_death(
 
 /**
  * @brief Equivalent of rk4_birth_death, but when `death_rate` is constant (such
- * is the case in protein decay), the expression `(dd*(dd*(dd - 4) + 12) - 24)`
+ * is the case in protein decay), the expression `dt_over_24*(dd*(dd*(dd - 4) + 12) - 24)`
  * becomes constant and we can save FLOPs by evaluating it only once and passing it
  * as `dd_prod`.
  *
@@ -50,16 +50,15 @@ inline double rk4_birth_death(
  * @param birth Birth (unit C/t)
  * @param death_rate Death rate (unit 1/t)
  * @param dt_over_24 dt/24.0
- * @param dd_prod Constant equivalent to (dd*(dd(dd - 4) + 12) - 24) above
+ * @param dd_prod Constant equivalent to dt_over_24*(dd*(dd(dd - 4) + 12) - 24) above
  * @return Change in x during dt
  */
 inline double rk4_birth_death_dd(
   double x,
   double birth,
   double death_rate,
-  double dt_over_24,
   double dd_prod
 ) {
-  return dt_over_24*(death_rate*x - birth)*dd_prod;
+  return (death_rate*x - birth)*dd_prod;
 }
 } // namespace math

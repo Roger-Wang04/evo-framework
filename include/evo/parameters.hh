@@ -110,7 +110,7 @@ inline Parameters::Parameters() {
   // Constant part of RK4 expression for calculating change in protein. See math.hh
   // for more information
   double dd = this->dt*this->protein_decay;
-  this->dd_prod = (dd*(dd*(dd - 4) + 12) - 24);
+  this->dd_prod = this->dt_over_24*(dd*(dd*(dd - 4) + 12) - 24);
 
   this->n_gene_types = 12;
   this->n_diff_gene_types = 3;

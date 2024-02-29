@@ -2,10 +2,12 @@
 #include "evo/phenotypes/cell_1d.hh"
 #include "evo/population.hh"
 
+#include "noopgpm.hh"
+
 #include <gtest/gtest.h>
 
-using Genotype = LinearGenome;
-using Phenotype = Cell1DPhenotype;
+using Genotype = NoopGenotype;
+using Phenotype = NoopPhenotype;
 
 TEST(Population, InitRandomPopulation) {
   Parameters params;

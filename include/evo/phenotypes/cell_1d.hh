@@ -72,5 +72,3 @@ private:
   void map_genes_and_tfbs(const Genotype &genotype);
   void get_diffusing_gene_ids(const Genotype &genotype, const Parameters &params);
 };
-
-static_assert(gpm::Phenotype<Cell1DPhenotype, Cell1DPhenotype::Genotype>);

@@ -117,15 +117,15 @@ TEST(Morphology, InteractionAndLaplacianCorrect) {
     1 + J_0_4/(double)CELLS_EXAMPLE[0]["area"]
   );
 
-  // row 0, col 4 = -(dt)*D*w_{0,4}/A_0
+  // row 4, col 0 = -(dt)*D*w_{0,4}/A_0
   EXPECT_EQ(
-    morphology.diffusion_laplacians[0].coeff(0, 4),
+    morphology.diffusion_laplacians[0].coeff(4, 0),
     -J_0_4/(double)CELLS_EXAMPLE[0]["area"]
   );
 
-  // row 4, col 0 = -(dt)*D*w_{0,4}/A_4
+  // row 0, col 4 = -(dt)*D*w_{0,4}/A_4
   EXPECT_EQ(
-    morphology.diffusion_laplacians[0].coeff(4, 0),
+    morphology.diffusion_laplacians[0].coeff(0, 4),
     -J_0_4/(double)CELLS_EXAMPLE[4]["area"]
   );
 
@@ -145,28 +145,28 @@ TEST(Morphology, InteractionAndLaplacianCorrect) {
   );
 
   // Cell 1 and 2 interactions
-  // row 1, col 2 = -(dt)*D*w_{1,2}/A_1
+  // row 2, col 1 = -(dt)*D*w_{1,2}/A_1
   EXPECT_EQ(
-    morphology.diffusion_laplacians[0].coeff(1, 2),
+    morphology.diffusion_laplacians[0].coeff(2, 1),
     -J_1_2/(double)CELLS_EXAMPLE[1]["area"]
   );
 
-  // row 2, col 1 = -(dt)*D*w_{1,2}/A_2
+  // row 1, col 2 = -(dt)*D*w_{1,2}/A_2
   EXPECT_EQ(
-    morphology.diffusion_laplacians[0].coeff(2, 1),
+    morphology.diffusion_laplacians[0].coeff(1, 2),
     -J_1_2/(double)CELLS_EXAMPLE[2]["area"]
   );
 
   // Cell 1 and 3 interactions
-  // row 1, col 3 = -(dt)*D*w_{1,3}/A_1
+  // row 3, col 1 = -(dt)*D*w_{1,3}/A_1
   EXPECT_EQ(
-    morphology.diffusion_laplacians[0].coeff(1, 3),
+    morphology.diffusion_laplacians[0].coeff(3, 1),
     -J_1_3/(double)CELLS_EXAMPLE[1]["area"]
   );
 
-  // row 3, col 1 = -(dt)*D*w_{1,3}/A_3
+  // row 1, col 3 = -(dt)*D*w_{1,3}/A_3
   EXPECT_EQ(
-    morphology.diffusion_laplacians[0].coeff(3, 1),
+    morphology.diffusion_laplacians[0].coeff(1, 3),
     -J_1_3/(double)CELLS_EXAMPLE[3]["area"]
   );
 
@@ -179,15 +179,15 @@ TEST(Morphology, InteractionAndLaplacianCorrect) {
   );
 
   // Cell 2 and 3 interactions
-  // row 2, col 3 = -(dt)*D*w_{2,3}/A_2
+  // row 3, col 2 = -(dt)*D*w_{2,3}/A_2
   EXPECT_EQ(
-    morphology.diffusion_laplacians[0].coeff(2, 3),
+    morphology.diffusion_laplacians[0].coeff(3, 2),
     -J_2_3/(double)CELLS_EXAMPLE[2]["area"]
   );
 
-  // row 3, col 2 = -(dt)*D*w_{2,3}/A_3
+  // row 2, col 3 = -(dt)*D*w_{2,3}/A_3
   EXPECT_EQ(
-    morphology.diffusion_laplacians[0].coeff(3, 2),
+    morphology.diffusion_laplacians[0].coeff(2, 3),
     -J_2_3/(double)CELLS_EXAMPLE[3]["area"]
   );
 }

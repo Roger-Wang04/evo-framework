@@ -50,7 +50,7 @@ set(EVO_LIB_SOURCES
   "${EVO_SRC_DIR}/genotypes/grn.cc"
 
   # Phenotypes
-  "${EVO_SRC_DIR}/phenotypes/cell_1d.cc"
+  # "${EVO_SRC_DIR}/phenotypes/cell_1d.cc"
 
   "${EVO_SRC_DIR}/phenotypes/petal/petal.cc"
   "${EVO_SRC_DIR}/phenotypes/petal/morphology.cc"

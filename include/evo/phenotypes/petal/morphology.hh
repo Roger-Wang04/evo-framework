@@ -2,7 +2,6 @@
 
 #include "evo/parameters.hh"
 #include "thirdparty/Eigen/Eigen"
-#include "thirdparty/Eigen/src/OrderingMethods/Ordering.h"
 
 #include <cstddef>
 #include <vector>

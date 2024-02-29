@@ -111,8 +111,8 @@ void Morphology::set_diffusion_coeffs(
           Dc = D / this->cells[n].area;
           Dnb = D / this->cells[nb.cell_id].area;
 
-          laplacian.insert(n, nb.cell_id) = -Dc;
-          laplacian.insert(nb.cell_id, n) = -Dnb;
+          laplacian.insert(n, nb.cell_id) = -Dnb;
+          laplacian.insert(nb.cell_id, n) = -Dc;
           laplacian.coeffRef(n, n) += Dc;
           laplacian.coeffRef(nb.cell_id, nb.cell_id) += Dnb;
         }
