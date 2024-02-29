@@ -66,6 +66,13 @@ int main(int argc, char *argv[]) {
     s.parameters_file_used = *cli_args.parameter_file;
   }
 
+  // Number of generations passed through CLI args takes precedence over parameter
+  // file
+  if (cli_args.n_generations) {
+    s.params.n_generations = *cli_args.n_generations;
+    s.generation_end = *cli_args.n_generations;
+  }
+
   if (auto parameter_file = s.parameters_file_used) {
     LOG_S(INFO) << "Using parameters from file " << *parameter_file;
   }
@@ -73,6 +80,7 @@ int main(int argc, char *argv[]) {
   LOG_S(INFO) << "Parameters: " << ((json)s.params).dump();
 
   for (std::size_t t = s.generation_start; t <= s.generation_end; t++) {
+    // Develop and evaluate agents in parallel
     auto t1 = std::chrono::high_resolution_clock::now();
     Aggregate fitness_agg = s.population.evaluate_agents_parallel(s.params);
     auto t2 = std::chrono::high_resolution_clock::now();
@@ -107,6 +115,7 @@ int main(int argc, char *argv[]) {
       s.population.update_ancestry();
     }
 
+    // Selection, mutation, and initialise the next generation's population
     s.population.selection(s.params);
     s.population.mutate(s.params);
     s.population.next_generation();
