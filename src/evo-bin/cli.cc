@@ -10,7 +10,7 @@ namespace fs = std::filesystem;
 void print_help(const char *program_name);
 
 CLIArgs::CLIArgs(int argc, char *argv[]) {
-  const char* const short_opts = "p:o:n:R:t:s:h";
+  const char* const short_opts = "p:o:n:R:t:s:g:h";
   static struct option long_opts[] = {
       {"parameter-file", required_argument, nullptr, 'p'},
       {"output-dir", required_argument, nullptr, 'o'},
