@@ -19,8 +19,10 @@
 template<class G, class P>
 requires gpm::GPM<G, P>
 void Simulation<G, P>::new_run(
-  const std::string output_dir,
-  const std::string run_name,
+  const std::string &output_dir,
+  const std::string &run_name,
+  const std::optional<std::string> &parameter_file,
+  const std::optional<json> &overwrite_parameters_json,
   std::size_t n_threads,
   std::uint64_t seed
 ) {
@@ -28,6 +30,13 @@ void Simulation<G, P>::new_run(
   this->serializer = Serializer(fs::path(output_dir) / fs::path(run_name));
   fs::create_directories(this->serializer.output_dir);
   LOG_S(INFO) << "Creating run output directory " << this->serializer.output_dir;
+
+  // Load parameters
+  this->load_parameters(
+    {},
+    parameter_file,
+    overwrite_parameters_json
+  );
 
   // Save parameters to parameter file in output directory
   // (default Parameters constructor sets up default parameters)
@@ -56,7 +65,9 @@ void Simulation<G, P>::new_run(
 template<class G, class P>
 requires gpm::GPM<G, P>
 void Simulation<G, P>::recover_run(
-  const std::string recover_run_dir,
+  const std::string &recover_run_dir,
+  const std::optional<std::string> &parameter_file,
+  const std::optional<json> &overwrite_parameters_json,
   std::size_t n_threads,
   std::uint64_t seed
 ) {
@@ -66,8 +77,12 @@ void Simulation<G, P>::recover_run(
     exit(1);
   }
 
-  fs::path params_file_path(this->serializer.output_dir / "parameters.json");
-  this->set_parameters_from_json_file(params_file_path);
+  // Load parameters
+  this->load_parameters(
+    recover_run_dir,
+    parameter_file,
+    overwrite_parameters_json
+  );
 
   // Prerun callback _before_ population gets created
   P::pre_run(this->params);
@@ -96,6 +111,30 @@ void Simulation<G, P>::set_parameters_from_json_file(const fs::path &param_file_
 
 template<class G, class P>
 requires gpm::GPM<G, P>
+void Simulation<G, P>::load_parameters(
+  const std::optional<std::string> &recover_run_dir,
+  const std::optional<std::string> &parameter_file,
+  const std::optional<json> &overwrite_parameters_json
+) {
+  if (parameter_file) {
+    // Load from given parameter file path if given as cli argument
+    this->set_parameters_from_json_file(*parameter_file);
+    this->parameters_file_used = *parameter_file;
+  } else if (recover_run_dir) {
+    // Otherwise, if we are recovering a run, load the parameter file from the
+    // recover run directory
+    fs::path params_file_path(this->serializer.output_dir / "parameters.json");
+    this->set_parameters_from_json_file(params_file_path);
+  }
+
+  // Overwrite certain keys by JSON merge patch if given
+  if (overwrite_parameters_json) {
+    this->overwrite_parameters_json(*overwrite_parameters_json);
+  }
+}
+
+template<class G, class P>
+requires gpm::GPM<G, P>
 std::size_t Simulation<G, P>::find_run_last_generation(const fs::path &run_dir) {
   std::regex re("population_([0-9]+)\\.json");
   int last_gen = 0;
@@ -118,7 +157,7 @@ std::size_t Simulation<G, P>::find_run_last_generation(const fs::path &run_dir) 
 template<class G, class P>
 requires gpm::GPM<G, P>
 void Simulation<G, P>::overwrite_parameters_json(const json &overwritten_params) {
-  json current_params_json = (json)this->params;
+  json current_params_json = this->params;
 
   LOG_S(INFO) << "Applying JSON merge patch to parameters: " << overwritten_params;
 

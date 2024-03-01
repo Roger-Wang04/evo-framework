@@ -12,8 +12,6 @@
 using Genotype = LinearGenome;
 using Phenotype = PetalPhenotype;
 
-void init_logging(int argc, char *argv[]);
-
 int main(int argc, char *argv[]) {
   // Parse command-line arguments
   CLIArgs cli_args(argc, argv);
@@ -43,6 +41,8 @@ int main(int argc, char *argv[]) {
 
     s.recover_run(
       *cli_args.recover_run,
+      cli_args.parameter_file,
+      cli_args.overwrite_parameters_json,
       *cli_args.n_threads,
       rng_seed
     );
@@ -53,17 +53,11 @@ int main(int argc, char *argv[]) {
     s.new_run(
       *cli_args.output_dir,
       *cli_args.run_name,
+      cli_args.parameter_file,
+      cli_args.overwrite_parameters_json,
       *cli_args.n_threads,
       rng_seed
     );
-  }
-
-  // Parse parameter file if given as CLI argument. This takes priority over
-  // the parameters loaded when recovering a run
-  if (cli_args.parameter_file) {
-    s.set_parameters_from_json_file(*cli_args.parameter_file);
-
-    s.parameters_file_used = *cli_args.parameter_file;
   }
 
   // Number of generations passed through CLI args takes precedence over parameter
@@ -75,11 +69,6 @@ int main(int argc, char *argv[]) {
 
   if (auto parameter_file = s.parameters_file_used) {
     LOG_S(INFO) << "Using parameters from file " << *parameter_file;
-  }
-
-  // Overwrite certain keys by JSON merge patch if given
-  if (cli_args.overwrite_parameters_json) {
-    s.overwrite_parameters_json(*cli_args.overwrite_parameters_json);
   }
 
   LOG_S(INFO) << "Parameters: " << ((json)s.params).dump();

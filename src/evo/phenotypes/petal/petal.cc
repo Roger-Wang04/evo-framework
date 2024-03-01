@@ -77,7 +77,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
   solver.analyzePattern(this->morphology.diffusion_laplacians[0]);
   solver.factorize(this->morphology.diffusion_laplacians[0]);
 
-  Eigen::VectorXd b(params.n_dev_cells);
+  Eigen::MatrixXd b(params.n_dev_cells, this->diffusing_gene_ids.size());
 
   double running_fitness = 0.0;
 
@@ -140,20 +140,30 @@ std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &par
 
 void PetalPhenotype::diffusion(
   const Parameters &params,
-  Eigen::VectorXd &b,
+  Eigen::MatrixXd &b,
   solver &solver
 ) {
   // Fill b matrix
-  for (std::size_t d = 0; d < params.n_diff_gene_types; d++) {
+  std::size_t d_idx = 0;
+  for (const auto d : this->diffusing_gene_ids) {
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      b[n] = this->protein_states[d][n];
+      b(n, d_idx) = this->protein_states[d][n];
     }
 
-    Eigen::VectorXd x = solver.solve(b);
+    d_idx++;
+  }
+
+  if (b.sum() > 1e-20) {
+    Eigen::MatrixXd x = solver.solve(b);
 
     // Copy result (x matrix) to protein states
-    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->protein_states[d][n] = x[n];
+    std::size_t d_idx = 0;
+    for (const auto d : this->diffusing_gene_ids) {
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        this->protein_states[d][n] = x(n, d_idx);
+      }
+
+      d_idx++;
     }
   }
 }
@@ -475,7 +485,7 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(const Parameters &p
 void init_morphologies(const Parameters &params) {
   fs::path morphology_dir(params.morphology_database);
 
-  LOG_S(INFO) << "Loading morphologies from disk";
+  LOG_S(INFO) << "Loading " << params.n_morphologies << " morphologies from disk";
 
   for (std::size_t i = 0; i < params.n_morphologies; i++) {
     fs::path morphology_path = morphology_dir / ("morphology_" + std::to_string(i) + ".json");

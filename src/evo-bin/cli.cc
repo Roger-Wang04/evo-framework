@@ -173,6 +173,10 @@ std::ostream& operator<<(std::ostream &out, const CLIArgs &cli_args) {
   print_optional(out, cli_args.n_generations);
   out << '\n';
 
+  out << "overwrite)parameters: ";
+  print_optional(out, cli_args.overwrite_parameters_json);
+  out << '\n';
+
   return out;
 }
 
@@ -181,6 +185,7 @@ void print_help(const char *program_name) {
     "\n"
     "Options:\n"
     "  -p, --parameter-file <PARAMETER_FILE>\n"
+    "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"
     "  -o, --output-dir <OUTPUT_DIR> [default: " << DEFAULT_OUTPUT_DIR << "]\n"
     "  -n, --run-name <RUN_NAME>\n"
     "  -R, --recover-run <RUN_DIR>\n"

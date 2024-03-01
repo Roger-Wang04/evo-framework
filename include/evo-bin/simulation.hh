@@ -22,17 +22,26 @@ public:
 
   Simulation() {}
   void new_run(
-    const std::string output_dir,
-    const std::string run_name,
+    const std::string &output_dir,
+    const std::string &run_name,
+    const std::optional<std::string> &parameter_file,
+    const std::optional<json> &overwrite_parameters_json,
     std::size_t n_threads,
     std::uint64_t seed
   );
   void recover_run(
-    const std::string recover_run_dir,
+    const std::string &recover_run_dir,
+    const std::optional<std::string> &parameter_file,
+    const std::optional<json> &overwrite_parameters_json,
     std::size_t n_threads,
     std::uint64_t seed
   );
   void set_parameters_from_json_file(const fs::path &param_file_path);
+  void load_parameters(
+    const std::optional<std::string> &recover_run_dir,
+    const std::optional<std::string> &parameter_file,
+    const std::optional<json> &overwrite_parameters_json
+  );
   static std::size_t find_run_last_generation(const fs::path &run_dir);
   void overwrite_parameters_json(const json &overwritten_params);
 };

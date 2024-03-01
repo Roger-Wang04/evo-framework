@@ -81,7 +81,7 @@ TEST(PetalPhenotype, DiffusionMassBalance) {
   solver.analyzePattern(petal.morphology.diffusion_laplacians[0]);
   solver.factorize(petal.morphology.diffusion_laplacians[0]);
 
-  Eigen::VectorXd b(params.n_dev_cells);
+  Eigen::MatrixXd b(params.n_dev_cells, 1);
 
   // First get some morphogen transcription and translation
   for (std::size_t t = 0; t < 100; t++) {
@@ -104,7 +104,7 @@ TEST(PetalPhenotype, DiffusionMassBalance) {
 
     double delta = std::abs(conc_after_diffusion - morphogen_total_conc);
 
-    // Ensure the total concentration stays equal throughout diffusion
+    // Ensure the total mass stays equal throughout diffusion
     EXPECT_LT(delta, 1e-9);
   }
 }

@@ -32,7 +32,7 @@ public:
   void from_genotype(const Genotype &genotype, const Parameters &params, rng::RNG &rng);
   void determine_fitness(const Parameters &params);
 
-  void diffusion(const Parameters &params, Eigen::VectorXd &b, solver &solver);
+  void diffusion(const Parameters &params, Eigen::MatrixXd &b, solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
 
