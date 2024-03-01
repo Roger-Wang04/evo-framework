@@ -3,6 +3,9 @@
 #include <optional>
 #include <string>
 #include <cstdint>
+#include <thirdparty/json.hpp>
+
+using json = nlohmann::json;
 
 const std::string DEFAULT_OUTPUT_DIR = "./results";
 const std::size_t DEFAULT_N_THREADS = 1;
@@ -10,6 +13,7 @@ const std::size_t DEFAULT_N_THREADS = 1;
 class CLIArgs {
 public:
   std::optional<std::string> parameter_file;
+  std::optional<json> overwrite_parameters_json;
   std::optional<std::string> output_dir;
   std::optional<std::string> run_name;
   std::optional<std::string> recover_run;

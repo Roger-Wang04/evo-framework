@@ -34,6 +34,7 @@ public:
   );
   void set_parameters_from_json_file(const fs::path &param_file_path);
   static std::size_t find_run_last_generation(const fs::path &run_dir);
+  void overwrite_parameters_json(const json &overwritten_params);
 };
 
 void init_logging(int argc, char *argv[]);

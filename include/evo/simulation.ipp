@@ -115,6 +115,25 @@ std::size_t Simulation<G, P>::find_run_last_generation(const fs::path &run_dir) 
   return last_gen;
 }
 
+template<class G, class P>
+requires gpm::GPM<G, P>
+void Simulation<G, P>::overwrite_parameters_json(const json &overwritten_params) {
+  json current_params_json = (json)this->params;
+
+  LOG_S(INFO) << "Applying JSON merge patch to parameters: " << overwritten_params;
+
+  for (const auto &[key, value] : overwritten_params.items()) {
+    if (!current_params_json.contains(key)) {
+      LOG_S(ERROR) << "Parameter " << key << " does not exist. Exiting";
+      exit(-1);
+    }
+  }
+
+  current_params_json.merge_patch(overwritten_params);
+
+  this->params = current_params_json;
+}
+
 void init_logging(int argc, char *argv[]) {
   loguru::g_preamble_header = false;
   loguru::g_preamble_date = false;

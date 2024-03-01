@@ -10,9 +10,10 @@ namespace fs = std::filesystem;
 void print_help(const char *program_name);
 
 CLIArgs::CLIArgs(int argc, char *argv[]) {
-  const char* const short_opts = "p:o:n:R:t:s:g:h";
+  const char* const short_opts = "p:P:o:n:R:t:s:g:h";
   static struct option long_opts[] = {
       {"parameter-file", required_argument, nullptr, 'p'},
+      {"overwrite-parameters", required_argument, nullptr, 'P'},
       {"output-dir", required_argument, nullptr, 'o'},
       {"run-name", required_argument, nullptr, 'n'},
       {"recover-run", required_argument, nullptr, 'R'},
@@ -35,6 +36,10 @@ CLIArgs::CLIArgs(int argc, char *argv[]) {
     switch (opt) {
       case 'p': // -p or --parameter-file
         this->parameter_file = optarg;
+        break;
+
+      case 'P': // -P or --overwrite-parameters
+        this->overwrite_parameters_json = json::parse(std::string(optarg));
         break;
 
       case 'o': // -o or --output-dir

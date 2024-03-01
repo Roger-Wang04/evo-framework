@@ -77,6 +77,11 @@ int main(int argc, char *argv[]) {
     LOG_S(INFO) << "Using parameters from file " << *parameter_file;
   }
 
+  // Overwrite certain keys by JSON merge patch if given
+  if (cli_args.overwrite_parameters_json) {
+    s.overwrite_parameters_json(*cli_args.overwrite_parameters_json);
+  }
+
   LOG_S(INFO) << "Parameters: " << ((json)s.params).dump();
 
   for (std::size_t t = s.generation_start; t <= s.generation_end; t++) {
