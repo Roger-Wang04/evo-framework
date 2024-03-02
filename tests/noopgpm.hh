@@ -19,6 +19,7 @@ public:
   void init(const Parameters &) {}
   void from_genotype(const Genotype &, const Parameters &, rng::RNG &) {}
   void determine_fitness(const Parameters &) {}
+  json json_verbose() { return json{}; }
 
   double fitness;
 };

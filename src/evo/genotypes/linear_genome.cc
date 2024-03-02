@@ -480,6 +480,68 @@ void LinearGenome::track_genome_mutations(
   }
 }
 
+std::vector<LinearGenome::Prune> LinearGenome::get_all_prunes() const {
+  std::vector<Prune> prunes;
+  prunes.reserve(this->n_genes + this->n_tfbs);
+
+  // Note that order matters for traversing the prune tree: if we start with
+  // "big effect" prunes (i.e. gene deletions), we might be able to eliminate
+  // branches earlier as these type of prunes are more likely to have catastrophic
+  // effect on fitness.
+  for (std::size_t gene_i = 0; gene_i < this->chromosome.size(); gene_i++) {
+    // So, first push the gene prunes.
+    prunes.push_back(GenePrune {
+      .gene_idx = gene_i,
+      .gene = this->chromosome[gene_i]
+    });
+  }
+
+  for (std::size_t gene_i = 0; gene_i < this->chromosome.size(); gene_i++) {
+    // Then add the TFBS prunes are the end
+    for (std::size_t tfbs_i = 0; tfbs_i < this->chromosome[gene_i].tfbss.size(); tfbs_i++) {
+      prunes.push_back(TFBSPrune {
+        .gene_idx = gene_i,
+        .tfbs_idx = tfbs_i,
+        .tfbs = this->chromosome[gene_i].tfbss[tfbs_i]
+      });
+    }
+  }
+
+  return prunes;
+}
+
+void LinearGenome::apply_prune(const Prune &prune) {
+  if (const auto gene_prune = std::get_if<GenePrune>(&prune)) {
+    this->mutate_gene_delete({gene_prune->gene_idx});
+  } else if (const auto tfbs_prune = std::get_if<TFBSPrune>(&prune)) {
+    Gene &gene = this->chromosome[tfbs_prune->gene_idx];
+
+    this->mutate_tfbs_delete(gene, {tfbs_prune->tfbs_idx});
+  }
+}
+
+void LinearGenome::undo_prune(const Prune &prune) {
+  if (const auto gene_prune = std::get_if<GenePrune>(&prune)) {
+
+    // Put gene back in its place
+    this->chromosome.insert(this->chromosome.begin() + gene_prune->gene_idx, gene_prune->gene);
+
+    const double gene_n_tfbs = gene_prune->gene.tfbss.size();
+
+    this->n_genes += 1;
+    this->n_tfbs += gene_n_tfbs;
+    this->length += 1 + gene_n_tfbs;
+  } else if (const auto tfbs_prune = std::get_if<TFBSPrune>(&prune)) {
+    Gene &gene = this->chromosome[tfbs_prune->gene_idx];
+
+    // Put TFBS back in its place
+    gene.tfbss.insert(gene.tfbss.begin() + tfbs_prune->tfbs_idx, tfbs_prune->tfbs);
+
+    this->n_tfbs += 1;
+    this->length += 1;
+  }
+}
+
 // Functions for printing the linear genome
 std::ostream& operator<<(std::ostream &out, const TFBS &tfbs) {
   out << "TFBS(" << tfbs.gene_id << ")";

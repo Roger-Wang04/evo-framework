@@ -1,4 +1,5 @@
 #include "evo/genotypes/linear_genome.hh"
+#include "analyse-bin/prune.hh"
 
 #include <gtest/gtest.h>
 
@@ -498,4 +499,48 @@ TEST(LinearGenome, WholeGenomeDuplication) {
       EXPECT_EQ(gene.tfbss[j].binding_affinity, duplicated_gene.tfbss[j].binding_affinity);
     }
   }
+}
+
+TEST(LinearGenome, PruneApplyAndUndo) {
+  Parameters params;
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  const auto genome_before = genome;
+
+  std::vector<LinearGenome::Prune> prunes = genome.get_all_prunes();
+
+  // Ensure that applying and undoing of prunes works
+  for (const auto &prune : prunes) {
+    genome.apply_prune(prune);
+
+    EXPECT_NE(genome.length, genome_before.length);
+
+    genome.undo_prune(prune);
+
+    EXPECT_EQ(genome.length, genome_before.length);
+  }
+
+  // Ensure the genome is in the same state as before after undoing all prunes
+  for (std::size_t i = 0; i < genome_before.chromosome.size(); i++) {
+    const auto &gene_before = genome_before.chromosome[i];
+    const auto &gene_after = genome.chromosome[i];
+
+    EXPECT_EQ(gene_before.id, gene_after.id);
+
+    for (std::size_t j = 0; j < gene_before.tfbss.size(); j++) {
+      const auto &tfbs_before = genome_before.chromosome[i].tfbss[j];
+      const auto &tfbs_after = genome.chromosome[i].tfbss[j];
+
+      EXPECT_EQ(tfbs_before.gene_id, tfbs_after.gene_id);
+    }
+  }
+}
+
+TEST(LinearGenome, Prune) {
+  Parameters params;
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  const auto genome_before = genome;
 }

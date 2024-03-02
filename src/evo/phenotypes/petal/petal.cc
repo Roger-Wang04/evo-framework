@@ -101,6 +101,16 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
   this->fitness = std::max(1.0, running_fitness / (double)params.fitness_n_dev_steps);
 }
 
+json PetalPhenotype::json_verbose() const {
+  json phenotype = *this;
+
+  phenotype["protein_states"] = this->protein_states;
+  phenotype["pigment_states"] = this->pigment_states;
+  phenotype["grn"] = this->grn;
+
+  return phenotype;
+}
+
 std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &params) const {
   double mse = 0.0;
   // Set the target percentage (as a fraction) of purple and cream cells
@@ -141,7 +151,7 @@ std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &par
 void PetalPhenotype::diffusion(
   const Parameters &params,
   Eigen::MatrixXd &b,
-  solver &solver
+  const solver &solver
 ) {
   // Fill b matrix
   std::size_t d_idx = 0;
@@ -153,7 +163,7 @@ void PetalPhenotype::diffusion(
     d_idx++;
   }
 
-  if (b.sum() > 1e-20) {
+  if (b.sum() > 1e-20) [[likely]] {
     Eigen::MatrixXd x = solver.solve(b);
 
     // Copy result (x matrix) to protein states
@@ -210,7 +220,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     const std::size_t gene_id = this->gene_types[gene_i];
 
     // Set constitutively expressed gene mRNA variables
-    if (gene_id == constitutive_gene_type) {
+    if (gene_id == constitutive_gene_type) [[unlikely]] {
       for (const auto n : this->constitutive_cells) {
         this->mrna_states[gene_i][n] = 600.0;
       }
@@ -258,13 +268,13 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
       const double binding_affinity2 = this->tfbs_binding_affinities2[tfbs_index];
 
 
-      if (is_signalling_gene_type(tfbs_type, params)) {
+      if (is_signalling_gene_type(tfbs_type, params)) [[unlikely]] {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
           const double from_protein_conc = this->signal_states[tfbs_type - params.n_diff_gene_types][n];
           const double from_protein_conc2 = from_protein_conc * from_protein_conc;
           transcrs[n] += weight * math::hill2(from_protein_conc2, binding_affinity2);
         }
-      } else {
+      } else [[likely]] {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
           const double from_protein_conc = this->protein_states[tfbs_type][n];
           const double from_protein_conc2 = from_protein_conc * from_protein_conc;
@@ -295,7 +305,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
       );
     }
 
-    if (this->gene_types[gene_i] == constitutive_gene_type) {
+    if (this->gene_types[gene_i] == constitutive_gene_type) [[unlikely]] {
       for (const auto n : this->constitutive_cells) {
         // Keep change in mRNA concentration 0 for constitutive genes
         this->mrna_states_dt[gene_i][n] = 0.0;

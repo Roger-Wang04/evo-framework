@@ -1,5 +1,5 @@
 #include "evo/gpm.hh"
-#include "evo/phenotypes/petal/petal.hh"
+#include "evo/gpm_config.hh" // Genotype and Phenotype to use are configured here
 #include "evo/rng.hh"
 #include "evo-bin/cli.hh"
 #include "evo-bin/simulation.hh"
@@ -7,10 +7,6 @@
 #include <loguru.hpp>
 #include <iostream>
 #include <chrono>
-
-// Genotype and phenotype to use
-using Genotype = LinearGenome;
-using Phenotype = PetalPhenotype;
 
 int main(int argc, char *argv[]) {
   // Parse command-line arguments
@@ -97,9 +93,8 @@ int main(int argc, char *argv[]) {
 
       // Persist phenotype of best agent
       const auto &best_agent = s.population.agents[fitness_agg.max_idx];
-      json best_agent_json;
-      best_agent_json["agent"] = best_agent;
-      best_agent_json["phenotype"] = best_agent.phenotype;
+      json best_agent_json = best_agent;
+      best_agent_json["phenotype"] = best_agent.phenotype.json_verbose();
       std::string best_agent_filename = "best_agent_" + std::to_string(t) + ".json";
 
       s.serializer.persist_json_in_dir(best_agent_filename, best_agent_json);

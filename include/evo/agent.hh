@@ -40,7 +40,6 @@ Agent<G, P>::Agent(std::int64_t id, const Parameters &params, rng::RNG &rng) {
   this->id = id;
   this->parent_id = -1;
   this->ancestor = -1;
-  this->fitness = -1.0;
 
   this->genotype.init_random(params, rng);
 
@@ -62,7 +61,6 @@ Agent<G, P>::Agent(std::int64_t id, const Parameters &params, const Agent<G, P> 
   this->id = id;
   this->parent_id = parent.id;
   this->ancestor = parent.ancestor;
-  this->fitness = -1.0;
   this->genotype = parent.genotype;
 
   // Reset phenotype --- recalculated for new genotype in next generation
@@ -77,7 +75,6 @@ void to_json(json &j, const Agent<G, P> &agent) {
     {"id", agent.id},
     {"parent_id", agent.parent_id},
     {"ancestor", agent.ancestor},
-    {"fitness", agent.fitness},
     {"genotype", agent.genotype},
   };
 }
@@ -88,6 +85,5 @@ void from_json(const json &j, Agent<G, P> &agent) {
   j.at("id").get_to(agent.id);
   j.at("parent_id").get_to(agent.parent_id);
   j.at("ancestor").get_to(agent.ancestor);
-  j.at("fitness").get_to(agent.fitness);
   j.at("genotype").get_to(agent.genotype);
 }

@@ -31,21 +31,11 @@ public:
   void init(const Parameters &params);
   void from_genotype(const Genotype &genotype, const Parameters &params, rng::RNG &rng);
   void determine_fitness(const Parameters &params);
+  json json_verbose() const;
 
-  void diffusion(const Parameters &params, Eigen::MatrixXd &b, solver &solver);
+  void diffusion(const Parameters &params, Eigen::MatrixXd &b, const solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
-
-  // Serialization
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE(
-    PetalPhenotype,
-    mrna_states,
-    protein_states,
-    pigment_states,
-    grn,
-    fitness,
-    morphology_id
-  )
 
 private:
   cells_concentrations mrna_states_dt;
@@ -77,3 +67,14 @@ private:
   void determine_bullseye_targets(const Parameters &params);
   std::tuple<double, double> determine_ellipse(const Parameters &params) const;
 };
+
+// Serialization
+// NOTE: this is the non-verbose serialization of this phenotype that is stored
+// for every agent in the population, so the actual phenotype is not included
+// to save storage. Serialization through the `json_verbose` function is used to
+// save the actual phenotype data for only the best agent in a population.
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
+  PetalPhenotype,
+  fitness,
+  morphology_id
+)

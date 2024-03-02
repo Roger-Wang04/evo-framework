@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <variant>
 #include <vector>
 #include <cstddef>
 #include <thirdparty/json.hpp>
@@ -110,6 +111,7 @@ public:
   LinearGenome() : n_genes(0), n_tfbs(0), length(0) {};
   LinearGenome(std::vector<Gene> chromosome);
 
+  // Genotype methods
   void mutate(const Parameters &params, rng::RNG &rng);
   void init_random(const Parameters &params, rng::RNG &rng);
   void ancestry_callback();
@@ -133,6 +135,23 @@ public:
     const Parameters &params,
     rng::RNG &rng
   );
+
+  // Prune types and functions
+  struct GenePrune {
+    std::size_t gene_idx;
+    Gene gene;
+  };
+  struct TFBSPrune {
+    std::size_t gene_idx;
+    std::size_t tfbs_idx;
+    TFBS tfbs;
+  };
+
+  typedef std::variant<GenePrune, TFBSPrune> Prune;
+
+  std::vector<Prune> get_all_prunes() const;
+  void apply_prune(const Prune &prune);
+  void undo_prune(const Prune &prune);
 
 private:
   void mutate_gene_max_expr(Gene &gene, const Parameters &params, rng::RNG &rng);

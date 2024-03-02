@@ -104,10 +104,10 @@ std::optional<std::tuple<std::size_t, Agent<G, P>>> find_agent(
   } else {
     // If the generation of the agent is given, simply load the agent from that
     // generation's population file
-    auto _agent = find_agent_in_generation<G, P>(run_dir_serializer, agent_id, *generation);
+    auto agent = find_agent_in_generation<G, P>(run_dir_serializer, agent_id, *generation);
 
-    if (_agent) {
-      return std::make_tuple(*generation, *_agent);
+    if (agent) {
+      return std::make_tuple(*generation, *agent);
     } else {
       return {};
     }
@@ -139,4 +139,24 @@ std::tuple<std::size_t, Agent<G, P>> find_agent_or_exit(
   }
 
   return *agent_result;
+}
+
+inline Parameters load_parameters(
+  const Serializer &serializer,
+  const std::optional<std::string> &parameter_file
+) {
+  json params_json;
+
+  if (parameter_file) {
+    // Parse parameter file if given as CLI argument. This takes priority over
+    // the parameters loaded when recovering a run
+    LOG_S(INFO) << "Using custom parameters file " << *parameter_file;
+    params_json = serializer.load_json(*parameter_file);
+  } else {
+    // Load parameters from run dir
+    LOG_S(INFO) << "Loading parameters from run dir " << serializer.output_dir;
+    params_json = serializer.load_json(serializer.output_dir / "parameters.json");
+  }
+
+  return params_json.template get<Parameters>();
 }

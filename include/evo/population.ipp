@@ -40,14 +40,13 @@ Aggregate<double> Population<G, P>::evaluate_agents_parallel(const Parameters &p
 
     agent.phenotype.from_genotype(agent.genotype, params, thread_rng);
     agent.phenotype.determine_fitness(params);
-    agent.fitness = agent.phenotype.fitness;
 
-    if (agent.fitness < 1.0) {
-      LOG_S(ERROR) << "got bad fitness " << agent.fitness;
+    if (agent.phenotype.fitness < 1.0) {
+      LOG_S(ERROR) << "got bad fitness " << agent.phenotype.fitness;
       exit(1);
     }
 
-    return agent.fitness;
+    return agent.phenotype.fitness;
   });
   std::vector<double> fitness_data = futures.get();
 
@@ -63,7 +62,7 @@ void Population<G, P>::selection(const Parameters &params) {
     this->agents.end(),
     0.0,
     [](double accum, const Agent<G, P> &agent) {
-      return accum + agent.fitness;
+      return accum + agent.phenotype.fitness;
     }
   );
 
