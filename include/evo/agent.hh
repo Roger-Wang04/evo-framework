@@ -1,17 +1,17 @@
 #pragma once
 
-#include "evo/gpm.hh"
-#include "evo/genotypes/linear_genome.hh"
-#include "evo/phenotypes/cell_1d.hh"
-
 #include <thirdparty/json.hpp>
+
+#include "evo/genotypes/linear_genome.hh"
+#include "evo/gpm.hh"
+#include "evo/phenotypes/cell_1d.hh"
 
 using json = nlohmann::json;
 
-template<class G, class P>
-requires gpm::GPM<G, P>
+template <class G, class P>
+  requires gpm::GPM<G, P>
 class Agent {
-public:
+ public:
   std::int64_t id;
   std::int64_t parent_id;
   std::int64_t ancestor;
@@ -34,8 +34,8 @@ public:
  * @param params Parameters
  * @param rng Random number generator
  */
-template<class G, class P>
-requires gpm::GPM<G, P>
+template <class G, class P>
+  requires gpm::GPM<G, P>
 Agent<G, P>::Agent(std::int64_t id, const Parameters &params, rng::RNG &rng) {
   this->id = id;
   this->parent_id = -1;
@@ -55,9 +55,10 @@ Agent<G, P>::Agent(std::int64_t id, const Parameters &params, rng::RNG &rng) {
  * @param params Parameters
  * @param parent Parent agent
  */
-template<class G, class P>
-requires gpm::GPM<G, P>
-Agent<G, P>::Agent(std::int64_t id, const Parameters &params, const Agent<G, P> &parent) {
+template <class G, class P>
+  requires gpm::GPM<G, P>
+Agent<G, P>::Agent(std::int64_t id, const Parameters &params,
+                   const Agent<G, P> &parent) {
   this->id = id;
   this->parent_id = parent.id;
   this->ancestor = parent.ancestor;
@@ -68,8 +69,8 @@ Agent<G, P>::Agent(std::int64_t id, const Parameters &params, const Agent<G, P> 
 }
 
 // Serialization functions
-template<class G, class P>
-requires gpm::GPM<G, P>
+template <class G, class P>
+  requires gpm::GPM<G, P>
 void to_json(json &j, const Agent<G, P> &agent) {
   j = json{
     {"id", agent.id},
@@ -79,8 +80,8 @@ void to_json(json &j, const Agent<G, P> &agent) {
   };
 }
 
-template<class G, class P>
-requires gpm::GPM<G, P>
+template <class G, class P>
+  requires gpm::GPM<G, P>
 void from_json(const json &j, Agent<G, P> &agent) {
   j.at("id").get_to(agent.id);
   j.at("parent_id").get_to(agent.parent_id);

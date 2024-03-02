@@ -1,18 +1,18 @@
 #pragma once
 
-#include "thirdparty/Eigen/Eigen"
+#include <iostream>
+#include <set>
+#include <thirdparty/json.hpp>
+
 #include "evo/genotypes/grn.hh"
 #include "evo/gpm.hh"
-
-#include <iostream>
-#include <thirdparty/json.hpp>
-#include <set>
+#include "thirdparty/Eigen/Eigen"
 
 typedef Eigen::SparseMatrix<double> sparse_matrix;
 typedef Eigen::SparseLU<sparse_matrix> solver;
 
 class Cell1DPhenotype {
-public:
+ public:
   typedef LinearGenome Genotype;
 
   typedef std::vector<std::vector<double>> cells_concentrations;
@@ -24,18 +24,14 @@ public:
 
   static void pre_run(const Parameters &params);
   void init(const Parameters &params);
-  void from_genotype(const LinearGenome &genotype, const Parameters &params, rng::RNG &rng);
+  void from_genotype(const LinearGenome &genotype, const Parameters &params,
+                     rng::RNG &rng);
   void determine_fitness(const Parameters &params);
 
   // Serialization
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE(
-    Cell1DPhenotype,
-    protein_states,
-    grn,
-    fitness
-  )
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE(Cell1DPhenotype, protein_states, grn, fitness)
 
-private:
+ private:
   cells_concentrations mrna_states;
   cells_concentrations mrna_states_dt;
   cells_concentrations protein_states;
@@ -63,12 +59,14 @@ private:
   std::vector<double> tfbs_binding_affinities2;
 
   void develop(const Parameters &params);
-  void diffusion(const Parameters &params, Eigen::MatrixXd &b, Eigen::MatrixXd &x, solver &solver);
+  void diffusion(const Parameters &params, Eigen::MatrixXd &b,
+                 Eigen::MatrixXd &x, solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
   void init_neighbours_map(const Parameters &params);
   void init_diffusion_laplacian(const Parameters &params);
   void init_signalling_matrix(const Parameters &params);
   void map_genes_and_tfbs(const Genotype &genotype);
-  void get_diffusing_gene_ids(const Genotype &genotype, const Parameters &params);
+  void get_diffusing_gene_ids(const Genotype &genotype,
+                              const Parameters &params);
 };

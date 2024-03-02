@@ -1,16 +1,16 @@
 #pragma once
 
-#include "evo/phenotypes/petal/morphology.hh"
-#include "thirdparty/Eigen/Eigen"
+#include <iostream>
+#include <set>
+#include <thirdparty/json.hpp>
+
 #include "evo/genotypes/grn.hh"
 #include "evo/gpm.hh"
-
-#include <iostream>
-#include <thirdparty/json.hpp>
-#include <set>
+#include "evo/phenotypes/petal/morphology.hh"
+#include "thirdparty/Eigen/Eigen"
 
 class PetalPhenotype {
-public:
+ public:
   typedef LinearGenome Genotype;
 
   typedef Eigen::SparseLU<sparse_matrix> solver;
@@ -29,15 +29,17 @@ public:
 
   static void pre_run(const Parameters &params);
   void init(const Parameters &params);
-  void from_genotype(const Genotype &genotype, const Parameters &params, rng::RNG &rng);
+  void from_genotype(const Genotype &genotype, const Parameters &params,
+                     rng::RNG &rng);
   void determine_fitness(const Parameters &params);
   json json_verbose() const;
 
-  void diffusion(const Parameters &params, Eigen::MatrixXd &b, const solver &solver);
+  void diffusion(const Parameters &params, Eigen::MatrixXd &b,
+                 const solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
 
-private:
+ private:
   cells_concentrations mrna_states_dt;
   cells_concentrations signal_states;
   // Sums of mRNA concentrations used for translation in protein integration
@@ -60,7 +62,8 @@ private:
   std::vector<double> tfbs_binding_affinities2;
 
   void map_genes_and_tfbs(const Genotype &genotype);
-  void get_diffusing_gene_ids(const Genotype &genotype, const Parameters &params);
+  void get_diffusing_gene_ids(const Genotype &genotype,
+                              const Parameters &params);
 
   // Fitness related functions
   std::tuple<double, double> current_fitness(const Parameters &params) const;
@@ -73,8 +76,4 @@ private:
 // for every agent in the population, so the actual phenotype is not included
 // to save storage. Serialization through the `json_verbose` function is used to
 // save the actual phenotype data for only the best agent in a population.
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
-  PetalPhenotype,
-  fitness,
-  morphology_id
-)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PetalPhenotype, fitness, morphology_id)

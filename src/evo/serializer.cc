@@ -3,16 +3,18 @@
 #include <filesystem>
 #include <fstream>
 
-void Serializer::persist_msgpack_in_dir(fs::path file, const std::vector<std::uint8_t> &data) const {
+void Serializer::persist_msgpack_in_dir(
+    fs::path file, const std::vector<std::uint8_t> &data) const {
   fs::path path(this->output_dir / file);
   std::ofstream out_file(path, std::ios::out | std::ios::binary);
 
   LOG_S(INFO) << "Persisting " << path;
 
-  out_file.write(reinterpret_cast<const char*>(data.data()), data.size());
+  out_file.write(reinterpret_cast<const char *>(data.data()), data.size());
 }
 
-void Serializer::persist_json_in_dir(fs::path file, json data, bool pretty) const {
+void Serializer::persist_json_in_dir(fs::path file, json data,
+                                     bool pretty) const {
   this->persist_json(this->output_dir / file, data, pretty);
 }
 
@@ -28,8 +30,7 @@ void Serializer::persist_json(fs::path path, json data, bool pretty) const {
   out_file << data << '\n';
 }
 
-[[nodiscard]]
-json Serializer::load_json(fs::path path) const {
+[[nodiscard]] json Serializer::load_json(fs::path path) const {
   if (!fs::exists(path)) {
     LOG_S(ERROR) << "Cannot find file " << path;
     exit(-1);
@@ -39,13 +40,10 @@ json Serializer::load_json(fs::path path) const {
   return json::parse(in_file);
 }
 
-void Serializer::persist_csv_in_dir(
-  fs::path file,
-  std::vector<std::string> headers,
-  std::vector<std::vector<std::string>> rows,
-  std::string sep,
-  bool append
-) const {
+void Serializer::persist_csv_in_dir(const fs::path &file,
+                                    const std::vector<std::string> &headers,
+                                    const std::vector<std::vector<std::string>> &rows,
+                                    const std::string sep, bool append) const {
   auto flags = std::fstream::out;
   if (append) {
     flags |= std::fstream::app;

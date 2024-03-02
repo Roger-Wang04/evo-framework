@@ -1,10 +1,10 @@
 #pragma once
 
+#include <loguru.hpp>
+#include <regex>
+
 #include "evo-bin/simulation.hh"
 #include "evo/gpm.hh"
-
-#include <regex>
-#include <loguru.hpp>
 
 /**
  * @brief Create a new simulation state with a randomly initialised population.
@@ -16,27 +16,21 @@
  * @param n_threads Number of threads to use
  * @param seed RNG seed
  */
-template<class G, class P>
-requires gpm::GPM<G, P>
+template <class G, class P>
+  requires gpm::GPM<G, P>
 void Simulation<G, P>::new_run(
-  const std::string &output_dir,
-  const std::string &run_name,
-  const std::optional<std::string> &parameter_file,
-  const std::optional<json> &overwrite_parameters_json,
-  std::size_t n_threads,
-  std::uint64_t seed
-) {
+    const std::string &output_dir, const std::string &run_name,
+    const std::optional<std::string> &parameter_file,
+    const std::optional<json> &overwrite_parameters_json, std::size_t n_threads,
+    std::uint64_t seed) {
   // Create the output directory
   this->serializer = Serializer(fs::path(output_dir) / fs::path(run_name));
   fs::create_directories(this->serializer.output_dir);
-  LOG_S(INFO) << "Creating run output directory " << this->serializer.output_dir;
+  LOG_S(INFO) << "Creating run output directory "
+              << this->serializer.output_dir;
 
   // Load parameters
-  this->load_parameters(
-    {},
-    parameter_file,
-    overwrite_parameters_json
-  );
+  this->load_parameters({}, parameter_file, overwrite_parameters_json);
 
   // Save parameters to parameter file in output directory
   // (default Parameters constructor sets up default parameters)
@@ -62,15 +56,13 @@ void Simulation<G, P>::new_run(
  * @param n_threads Number of threads to use
  * @param seed RNG seed
  */
-template<class G, class P>
-requires gpm::GPM<G, P>
+template <class G, class P>
+  requires gpm::GPM<G, P>
 void Simulation<G, P>::recover_run(
-  const std::string &recover_run_dir,
-  const std::optional<std::string> &parameter_file,
-  const std::optional<json> &overwrite_parameters_json,
-  std::size_t n_threads,
-  std::uint64_t seed
-) {
+    const std::string &recover_run_dir,
+    const std::optional<std::string> &parameter_file,
+    const std::optional<json> &overwrite_parameters_json, std::size_t n_threads,
+    std::uint64_t seed) {
   this->serializer = Serializer(fs::path(recover_run_dir));
   if (!fs::is_directory(this->serializer.output_dir)) {
     LOG_S(ERROR) << "Invalid directory " << this->serializer.output_dir << '\n';
@@ -78,22 +70,22 @@ void Simulation<G, P>::recover_run(
   }
 
   // Load parameters
-  this->load_parameters(
-    recover_run_dir,
-    parameter_file,
-    overwrite_parameters_json
-  );
+  this->load_parameters(recover_run_dir, parameter_file,
+                        overwrite_parameters_json);
 
   // Prerun callback _before_ population gets created
   P::pre_run(this->params);
 
   // Find the population of the last generation
-  std::size_t last_run_gen = find_run_last_generation(this->serializer.output_dir);
+  std::size_t last_run_gen =
+      find_run_last_generation(this->serializer.output_dir);
   LOG_S(INFO) << "Recovering from generation " << last_run_gen;
 
-  std::string pop_file_name = "population_" + std::to_string(last_run_gen) + ".json";
+  std::string pop_file_name =
+      "population_" + std::to_string(last_run_gen) + ".json";
 
-  json population_json = this->serializer.load_json(this->serializer.output_dir / pop_file_name);
+  json population_json =
+      this->serializer.load_json(this->serializer.output_dir / pop_file_name);
 
   this->population = std::move(Population<G, P>(this->params, n_threads, seed));
   from_json(population_json, this->population);
@@ -102,20 +94,20 @@ void Simulation<G, P>::recover_run(
   this->generation_end = this->params.n_generations;
 }
 
-template<class G, class P>
-requires gpm::GPM<G, P>
-void Simulation<G, P>::set_parameters_from_json_file(const fs::path &param_file_path) {
+template <class G, class P>
+  requires gpm::GPM<G, P>
+void Simulation<G, P>::set_parameters_from_json_file(
+    const fs::path &param_file_path) {
   json params_json = this->serializer.load_json(param_file_path);
   this->params = params_json.template get<Parameters>();
 }
 
-template<class G, class P>
-requires gpm::GPM<G, P>
+template <class G, class P>
+  requires gpm::GPM<G, P>
 void Simulation<G, P>::load_parameters(
-  const std::optional<std::string> &recover_run_dir,
-  const std::optional<std::string> &parameter_file,
-  const std::optional<json> &overwrite_parameters_json
-) {
+    const std::optional<std::string> &recover_run_dir,
+    const std::optional<std::string> &parameter_file,
+    const std::optional<json> &overwrite_parameters_json) {
   if (parameter_file) {
     // Load from given parameter file path if given as cli argument
     this->set_parameters_from_json_file(*parameter_file);
@@ -133,9 +125,10 @@ void Simulation<G, P>::load_parameters(
   }
 }
 
-template<class G, class P>
-requires gpm::GPM<G, P>
-std::size_t Simulation<G, P>::find_run_last_generation(const fs::path &run_dir) {
+template <class G, class P>
+  requires gpm::GPM<G, P>
+std::size_t Simulation<G, P>::find_run_last_generation(
+    const fs::path &run_dir) {
   std::regex re("population_([0-9]+)\\.json");
   int last_gen = 0;
 
@@ -154,12 +147,14 @@ std::size_t Simulation<G, P>::find_run_last_generation(const fs::path &run_dir) 
   return last_gen;
 }
 
-template<class G, class P>
-requires gpm::GPM<G, P>
-void Simulation<G, P>::overwrite_parameters_json(const json &overwritten_params) {
+template <class G, class P>
+  requires gpm::GPM<G, P>
+void Simulation<G, P>::overwrite_parameters_json(
+    const json &overwritten_params) {
   json current_params_json = this->params;
 
-  LOG_S(INFO) << "Applying JSON merge patch to parameters: " << overwritten_params;
+  LOG_S(INFO) << "Applying JSON merge patch to parameters: "
+              << overwritten_params;
 
   for (const auto &[key, value] : overwritten_params.items()) {
     if (!current_params_json.contains(key)) {

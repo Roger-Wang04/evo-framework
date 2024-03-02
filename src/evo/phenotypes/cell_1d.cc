@@ -1,18 +1,18 @@
 #include "evo/phenotypes/cell_1d.hh"
-#include "evo/parameters.hh"
-#include "evo/math.hh"
 
 #include <loguru.hpp>
+
+#include "evo/math.hh"
+#include "evo/parameters.hh"
 
 bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params);
 
 void Cell1DPhenotype::pre_run(const Parameters &) {}
 
-void Cell1DPhenotype::init(const Parameters &) {
-  this->fitness = -1.0;
-}
+void Cell1DPhenotype::init(const Parameters &) { this->fitness = -1.0; }
 
-void Cell1DPhenotype::from_genotype(const LinearGenome &genotype, const Parameters &params, rng::RNG &) {
+void Cell1DPhenotype::from_genotype(const LinearGenome &genotype,
+                                    const Parameters &params, rng::RNG &) {
   // Map linear genome to GRN
   this->grn.from_genome(genotype);
 
@@ -20,26 +20,19 @@ void Cell1DPhenotype::from_genotype(const LinearGenome &genotype, const Paramete
 
   this->get_diffusing_gene_ids(genotype, params);
 
-  this->neighbours_map = std::vector<std::vector<std::size_t>>(params.n_dev_cells);
+  this->neighbours_map =
+      std::vector<std::vector<std::size_t>>(params.n_dev_cells);
 
   // Initialise state and integration vectors
   this->mrna_states = cells_concentrations(
-    genotype.n_genes,
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
+      genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0));
   this->mrna_states_dt = cells_concentrations(
-    genotype.n_genes,
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
+      genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0));
   this->protein_states = cells_concentrations(
-    params.n_gene_types,
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
+      params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
   this->signal_states.resize(params.n_signal_gene_types, params.n_dev_cells);
   this->transls = cells_concentrations(
-    params.n_gene_types,
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
+      params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
 }
 
 void Cell1DPhenotype::determine_fitness(const Parameters &params) {
@@ -70,12 +63,8 @@ void Cell1DPhenotype::develop(const Parameters &params) {
   }
 }
 
-void Cell1DPhenotype::diffusion(
-  const Parameters &params,
-  Eigen::MatrixXd &b,
-  Eigen::MatrixXd &x,
-  solver &solver
-) {
+void Cell1DPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
+                                Eigen::MatrixXd &x, solver &solver) {
   // Fill b matrix
   std::size_t d_idx = 0;
   for (const auto &d : this->diffusing_gene_ids) {
@@ -159,19 +148,23 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
       // transcription?
       const std::size_t tfbs_type = this->tfbs_types[tfbs_index];
       const double weight = this->tfbs_weights[tfbs_index];
-      const double binding_affinity2 = this->tfbs_binding_affinities2[tfbs_index];
+      const double binding_affinity2 =
+          this->tfbs_binding_affinities2[tfbs_index];
 
       if (is_signalling_gene_type(tfbs_type, params)) {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-          double from_protein_conc = this->signal_states(tfbs_type - params.n_diff_gene_types, n);
+          double from_protein_conc =
+              this->signal_states(tfbs_type - params.n_diff_gene_types, n);
           double from_protein_conc2 = from_protein_conc * from_protein_conc;
-          transcrs[n] += weight * math::hill2(from_protein_conc2, binding_affinity2);
+          transcrs[n] +=
+              weight * math::hill2(from_protein_conc2, binding_affinity2);
         }
       } else {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
           double from_protein_conc = this->protein_states[tfbs_type][n];
           double from_protein_conc2 = from_protein_conc * from_protein_conc;
-          transcrs[n] += weight * math::hill2(from_protein_conc2, binding_affinity2);
+          transcrs[n] +=
+              weight * math::hill2(from_protein_conc2, binding_affinity2);
         }
       }
 
@@ -189,13 +182,8 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
         enhancer = gene_max_expr * math::hill2(trscr2, 1.0);
       }
 
-      mrna_dt_i = math::rk4_birth_death(
-        mrna_i,
-        enhancer,
-        gene_decay,
-        params.dt,
-        params.dt_over_24
-      );
+      mrna_dt_i = math::rk4_birth_death(mrna_i, enhancer, gene_decay, params.dt,
+                                        params.dt_over_24);
     }
   }
 
@@ -214,13 +202,10 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
     // That is,
     //   transls[gene_id][n] += mrna_states[gene_i][n]
     // To be used in protein translation integration
-    std::transform(
-      this->transls[gene_id].cbegin(),
-      this->transls[gene_id].cend(),
-      this->mrna_states[gene_i].cbegin(),
-      this->transls[gene_id].begin(),
-      std::plus<>{}
-    );
+    std::transform(this->transls[gene_id].cbegin(),
+                   this->transls[gene_id].cend(),
+                   this->mrna_states[gene_i].cbegin(),
+                   this->transls[gene_id].begin(), std::plus<>{});
   }
 
   // Third: update mRNA states
@@ -228,30 +213,22 @@ void Cell1DPhenotype::intracellular_dynamics(const Parameters &params) {
   for (std::size_t m = 0; m < this->mrna_states.size(); m++) {
     // Add the change in mRNA to the mRNA concentrations:
     //   mrna_states[m][n] += mrna_states_dt[m][n]
-    std::transform(
-      this->mrna_states[m].cbegin(),
-      this->mrna_states[m].cend(),
-      this->mrna_states_dt[m].cbegin(),
-      this->mrna_states[m].begin(),
-      std::plus<>{}
-    );
+    std::transform(this->mrna_states[m].cbegin(), this->mrna_states[m].cend(),
+                   this->mrna_states_dt[m].cbegin(),
+                   this->mrna_states[m].begin(), std::plus<>{});
   }
 
   // Fourth and finally: update protein states
   // Iter over all gene types
   for (const auto &p : this->unique_gene_ids) {
-  // for (std::size_t p = 0; p < params.n_gene_types; p++) {
+    // for (std::size_t p = 0; p < params.n_gene_types; p++) {
     auto &proteins = this->protein_states[p];
     const auto &transls = this->transls[p];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      proteins[n] += math::rk4_birth_death(
-        proteins[n],
-        transls[n],
-        params.protein_decay,
-        params.dt,
-        params.dt_over_24
-      );
+      proteins[n] +=
+          math::rk4_birth_death(proteins[n], transls[n], params.protein_decay,
+                                params.dt, params.dt_over_24);
     }
   }
 }
@@ -272,7 +249,8 @@ void Cell1DPhenotype::init_diffusion_laplacian(const Parameters &params) {
   // TODO: cache these matrices ?
   this->diffusion_laplacian.resize(params.n_dev_cells, params.n_dev_cells);
   // 7 = estimated number of non-zero enties per column
-  this->diffusion_laplacian.reserve(Eigen::VectorXi::Constant(params.n_dev_cells, 7));
+  this->diffusion_laplacian.reserve(
+      Eigen::VectorXi::Constant(params.n_dev_cells, 7));
 
   double D;
   double Dc;
@@ -303,7 +281,8 @@ void Cell1DPhenotype::init_diffusion_laplacian(const Parameters &params) {
 void Cell1DPhenotype::init_signalling_matrix(const Parameters &params) {
   this->signalling_matrix.resize(params.n_dev_cells, params.n_dev_cells);
   // 7 = estimated number of non-zero enties per column
-  this->signalling_matrix.reserve(Eigen::VectorXi::Constant(params.n_dev_cells, 7));
+  this->signalling_matrix.reserve(
+      Eigen::VectorXi::Constant(params.n_dev_cells, 7));
 
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     for (const auto &nb : this->neighbours_map[n]) {
@@ -346,7 +325,8 @@ void Cell1DPhenotype::map_genes_and_tfbs(const LinearGenome &genotype) {
   }
 }
 
-void Cell1DPhenotype::get_diffusing_gene_ids(const LinearGenome &genome, const Parameters &params) {
+void Cell1DPhenotype::get_diffusing_gene_ids(const LinearGenome &genome,
+                                             const Parameters &params) {
   for (const auto &gene : genome.chromosome) {
     if (gene.id >= 0 && gene.id < params.n_diff_gene_types) {
       this->diffusing_gene_ids.insert(gene.id);

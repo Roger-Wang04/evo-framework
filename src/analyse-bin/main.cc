@@ -1,11 +1,11 @@
-#include "evo/phenotypes/petal/petal.hh"
-#include "evo-bin/simulation.hh"
-#include "analyse-bin/cli.hh"
-#include "analyse-bin/agent_analysis.hh"
-#include "analyse-bin/prune.hh"
-
 #include <filesystem>
 #include <iostream>
+
+#include "analyse-bin/agent_analysis.hh"
+#include "analyse-bin/cli.hh"
+#include "analyse-bin/prune.hh"
+#include "evo-bin/simulation.hh"
+#include "evo/phenotypes/petal/petal.hh"
 
 /**
  * @brief Table used to map analysis type string passed from command line to
@@ -19,10 +19,8 @@ const std::map<std::string, AnalysisType> analysis_type_map = {
 
 std::optional<AnalysisType> get_analysis_type(std::string analysis_type_str);
 void print_general_help(const char *program_name);
-Parameters load_parameters(
-  const Serializer &serializer,
-  const std::optional<std::string> &parameter_file
-);
+Parameters load_parameters(const Serializer &serializer,
+                           const std::optional<std::string> &parameter_file);
 
 // Analysis functions
 void develop_analysis(int argc, char *argv[]);
@@ -36,7 +34,8 @@ int main(int argc, char *argv[]) {
   const std::optional<AnalysisType> analysis_type = get_analysis_type(argv[1]);
 
   if (!analysis_type) {
-    std::cerr << "Invalid analysis type '" << argv[1] << "', available analyses are: ";
+    std::cerr << "Invalid analysis type '" << argv[1]
+              << "', available analyses are: ";
     for (const auto &[analysis_name, _] : analysis_type_map) {
       std::cerr << analysis_name << " ";
     }
@@ -72,16 +71,18 @@ std::optional<AnalysisType> get_analysis_type(std::string analysis_type_str) {
 }
 
 void print_general_help(const char *program_name) {
-  std::cerr << "Usage: " << program_name << " [ANALYSIS_TYPE] [OPTIONS]" << "\n"
-    "\n"
-    "Available analysis types: ";
+  std::cerr << "Usage: " << program_name << " [ANALYSIS_TYPE] [OPTIONS]"
+            << "\n"
+               "\n"
+               "Available analysis types: ";
 
   for (const auto &[analysis_name, _] : analysis_type_map) {
     std::cerr << analysis_name << " ";
   }
 
   std::cerr << "\n\n"
-    "For analysis specific options, see " << program_name << " [ANALYSIS_TYPE] --help\n";
+               "For analysis specific options, see "
+            << program_name << " [ANALYSIS_TYPE] --help\n";
 
   exit(1);
 }
@@ -110,7 +111,8 @@ void print_general_help(const char *program_name) {
 //
 //   LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
 //
-//   Parameters params = load_parameters(run_dir_serializer, cli_args.parameter_file);
+//   Parameters params = load_parameters(run_dir_serializer,
+//   cli_args.parameter_file);
 // }
 //
 // void delete_gene_analysis(int argc, char *argv[]) {

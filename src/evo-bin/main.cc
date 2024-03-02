@@ -1,12 +1,12 @@
-#include "evo/gpm.hh"
-#include "evo/gpm_config.hh" // Genotype and Phenotype to use are configured here
-#include "evo/rng.hh"
+#include <chrono>
+#include <iostream>
+#include <loguru.hpp>
+
 #include "evo-bin/cli.hh"
 #include "evo-bin/simulation.hh"
-
-#include <loguru.hpp>
-#include <iostream>
-#include <chrono>
+#include "evo/gpm.hh"
+#include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
+#include "evo/rng.hh"
 
 int main(int argc, char *argv[]) {
   // Parse command-line arguments
@@ -27,37 +27,28 @@ int main(int argc, char *argv[]) {
   std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
   LOG_F(INFO, "RNG seed: %lu", rng_seed);
 
-  // Initialise the simulation state based on cli arguments. If the --recover-run
-  // argument is passed, it will try to recover a run from the given directory,
-  // otherwise it will initialise a new run
+  // Initialise the simulation state based on cli arguments. If the
+  // --recover-run argument is passed, it will try to recover a run from the
+  // given directory, otherwise it will initialise a new run
   Simulation<Genotype, Phenotype> s;
   if (cli_args.recover_run) {
     // Load population and parameters state from a run directory
     LOG_S(INFO) << "Recovering run from " << *cli_args.recover_run;
 
-    s.recover_run(
-      *cli_args.recover_run,
-      cli_args.parameter_file,
-      cli_args.overwrite_parameters_json,
-      *cli_args.n_threads,
-      rng_seed
-    );
+    s.recover_run(*cli_args.recover_run, cli_args.parameter_file,
+                  cli_args.overwrite_parameters_json, *cli_args.n_threads,
+                  rng_seed);
   } else {
     // Initialise a new run
     LOG_S(INFO) << "Initialising new run";
 
-    s.new_run(
-      *cli_args.output_dir,
-      *cli_args.run_name,
-      cli_args.parameter_file,
-      cli_args.overwrite_parameters_json,
-      *cli_args.n_threads,
-      rng_seed
-    );
+    s.new_run(*cli_args.output_dir, *cli_args.run_name, cli_args.parameter_file,
+              cli_args.overwrite_parameters_json, *cli_args.n_threads,
+              rng_seed);
   }
 
-  // Number of generations passed through CLI args takes precedence over parameter
-  // file
+  // Number of generations passed through CLI args takes precedence over
+  // parameter file
   if (cli_args.n_generations) {
     s.params.n_generations = *cli_args.n_generations;
     s.generation_end = *cli_args.n_generations;
@@ -78,10 +69,11 @@ int main(int argc, char *argv[]) {
     std::chrono::duration<double> elapsed = t2 - t1;
 
     if (t % 5 == 0) {
-      LOG_F(INFO, "[Gen %lu] Fitness: Max: %.2f, Min: %.2f, Mean: %.2f ± %.2f | Time: %.2fs",
-        t, fitness_agg.max, fitness_agg.min, fitness_agg.mean, fitness_agg.stddev,
-        elapsed.count()
-      );
+      LOG_F(INFO,
+            "[Gen %lu] Fitness: Max: %.2f, Min: %.2f, Mean: %.2f ± %.2f | "
+            "Time: %.2fs",
+            t, fitness_agg.max, fitness_agg.min, fitness_agg.mean,
+            fitness_agg.stddev, elapsed.count());
     }
 
     if (t % s.params.freq_save_data == 0) {
@@ -95,7 +87,8 @@ int main(int argc, char *argv[]) {
       const auto &best_agent = s.population.agents[fitness_agg.max_idx];
       json best_agent_json = best_agent;
       best_agent_json["phenotype"] = best_agent.phenotype.json_verbose();
-      std::string best_agent_filename = "best_agent_" + std::to_string(t) + ".json";
+      std::string best_agent_filename =
+          "best_agent_" + std::to_string(t) + ".json";
 
       s.serializer.persist_json_in_dir(best_agent_filename, best_agent_json);
 

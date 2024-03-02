@@ -1,17 +1,18 @@
 #include "evo/phenotypes/petal/petal.hh"
-#include "evo/parameters.hh"
-#include "evo/math.hh"
 
 #include <loguru.hpp>
+
+#include "evo/math.hh"
+#include "evo/parameters.hh"
 
 void init_morphologies(const Parameters &params);
 bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params);
 
 /**
- * @brief Collection of all morphologies. Note that this variable is only written to in
- * `pre_run` which is not run from a multithreaded context. Only reads are performed
- * from a multithreaded context (e.g. in `from_genotype`), so no race conditions
- * are possible and thus no mutex is necessary.
+ * @brief Collection of all morphologies. Note that this variable is only
+ * written to in `pre_run` which is not run from a multithreaded context. Only
+ * reads are performed from a multithreaded context (e.g. in `from_genotype`),
+ * so no race conditions are possible and thus no mutex is necessary.
  */
 static std::unordered_map<std::size_t, Morphology> morphologies;
 
@@ -19,36 +20,26 @@ void PetalPhenotype::pre_run(const Parameters &params) {
   init_morphologies(params);
 }
 
-void PetalPhenotype::init(const Parameters &) {
-  this->fitness = -1.0;
-}
+void PetalPhenotype::init(const Parameters &) { this->fitness = -1.0; }
 
-void PetalPhenotype::from_genotype(const Genotype &genotype, const Parameters &params, rng::RNG &rng) {
+void PetalPhenotype::from_genotype(const Genotype &genotype,
+                                   const Parameters &params, rng::RNG &rng) {
   // Initialise state and integration vectors
   this->mrna_states = cells_concentrations(
-    genotype.n_genes,
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
+      genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0));
   this->mrna_states_dt = cells_concentrations(
-    genotype.n_genes,
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
+      genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0));
   this->protein_states = cells_concentrations(
-    params.n_gene_types,
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
+      params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
   this->pigment_states = std::vector<double>(params.n_dev_cells, 0.0);
   this->signal_states = cells_concentrations(
-    params.n_signal_gene_types,
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
+      params.n_signal_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
   this->transls = cells_concentrations(
-    params.n_gene_types,
-    std::vector<double>(params.n_dev_cells, 0.0)
-  );
+      params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
 
   // Assign random morphology
-  std::uniform_int_distribution<std::size_t> morph_dist(0, params.n_morphologies - 1);
+  std::uniform_int_distribution<std::size_t> morph_dist(
+      0, params.n_morphologies - 1);
   std::size_t rand_idx = morph_dist(rng);
   this->morphology_id = rand_idx;
   this->morphology = morphologies[this->morphology_id];
@@ -88,21 +79,23 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
 
     // calculate the diff and fitness
     if (i > params.n_dev_steps - params.fitness_n_dev_steps) {
-      // If it's the first step in which we calculate fitness, calculate the morphology target
+      // If it's the first step in which we calculate fitness, calculate the
+      // morphology target
       if (i == params.n_dev_steps - params.fitness_n_dev_steps + 1) {
         this->determine_bullseye_targets(params);
       }
 
-      const auto [det_fitness, cell_comp_factor] = this->current_fitness(params);
+      const auto [det_fitness, cell_comp_factor] =
+          this->current_fitness(params);
       running_fitness += det_fitness * cell_comp_factor;
     }
   }
 
-  this->fitness = std::max(1.0, running_fitness / (double)params.fitness_n_dev_steps);
+  this->fitness =
+      std::max(1.0, running_fitness / (double)params.fitness_n_dev_steps);
 }
 
-[[nodiscard]]
-json PetalPhenotype::json_verbose() const {
+[[nodiscard]] json PetalPhenotype::json_verbose() const {
   json phenotype = *this;
 
   phenotype["protein_states"] = this->protein_states;
@@ -112,8 +105,8 @@ json PetalPhenotype::json_verbose() const {
   return phenotype;
 }
 
-[[nodiscard]]
-std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &params) const {
+[[nodiscard]] std::tuple<double, double> PetalPhenotype::current_fitness(
+    const Parameters &params) const {
   double mse = 0.0;
   // Set the target percentage (as a fraction) of purple and cream cells
   const double purple_target = 0.15 * params.n_dev_cells;
@@ -142,19 +135,24 @@ std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &par
   }
   mse /= params.n_dev_cells;
   // Calculate the cell composition penalty
-  double purple_penalty = (number_purple_cells < purple_target) ? 1 - ((number_purple_cells - purple_target) * (number_purple_cells - purple_target) / ((purple_target) * (purple_target) + 1)) : 1;
-  double cream_penalty = (number_cream_cells < cream_target) ? 1 - ((number_cream_cells - cream_target) * (number_cream_cells - cream_target) / ((cream_target) * (cream_target) + 1)) : 1;
+  double purple_penalty = (number_purple_cells < purple_target)
+                              ? 1 - ((number_purple_cells - purple_target) *
+                                     (number_purple_cells - purple_target) /
+                                     ((purple_target) * (purple_target) + 1))
+                              : 1;
+  double cream_penalty = (number_cream_cells < cream_target)
+                             ? 1 - ((number_cream_cells - cream_target) *
+                                    (number_cream_cells - cream_target) /
+                                    ((cream_target) * (cream_target) + 1))
+                             : 1;
 
-  // returns a tuple of the fitness term from Mean Squared Error and the Factor by which the fitness
-  // is multiplied to ensure correct cell composition
+  // returns a tuple of the fitness term from Mean Squared Error and the Factor
+  // by which the fitness is multiplied to ensure correct cell composition
   return {100.0 / (1 + 0.01 * mse * mse), cream_penalty * purple_penalty};
 }
 
-void PetalPhenotype::diffusion(
-  const Parameters &params,
-  Eigen::MatrixXd &b,
-  const solver &solver
-) {
+void PetalPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
+                               const solver &solver) {
   // Fill b matrix
   std::size_t d_idx = 0;
   for (const auto d : this->diffusing_gene_ids) {
@@ -189,7 +187,9 @@ void PetalPhenotype::cell_cell_signalling(const Parameters &params) {
       this->signal_states[d][n] = 0.0;
 
       for (const auto &nb : interaction_list) {
-        this->signal_states[d][n] += nb.interaction_strength * this->protein_states[signal_corrected_id][nb.cell_id];
+        this->signal_states[d][n] +=
+            nb.interaction_strength *
+            this->protein_states[signal_corrected_id][nb.cell_id];
       }
 
       this->signal_states[d][n] /= this->morphology.cells[n].area;
@@ -209,9 +209,11 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   const std::size_t constitutive_gene_type = 0;
 
   // Before we do anything, handle pigment accumulation
-  int target_antho_idx = params.n_diff_gene_types + params.n_signal_gene_types + 1;
+  int target_antho_idx =
+      params.n_diff_gene_types + params.n_signal_gene_types + 1;
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    this->pigment_states[n] += this->protein_states[target_antho_idx][n] * params.dt * params.k_pigment;
+    this->pigment_states[n] += this->protein_states[target_antho_idx][n] *
+                               params.dt * params.k_pigment;
   }
 
   // First: get protein translation rates based on mRNA concentrations in the
@@ -232,13 +234,10 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     // That is,
     //   transls[gene_id][n] += mrna_states[gene_i][n]
     // To be used in protein translation integration
-    std::transform(
-      this->transls[gene_id].cbegin(),
-      this->transls[gene_id].cend(),
-      this->mrna_states[gene_i].cbegin(),
-      this->transls[gene_id].begin(),
-      std::plus<>{}
-    );
+    std::transform(this->transls[gene_id].cbegin(),
+                   this->transls[gene_id].cend(),
+                   this->mrna_states[gene_i].cbegin(),
+                   this->transls[gene_id].begin(), std::plus<>{});
   }
 
   // Second: calculate change in mRNA states (transcription and decay).
@@ -267,20 +266,25 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     for (std::size_t j = 0; j < gene_n_tfbs; j++) {
       const std::size_t tfbs_type = this->tfbs_types[tfbs_index];
       const double weight = this->tfbs_weights[tfbs_index];
-      const double binding_affinity2 = this->tfbs_binding_affinities2[tfbs_index];
-
+      const double binding_affinity2 =
+          this->tfbs_binding_affinities2[tfbs_index];
 
       if (is_signalling_gene_type(tfbs_type, params)) {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-          const double from_protein_conc = this->signal_states[tfbs_type - params.n_diff_gene_types][n];
-          const double from_protein_conc2 = from_protein_conc * from_protein_conc;
-          transcrs[n] += weight * math::hill2(from_protein_conc2, binding_affinity2);
+          const double from_protein_conc =
+              this->signal_states[tfbs_type - params.n_diff_gene_types][n];
+          const double from_protein_conc2 =
+              from_protein_conc * from_protein_conc;
+          transcrs[n] +=
+              weight * math::hill2(from_protein_conc2, binding_affinity2);
         }
       } else {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
           const double from_protein_conc = this->protein_states[tfbs_type][n];
-          const double from_protein_conc2 = from_protein_conc * from_protein_conc;
-          transcrs[n] += weight * math::hill2(from_protein_conc2, binding_affinity2);
+          const double from_protein_conc2 =
+              from_protein_conc * from_protein_conc;
+          transcrs[n] +=
+              weight * math::hill2(from_protein_conc2, binding_affinity2);
         }
       }
 
@@ -298,13 +302,8 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
         enhancer = gene_max_expr * math::hill2(trscr2, 1.0);
       }
 
-      mrna_dt_i = math::rk4_birth_death(
-        mrna_i,
-        enhancer,
-        gene_decay,
-        params.dt,
-        params.dt_over_24
-      );
+      mrna_dt_i = math::rk4_birth_death(mrna_i, enhancer, gene_decay, params.dt,
+                                        params.dt_over_24);
     }
 
     if (this->gene_types[gene_i] == constitutive_gene_type) {
@@ -320,13 +319,10 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   for (std::size_t gene_i = 0; gene_i < n_genes; gene_i++) {
     // Add the change in mRNA to the mRNA concentrations:
     //   mrna_states[gene_i][n] += mrna_states_dt[gene_i][n]
-    std::transform(
-      this->mrna_states[gene_i].cbegin(),
-      this->mrna_states[gene_i].cend(),
-      this->mrna_states_dt[gene_i].cbegin(),
-      this->mrna_states[gene_i].begin(),
-      std::plus<>{}
-    );
+    std::transform(this->mrna_states[gene_i].cbegin(),
+                   this->mrna_states[gene_i].cend(),
+                   this->mrna_states_dt[gene_i].cbegin(),
+                   this->mrna_states[gene_i].begin(), std::plus<>{});
   }
 
   // Fourth and finally: update protein states
@@ -337,11 +333,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
       proteins[n] += math::rk4_birth_death_dd(
-        proteins[n],
-        transls[n],
-        params.protein_decay,
-        params.dd_prod
-      );
+          proteins[n], transls[n], params.protein_decay, params.dd_prod);
     }
   }
 }
@@ -375,7 +367,8 @@ void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype) {
   }
 }
 
-void PetalPhenotype::get_diffusing_gene_ids(const Genotype &genome, const Parameters &params) {
+void PetalPhenotype::get_diffusing_gene_ids(const Genotype &genome,
+                                            const Parameters &params) {
   std::set<std::size_t> diffusing_gene_ids_set;
 
   for (const auto &gene : genome.chromosome) {
@@ -385,9 +378,7 @@ void PetalPhenotype::get_diffusing_gene_ids(const Genotype &genome, const Parame
   }
 
   this->diffusing_gene_ids = std::vector<std::size_t>(
-    diffusing_gene_ids_set.begin(),
-    diffusing_gene_ids_set.end()
-  );
+      diffusing_gene_ids_set.begin(), diffusing_gene_ids_set.end());
 }
 
 void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
@@ -399,22 +390,29 @@ void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
   // right-most purple cells
   const auto [r_x, r_y] = this->determine_ellipse(params);
 
-  // For each cell calculate if it's inside the ellipse (purple) or outside (cream)
-  // and calculate the target PRIG and DIG concentrations. Save the target morphology.
+  // For each cell calculate if it's inside the ellipse (purple) or outside
+  // (cream) and calculate the target PRIG and DIG concentrations. Save the
+  // target morphology.
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     const auto &cell = this->morphology.cells[n];
     const double source_dist = (cell.x - h) * (cell.x - h) / (r_x * r_x) +
                                (cell.y - k) * (cell.y - k) / (r_y * r_y);
-    const double pigment_intensity = (source_dist <= 1) ? 1.0 : 0.0; // Used to be antho_intensity = 1 ? source_dist <= 1 : 0
+    const double pigment_intensity =
+        (source_dist <= 1)
+            ? 1.0
+            : 0.0;  // Used to be antho_intensity = 1 ? source_dist <= 1 : 0
     const double max_conc = 200.0;
     this->bullseye_targets[n] = max_conc * pigment_intensity;
   }
 }
 
-std::tuple<double, double> PetalPhenotype::determine_ellipse(const Parameters &params) const {
+std::tuple<double, double> PetalPhenotype::determine_ellipse(
+    const Parameters &params) const {
   // Indices of PRIG and DIG
-  const std::size_t target_antho_idx = params.n_diff_gene_types + params.n_signal_gene_types + 1;
-  const std::size_t target_flavo_idx = params.n_diff_gene_types + params.n_signal_gene_types + 2;
+  const std::size_t target_antho_idx =
+      params.n_diff_gene_types + params.n_signal_gene_types + 1;
+  const std::size_t target_flavo_idx =
+      params.n_diff_gene_types + params.n_signal_gene_types + 2;
 
   // Threshold above which we count the cell as purple
   double antho_threshold = 100.0;
@@ -432,14 +430,15 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(const Parameters &p
     const auto p_antho = this->protein_states[target_antho_idx][n];
 
     if (p_antho > antho_threshold) {
-      // Check if top-most central purple cell (within central 20% of the petal width, determined by 8 below)
+      // Check if top-most central purple cell (within central 20% of the petal
+      // width, determined by 8 below)
       if ((cell.y > top_cell_y) && std::abs(cell.x - 40) < 8) {
         top_cell_y = cell.y;
-      } else if (cell.y < top_cell_y) { // Make sure the ellipse can be fitted
-        if (cell.x < left_cell_x) { // Check if left-most purple cell
+      } else if (cell.y < top_cell_y) {  // Make sure the ellipse can be fitted
+        if (cell.x < left_cell_x) {      // Check if left-most purple cell
           left_cell_x = cell.x;
           left_cell_y = cell.y;
-        } else if (cell.x > right_cell_x) { // Check if right-most purple cell
+        } else if (cell.x > right_cell_x) {  // Check if right-most purple cell
           right_cell_x = cell.x;
           right_cell_y = cell.y;
         }
@@ -447,7 +446,8 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(const Parameters &p
     }
   }
 
-  // get the x (h) and y (k) coordinates of the centre of the ellipse to be fitted
+  // get the x (h) and y (k) coordinates of the centre of the ellipse to be
+  // fitted
   const double h = params.e_x;
   const double k = params.e_y + params.e_r / 3.575;
 
@@ -460,29 +460,30 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(const Parameters &p
   double delta_right_y_k = right_cell_y - k;
   double numerator_rx_right = delta_right_x_h * delta_right_x_h * r_y2;
   double denominator_rx_right = r_y2 - delta_right_y_k * delta_right_y_k;
-  double r_x_right = std::sqrt(numerator_rx_right/denominator_rx_right);
+  double r_x_right = std::sqrt(numerator_rx_right / denominator_rx_right);
 
   // calculate the ellipse fitted through left-most point
   double numerator_rx_left = (left_cell_x - h) * (left_cell_x - h) * r_y2;
   double denominator_rx_left = r_y2 - (left_cell_y - k) * (left_cell_y - k);
-  double r_x_left = std::sqrt(numerator_rx_left/denominator_rx_left);
+  double r_x_left = std::sqrt(numerator_rx_left / denominator_rx_left);
 
   // calculate the r_x axis radius
-  double r_x = (r_x_right + r_x_left)/2;
+  double r_x = (r_x_right + r_x_left) / 2;
   double r_x2 = r_x * r_x;
 
   // Check if the ellipse passes the edges of the petal
   // Coordinates taken by looking at the plotted petal
   double x_edge_petal = 6.22;
   double y_edge_petal = 18.56;
-  const double edge_point_dist = (x_edge_petal - h) * (x_edge_petal - h) / r_x2 +
-                               (y_edge_petal - k) * (y_edge_petal - k) / r_y2;
+  const double edge_point_dist =
+      (x_edge_petal - h) * (x_edge_petal - h) / r_x2 +
+      (y_edge_petal - k) * (y_edge_petal - k) / r_y2;
 
   // if the edge point lies beyond the ellipse, use it to calculate r_x
   if (edge_point_dist > 1) {
     double numerator_rx = (x_edge_petal - h) * (x_edge_petal - h) * r_y2;
     double denominator_rx = r_y2 - (y_edge_petal - k) * (y_edge_petal - k);
-    r_x = std::sqrt(numerator_rx/denominator_rx);
+    r_x = std::sqrt(numerator_rx / denominator_rx);
   }
 
   return {r_x, r_y};
@@ -497,10 +498,12 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(const Parameters &p
 void init_morphologies(const Parameters &params) {
   fs::path morphology_dir(params.morphology_database);
 
-  LOG_S(INFO) << "Loading " << params.n_morphologies << " morphologies from disk";
+  LOG_S(INFO) << "Loading " << params.n_morphologies
+              << " morphologies from disk";
 
   for (std::size_t i = 0; i < params.n_morphologies; i++) {
-    fs::path morphology_path = morphology_dir / ("morphology_" + std::to_string(i) + ".json");
+    fs::path morphology_path =
+        morphology_dir / ("morphology_" + std::to_string(i) + ".json");
     const std::vector<double> diff_coeffs = {params.diffusion_coeff};
 
     morphologies[i] = Morphology(morphology_path, i, params, diff_coeffs, 1);
@@ -512,9 +515,11 @@ void init_morphologies(const Parameters &params) {
  *
  * @param gene_type Gene type
  * @param params Parameters
- * @return True if gene_type is within the signalling gene type range, otherwise false
+ * @return True if gene_type is within the signalling gene type range, otherwise
+ * false
  */
-[[nodiscard]]
-bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params) {
-  return gene_type < params.n_diff_gene_types + params.n_signal_gene_types && gene_type >= params.n_diff_gene_types;
+[[nodiscard]] bool is_signalling_gene_type(std::size_t gene_type,
+                                           const Parameters &params) {
+  return gene_type < params.n_diff_gene_types + params.n_signal_gene_types &&
+         gene_type >= params.n_diff_gene_types;
 }

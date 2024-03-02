@@ -1,11 +1,11 @@
 #pragma once
 
-#include "evo/genotypes/linear_genome.hh"
-
 #include <cstddef>
+#include <thirdparty/json.hpp>
 #include <unordered_map>
 #include <vector>
-#include <thirdparty/json.hpp>
+
+#include "evo/genotypes/linear_genome.hh"
 
 struct Vertex {
   std::size_t label;
@@ -15,13 +15,7 @@ struct Vertex {
 };
 
 // Serialization
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
-  Vertex,
-  label,
-  gene_id,
-  max_expr,
-  decay_rate
-)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Vertex, label, gene_id, max_expr, decay_rate)
 
 struct Edge {
   double weight;
@@ -32,16 +26,11 @@ struct Edge {
 };
 
 // Serialization
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
-  Edge,
-  weight,
-  binding_affinity,
-  vertex_from,
-  in_use
-)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Edge, weight, binding_affinity, vertex_from,
+                                   in_use)
 
 class GRN {
-public:
+ public:
   std::vector<Vertex> vertices;
   std::vector<std::vector<Edge>> edges;
 
@@ -49,14 +38,10 @@ public:
   void from_genome(const LinearGenome &genome);
   void prune_unused_vertices(const Parameters &params);
 
-private:
+ private:
   std::unordered_map<std::size_t, std::size_t> vertex_in_degrees;
   std::unordered_map<std::size_t, std::size_t> gene_id_out_degrees;
 };
 
 // Serialization
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
-  GRN,
-  vertices,
-  edges
-)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(GRN, vertices, edges)

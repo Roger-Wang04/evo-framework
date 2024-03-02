@@ -1,8 +1,8 @@
 #pragma once
 
 #include <cstddef>
-#include <unordered_set>
 #include <thirdparty/json.hpp>
+#include <unordered_set>
 
 using json = nlohmann::json;
 
@@ -36,7 +36,8 @@ struct Parameters {
   // We also save dt/24.0 to save FLOPs down the road in our Runge Kutta
   // integration
   double dt_over_24;
-  // Likewise, a constant part of the RK4 expression when the decay rate is constant
+  // Likewise, a constant part of the RK4 expression when the decay rate is
+  // constant
   double dd_prod;
 
   // Linear Genome GPM paramters
@@ -107,10 +108,10 @@ inline Parameters::Parameters() {
   // Integration
   this->dt = 0.2;
   this->dt_over_24 = this->dt / 24.0;
-  // Constant part of RK4 expression for calculating change in protein. See math.hh
-  // for more information
-  double dd = this->dt*this->protein_decay;
-  this->dd_prod = this->dt_over_24*(dd*(dd*(dd - 4) + 12) - 24);
+  // Constant part of RK4 expression for calculating change in protein. See
+  // math.hh for more information
+  double dd = this->dt * this->protein_decay;
+  this->dd_prod = this->dt_over_24 * (dd * (dd * (dd - 4) + 12) - 24);
 
   this->n_gene_types = 12;
   this->n_diff_gene_types = 3;
@@ -135,7 +136,7 @@ inline Parameters::Parameters() {
   this->prob_gene_deletion = 0.009;
   this->prob_gene_max_expr_change = 0.0015;
   this->prob_gene_decay_change = 0.0015;
-  this->prob_whole_genome_duplication = 0.0; // 0.001
+  this->prob_whole_genome_duplication = 0.0;  // 0.001
   this->prob_tfbs_weight_rev = 0.0006;
   this->prob_tfbs_duplication = 0.0015;
   this->prob_tfbs_deletion = 0.0021;
@@ -149,7 +150,8 @@ inline Parameters::Parameters() {
   this->std_tfbs_binding_aff = 10.0;
 }
 
-// Serialization setup --- each field in Parameters should be present here as well
+// Serialization setup --- each field in Parameters should be present here as
+// well
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   Parameters,
 
@@ -175,7 +177,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   k_pigment,
 
   dt,
-  // NOTE: we don't serialize dt_over_24 and dd_prod as they're computed from dt
+  // NOTE: we don't serialize dt_over_24 and dd_prod as they're computed from
+  // dt
 
   n_gene_types,
   n_diff_gene_types,

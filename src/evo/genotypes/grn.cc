@@ -1,5 +1,5 @@
-#include "evo/genotypes/linear_genome.hh"
 #include "evo/genotypes/grn.hh"
+#include "evo/genotypes/linear_genome.hh"
 
 /**
  * @brief Map a linear genome to a GRN
@@ -18,12 +18,10 @@ void GRN::from_genome(const LinearGenome &genome) {
   for (std::size_t i = 0; i < n_genes; i++) {
     const auto &gene = genome.chromosome[i];
 
-    Vertex gene_vertex = {
-      .label = i,
-      .gene_id = gene.id,
-      .max_expr = gene.max_expr,
-      .decay_rate = gene.decay_rate
-    };
+    Vertex gene_vertex = {.label = i,
+                          .gene_id = gene.id,
+                          .max_expr = gene.max_expr,
+                          .decay_rate = gene.decay_rate};
 
     this->vertices.push_back(gene_vertex);
 
@@ -41,19 +39,19 @@ void GRN::from_genome(const LinearGenome &genome) {
     for (const auto &tfbs : gene.tfbss) {
       bool first = true;
 
-      // Create an outgoing edge from each gene with the gene type of the TFBS to
-      // the gene the TFBS belongs to
+      // Create an outgoing edge from each gene with the gene type of the TFBS
+      // to the gene the TFBS belongs to
       for (const auto &v : this->vertices) {
         if (v.gene_id != tfbs.gene_id) {
           continue;
         }
 
         Edge new_edge = {
-          .weight =  tfbs.weight,
-          .binding_affinity = tfbs.binding_affinity,
-          .binding_affinity2 = tfbs.binding_affinity2,
-          .vertex_from = v,
-          .in_use = true,
+            .weight = tfbs.weight,
+            .binding_affinity = tfbs.binding_affinity,
+            .binding_affinity2 = tfbs.binding_affinity2,
+            .vertex_from = v,
+            .in_use = true,
         };
 
         if (first) {
@@ -87,8 +85,10 @@ void GRN::prune_unused_vertices(const Parameters &params) {
     const auto &vertex_out_degree = this->gene_id_out_degrees[vertex.gene_id];
 
     const bool remove_vertex =
-      (vertex_in_degree == 0 && !params.morphogen_gene_ids.contains(vertex.gene_id))
-      || (vertex_out_degree == 0 && !params.phenotype_gene_ids.contains(vertex.gene_id));
+        (vertex_in_degree == 0 &&
+         !params.morphogen_gene_ids.contains(vertex.gene_id)) ||
+        (vertex_out_degree == 0 &&
+         !params.phenotype_gene_ids.contains(vertex.gene_id));
 
     if (remove_vertex) {
       vertex_idxs_to_remove.push_back(vertex_i);
@@ -96,7 +96,8 @@ void GRN::prune_unused_vertices(const Parameters &params) {
   }
 
   // Iterate in reverse so we can remove indices without the indices changing
-  for (auto it = vertex_idxs_to_remove.rbegin(); it != vertex_idxs_to_remove.rend(); ++it) {
+  for (auto it = vertex_idxs_to_remove.rbegin();
+       it != vertex_idxs_to_remove.rend(); ++it) {
     std::size_t idx = *it;
     this->vertices.erase(this->vertices.begin() + idx);
     this->edges.erase(this->edges.begin() + idx);
@@ -104,10 +105,9 @@ void GRN::prune_unused_vertices(const Parameters &params) {
   // Also remove non-used edges
   for (std::size_t vertex_i = 0; vertex_i < this->vertices.size(); vertex_i++) {
     this->edges[vertex_i].erase(
-      std::remove_if(
-        this->edges[vertex_i].begin(), this->edges[vertex_i].end(),
-        [](const auto &e) { return !e.in_use; }),
-      this->edges[vertex_i].end()
-    );
+        std::remove_if(this->edges[vertex_i].begin(),
+                       this->edges[vertex_i].end(),
+                       [](const auto &e) { return !e.in_use; }),
+        this->edges[vertex_i].end());
   }
 }

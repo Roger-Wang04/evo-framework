@@ -1,16 +1,16 @@
 #pragma once
 
+#include <map>
+#include <thirdparty/BS_thread_pool.hpp>
+
 #include "evo/agent.hh"
 #include "evo/aggregate.hh"
 #include "evo/serializer.hh"
 
-#include <map>
-#include <thirdparty/BS_thread_pool.hpp>
-
-template<class G, class P>
-requires gpm::GPM<G, P>
+template <class G, class P>
+  requires gpm::GPM<G, P>
 class Population {
-public:
+ public:
   std::size_t generation;
   std::vector<Agent<G, P>> new_agents;
   std::vector<Agent<G, P>> agents;
