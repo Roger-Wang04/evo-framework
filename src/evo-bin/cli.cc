@@ -116,6 +116,7 @@ void CLIArgs::set_defaults() {
   }
 }
 
+[[nodiscard]]
 std::string CLIArgs::generate_unique_run_name() {
   std::size_t run_idx = 0;
   fs::path output_dir(*this->output_dir);

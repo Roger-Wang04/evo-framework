@@ -101,6 +101,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
   this->fitness = std::max(1.0, running_fitness / (double)params.fitness_n_dev_steps);
 }
 
+[[nodiscard]]
 json PetalPhenotype::json_verbose() const {
   json phenotype = *this;
 
@@ -111,6 +112,7 @@ json PetalPhenotype::json_verbose() const {
   return phenotype;
 }
 
+[[nodiscard]]
 std::tuple<double, double> PetalPhenotype::current_fitness(const Parameters &params) const {
   double mse = 0.0;
   // Set the target percentage (as a fraction) of purple and cream cells
@@ -163,7 +165,7 @@ void PetalPhenotype::diffusion(
     d_idx++;
   }
 
-  if (b.sum() > 1e-20) [[likely]] {
+  if (b.sum() > 1e-20) {
     Eigen::MatrixXd x = solver.solve(b);
 
     // Copy result (x matrix) to protein states
@@ -220,7 +222,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     const std::size_t gene_id = this->gene_types[gene_i];
 
     // Set constitutively expressed gene mRNA variables
-    if (gene_id == constitutive_gene_type) [[unlikely]] {
+    if (gene_id == constitutive_gene_type) {
       for (const auto n : this->constitutive_cells) {
         this->mrna_states[gene_i][n] = 600.0;
       }
@@ -268,13 +270,13 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
       const double binding_affinity2 = this->tfbs_binding_affinities2[tfbs_index];
 
 
-      if (is_signalling_gene_type(tfbs_type, params)) [[unlikely]] {
+      if (is_signalling_gene_type(tfbs_type, params)) {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
           const double from_protein_conc = this->signal_states[tfbs_type - params.n_diff_gene_types][n];
           const double from_protein_conc2 = from_protein_conc * from_protein_conc;
           transcrs[n] += weight * math::hill2(from_protein_conc2, binding_affinity2);
         }
-      } else [[likely]] {
+      } else {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
           const double from_protein_conc = this->protein_states[tfbs_type][n];
           const double from_protein_conc2 = from_protein_conc * from_protein_conc;
@@ -305,7 +307,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
       );
     }
 
-    if (this->gene_types[gene_i] == constitutive_gene_type) [[unlikely]] {
+    if (this->gene_types[gene_i] == constitutive_gene_type) {
       for (const auto n : this->constitutive_cells) {
         // Keep change in mRNA concentration 0 for constitutive genes
         this->mrna_states_dt[gene_i][n] = 0.0;
@@ -512,6 +514,7 @@ void init_morphologies(const Parameters &params) {
  * @param params Parameters
  * @return True if gene_type is within the signalling gene type range, otherwise false
  */
+[[nodiscard]]
 bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params) {
   return gene_type < params.n_diff_gene_types + params.n_signal_gene_types && gene_type >= params.n_diff_gene_types;
 }

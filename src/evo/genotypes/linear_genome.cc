@@ -19,6 +19,7 @@ TFBS::TFBS(std::size_t gene_id, double weight, const Parameters &params) {
  * @param rng Random number generator
  * @return Random TFBS weight (-1.0 or 1.0)
  */
+[[nodiscard]]
 double TFBS::random_weight(rng::RNG &rng) {
   if (rng::uniform(rng) < 0.5) {
     return 1.0;
@@ -133,6 +134,7 @@ void LinearGenome::ancestry_callback() {
  * @param params Parameters
  * @param rng Random number generator
  */
+[[nodiscard]]
 std::vector<GeneMutations> LinearGenome::generate_genome_mutations(const Parameters &params, rng::RNG &rng) const {
   std::vector<GeneMutations> mutations;
   mutations.reserve(this->n_genes);
@@ -204,6 +206,7 @@ void LinearGenome::generate_mutate_gene_and_tfbs(
  * @return Optional mutation that occurs
  */
 template <std::size_t N>
+[[nodiscard]]
 std::optional<MutationType> LinearGenome::generate_mutation(
   const std::array<std::tuple<double, MutationType>, N> &mutations,
   rng::RNG &rng
@@ -480,6 +483,7 @@ void LinearGenome::track_genome_mutations(
   }
 }
 
+[[nodiscard]]
 std::vector<LinearGenome::Prune> LinearGenome::get_all_prunes() const {
   std::vector<Prune> prunes;
   prunes.reserve(this->n_genes + this->n_tfbs);

@@ -28,6 +28,7 @@ void Serializer::persist_json(fs::path path, json data, bool pretty) const {
   out_file << data << '\n';
 }
 
+[[nodiscard]]
 json Serializer::load_json(fs::path path) const {
   if (!fs::exists(path)) {
     LOG_S(ERROR) << "Cannot find file " << path;

@@ -6,6 +6,7 @@
 namespace rng {
 std::uniform_real_distribution<double> uniform(0.0, 1.0);
 
+[[nodiscard]]
 std::uint64_t get_user_seed_or_use_unix_time(std::optional<std::uint64_t> user_seed) {
   if (user_seed.has_value()) {
     return *user_seed;
@@ -18,10 +19,12 @@ std::uint64_t get_user_seed_or_use_unix_time(std::optional<std::uint64_t> user_s
   return time_seed;
 }
 
+[[nodiscard]]
 RNG init_seeded_rng(std::uint64_t seed) {
   return RNG(seed);
 }
 
+[[nodiscard]]
 std::vector<RNG> init_parallel_rngs(std::size_t n_threads, std::uint64_t seed) {
   // First RNG without jump
   RNG rng(seed);
