@@ -59,6 +59,8 @@ add_library(evo_lib ${EVO_LIB_SOURCES})
 target_include_directories(evo_lib PRIVATE "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(evo_lib PRIVATE loguru::loguru)
 
+set_target_properties(evo_lib PROPERTIES UNITY_BUILD ON UNITY_BUILD_MODE BATCH)
+
 # Main simulation executable
 set(EVO_BIN_SRC_DIR "${PROJECT_SOURCE_DIR}/src/evo-bin")
 add_executable(evo
