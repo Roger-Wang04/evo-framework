@@ -371,6 +371,8 @@ void LinearGenome::mutate_tfbs_binding_aff_change(TFBS &tfbs,
   } else if (tfbs.binding_affinity < params.min_tfbs_binding_aff) {
     tfbs.binding_affinity = params.min_tfbs_binding_aff;
   }
+
+  tfbs.binding_affinity2 = tfbs.binding_affinity * tfbs.binding_affinity;
 }
 
 void LinearGenome::mutate_tfbs_delete(

@@ -17,7 +17,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(
   "-gdwarf-4" "-Wall" "-Wpedantic" "-Wextra" "-march=native" "-fno-math-errno" "-fno-trapping-math"
-  "-DNDEBUG" "-mfma" "-funroll-loops"
+  "-DNDEBUG" "-mfma" "-funroll-loops" "-g"
   "$<$<CONFIG:DEBUG>:-Og;-g2;-ggdb>"
 )
 

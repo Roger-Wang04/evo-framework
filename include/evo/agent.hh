@@ -77,6 +77,7 @@ void to_json(json &j, const Agent<G, P> &agent) {
     {"parent_id", agent.parent_id},
     {"ancestor", agent.ancestor},
     {"genotype", agent.genotype},
+    {"phenotype", agent.phenotype}
   };
 }
 
@@ -87,4 +88,5 @@ void from_json(const json &j, Agent<G, P> &agent) {
   j.at("parent_id").get_to(agent.parent_id);
   j.at("ancestor").get_to(agent.ancestor);
   j.at("genotype").get_to(agent.genotype);
+  j.at("phenotype").get_to(agent.phenotype);
 }

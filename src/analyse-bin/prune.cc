@@ -5,10 +5,12 @@
 #include "evo/gpm.hh"
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
 
-int dfs_prune(Agent<Genotype, Phenotype> &agent, const double original_fitness,
-              const double fitness_thresh, std::vector<Genotype::Prune> &prunes,
-              std::size_t best_length, std::vector<Genotype::Prune> &pv,
-              const Parameters &params);
+std::size_t dfs_prune(Agent<Genotype, Phenotype> &agent,
+                      const double original_fitness,
+                      const double fitness_thresh,
+                      std::vector<Genotype::Prune> &prunes,
+                      std::size_t best_length, std::vector<Genotype::Prune> &pv,
+                      const Parameters &params);
 
 void prune_analysis(int argc, char *argv[]) {
   static_assert(gpm::PrunableGenotype<LinearGenome>);
@@ -32,17 +34,24 @@ void prune_analysis(int argc, char *argv[]) {
       run_dir_serializer, *cli_args.agent_id, cli_args.generation);
 
   LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
+  LOG_S(INFO) << "Agent: " << ((json)agent).dump(1);
 
   Parameters params =
       load_parameters(run_dir_serializer, cli_args.parameter_file);
 
-  agent.phenotype.from_genotype(agent.genotype, params, thread_rng);
+  std::size_t morphology_id = agent.phenotype.morphology_id;
+
+  agent.phenotype.init(params);
+  agent.phenotype.reset(agent.genotype, params);
+  agent.phenotype.set_morphology(morphology_id, params);
   agent.phenotype.determine_fitness(params);
 
   LOG_S(INFO) << "Original fitness: " << agent.phenotype.fitness;
+  LOG_S(INFO) << "Original genotype length: " << agent.genotype.length;
 
   // TODO: configure this fraction
-  const double fitness_thresh = agent.phenotype.fitness * 0.98;
+  const double fitness_thresh = agent.phenotype.fitness * 0.99;
+  LOG_S(INFO) << "Fitness prune threshold: " << fitness_thresh;
 
   auto prunes = agent.genotype.get_all_prunes();
   std::vector<Genotype::Prune> root_pv;
@@ -52,13 +61,29 @@ void prune_analysis(int argc, char *argv[]) {
                 agent.genotype.length, root_pv, params);
 
   std::cout << pruned_length;
+
+  LOG_S(INFO) << "Genome before prunes: " << agent.genotype;
+
+  for (const auto &prune : root_pv) {
+    agent.genotype.apply_prune(prune);
+  }
+
+  LOG_S(INFO) << "Genome after prunes: " << agent.genotype;
 }
 
-int dfs_prune(Agent<Genotype, Phenotype> &agent, const double original_fitness,
-              const double fitness_thresh, std::vector<Genotype::Prune> &prunes,
-              std::size_t best_length, std::vector<Genotype::Prune> &pv,
-              const Parameters &params) {
-  int current_length = agent.genotype.length;
+std::size_t dfs_prune(Agent<Genotype, Phenotype> &agent,
+                      const double original_fitness,
+                      const double fitness_thresh,
+                      std::vector<Genotype::Prune> &prunes,
+                      std::size_t best_length, std::vector<Genotype::Prune> &pv,
+                      const Parameters &params) {
+  std::size_t current_length = agent.genotype.length;
+
+  if (agent.phenotype.fitness < fitness_thresh) {
+    // Fitness constrained not satisfied, this is the best we can do for this
+    // sub-tree
+    return current_length;
+  }
 
   if (prunes.size() == 0) {
     return current_length;
@@ -69,19 +94,12 @@ int dfs_prune(Agent<Genotype, Phenotype> &agent, const double original_fitness,
 
     agent.genotype.apply_prune(prune);
 
-    // Reset phenotype
-    agent.phenotype = Phenotype();
+    // Reset phenotype and re-determine fitness for pruned genome
     agent.phenotype.init(params);
-
-    // Re-determine fitness for pruned genome
-    agent.phenotype.from_genotype(agent.genotype, params, thread_rng);
+    agent.phenotype.reset(agent.genotype, params);
     agent.phenotype.determine_fitness(params);
 
-    if (agent.phenotype.fitness < fitness_thresh) {
-      // Fitness constrained not satisfied, this is the best we can do for this
-      // sub-tree
-      return current_length;
-    }
+    LOG_S(INFO) << agent.phenotype.fitness;
 
     auto prunes = agent.genotype.get_all_prunes();
     std::size_t genome_length =

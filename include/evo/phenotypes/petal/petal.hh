@@ -34,6 +34,8 @@ class PetalPhenotype {
   void determine_fitness(const Parameters &params);
   json json_verbose() const;
 
+  void reset(const Genotype &genotype, const Parameters &params);
+  void set_morphology(std::size_t id, const Parameters &params);
   void diffusion(const Parameters &params, Eigen::MatrixXd &b,
                  const solver &solver);
   void cell_cell_signalling(const Parameters &params);

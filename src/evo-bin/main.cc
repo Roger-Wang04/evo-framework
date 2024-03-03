@@ -87,9 +87,9 @@ int main(int argc, char *argv[]) {
       const auto &best_agent = s.population.agents[fitness_agg.max_idx];
       json best_agent_json = best_agent;
       best_agent_json["phenotype"] = best_agent.phenotype.json_verbose();
+
       std::string best_agent_filename =
           "best_agent_" + std::to_string(t) + ".json";
-
       s.serializer.persist_json_in_dir(best_agent_filename, best_agent_json);
 
       // TODO: population statistics (?)

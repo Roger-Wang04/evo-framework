@@ -66,7 +66,20 @@ struct TFBS {
 };
 
 // Serialization
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TFBS, gene_id, weight, binding_affinity)
+inline void to_json(json &j, const TFBS &tfbs) {
+  j = json{
+    {"gene_id", tfbs.gene_id},
+    {"weight", tfbs.weight},
+    {"b", tfbs.binding_affinity},
+  };
+}
+
+inline void from_json(const json &j, TFBS &tfbs) {
+  j.at("gene_id").get_to(tfbs.gene_id);
+  j.at("weight").get_to(tfbs.weight);
+  j.at("b").get_to(tfbs.binding_affinity);
+  tfbs.binding_affinity2 = tfbs.binding_affinity * tfbs.binding_affinity;
+}
 
 struct Gene {
   std::size_t id;

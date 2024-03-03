@@ -1,66 +1,39 @@
-#include "evo/phenotypes/petal/petal.hh"
-
 #include <loguru.hpp>
+#include <mutex>
 
 #include "evo/math.hh"
 #include "evo/parameters.hh"
+#include "evo/phenotypes/petal/petal.hh"
 
 void init_morphologies(const Parameters &params);
+Morphology get_morphology(std::size_t id, const Parameters &params);
 bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params);
 
 /**
- * @brief Collection of all morphologies. Note that this variable is only
- * written to in `pre_run` which is not run from a multithreaded context. Only
- * reads are performed from a multithreaded context (e.g. in `from_genotype`),
- * so no race conditions are possible and thus no mutex is necessary.
+ * @brief Collection of all morphologies. Each morphology is read once from disk
+ * and saved in this cache such that it can be loaded from memory the next time
+ * it is used.
  */
 static std::unordered_map<std::size_t, Morphology> morphologies;
+/**
+ * @brief Write lock for morphologies cache. This is needed because multiple
+ * threads can write to the morphologies cache at the same time.
+ */
+static std::mutex morphologies_write_lock;
 
-void PetalPhenotype::pre_run(const Parameters &params) {
-  init_morphologies(params);
-}
+void PetalPhenotype::pre_run(const Parameters &) {}
 
 void PetalPhenotype::init(const Parameters &) { this->fitness = -1.0; }
 
 void PetalPhenotype::from_genotype(const Genotype &genotype,
                                    const Parameters &params, rng::RNG &rng) {
-  // Initialise state and integration vectors
-  this->mrna_states = cells_concentrations(
-      genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0));
-  this->mrna_states_dt = cells_concentrations(
-      genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0));
-  this->protein_states = cells_concentrations(
-      params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
-  this->pigment_states = std::vector<double>(params.n_dev_cells, 0.0);
-  this->signal_states = cells_concentrations(
-      params.n_signal_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
-  this->transls = cells_concentrations(
-      params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
+  this->reset(genotype, params);
 
   // Assign random morphology
   std::uniform_int_distribution<std::size_t> morph_dist(
       0, params.n_morphologies - 1);
   std::size_t rand_idx = morph_dist(rng);
-  this->morphology_id = rand_idx;
-  this->morphology = morphologies[this->morphology_id];
-
-  // Get cells which constitutively express the morphogen
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    const bool constitutive_cell = this->morphology.cells[n].type == 1;
-
-    if (constitutive_cell) {
-      this->constitutive_cells.insert(n);
-    }
-  }
-
-  // Map linear genome to GRN
-  this->grn.from_genome(genotype);
-
-  // Map all genes and TFBSs to lists contiguous in memory
-  this->map_genes_and_tfbs(genotype);
-
-  // Save the diffusing genes present in genome for diffusion
-  this->get_diffusing_gene_ids(genotype, params);
+  this->set_morphology(rand_idx, params);
 }
 
 void PetalPhenotype::determine_fitness(const Parameters &params) {
@@ -95,6 +68,12 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
       std::max(1.0, running_fitness / (double)params.fitness_n_dev_steps);
 }
 
+/**
+ * @brief Return a JSON object containing the phenotype data.
+ *
+ * @return JSON containing the actual phenotype data (i.e. protein states across
+ * cells in this phenotype's case)
+ */
 [[nodiscard]] json PetalPhenotype::json_verbose() const {
   json phenotype = *this;
 
@@ -103,6 +82,44 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
   phenotype["grn"] = this->grn;
 
   return phenotype;
+}
+
+void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
+  // Initialise state and integration vectors
+  this->mrna_states = cells_concentrations(
+      genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0));
+  this->mrna_states_dt = cells_concentrations(
+      genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0));
+  this->protein_states = cells_concentrations(
+      params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
+  this->pigment_states = std::vector<double>(params.n_dev_cells, 0.0);
+  this->signal_states = cells_concentrations(
+      params.n_signal_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
+  this->transls = cells_concentrations(
+      params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0));
+
+  // Map linear genome to GRN
+  this->grn.from_genome(genotype);
+
+  // Map all genes and TFBSs to lists contiguous in memory
+  this->map_genes_and_tfbs(genotype);
+
+  // Save the diffusing genes present in genome for diffusion
+  this->get_diffusing_gene_ids(genotype, params);
+}
+
+void PetalPhenotype::set_morphology(std::size_t id, const Parameters &params) {
+  this->morphology_id = id;
+  this->morphology = get_morphology(this->morphology_id, params);
+
+  // Get cells which constitutively express the morphogen
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    const bool constitutive_cell = this->morphology.cells[n].type == 1;
+
+    if (constitutive_cell) {
+      this->constitutive_cells.insert(n);
+    }
+  }
 }
 
 [[nodiscard]] std::tuple<double, double> PetalPhenotype::current_fitness(
@@ -153,6 +170,11 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
 
 void PetalPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
                                const solver &solver) {
+  if (this->diffusing_gene_ids.size() == 0) [[unlikely]] {
+    // No diffusing gene types, no diffusion to do
+    return;
+  }
+
   // Fill b matrix
   std::size_t d_idx = 0;
   for (const auto d : this->diffusing_gene_ids) {
@@ -163,18 +185,16 @@ void PetalPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
     d_idx++;
   }
 
-  if (b.sum() > 1e-20) {
-    Eigen::MatrixXd x = solver.solve(b);
+  Eigen::MatrixXd x = solver.solve(b);
 
-    // Copy result (x matrix) to protein states
-    std::size_t d_idx = 0;
-    for (const auto d : this->diffusing_gene_ids) {
-      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-        this->protein_states[d][n] = x(n, d_idx);
-      }
-
-      d_idx++;
+  // Copy result (x matrix) to protein states
+  d_idx = 0;
+  for (const auto d : this->diffusing_gene_ids) {
+    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      this->protein_states[d][n] = x(n, d_idx);
     }
+
+    d_idx++;
   }
 }
 
@@ -496,18 +516,40 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
  * @param params Parametres
  */
 void init_morphologies(const Parameters &params) {
-  fs::path morphology_dir(params.morphology_database);
-
   LOG_S(INFO) << "Loading " << params.n_morphologies
               << " morphologies from disk";
 
   for (std::size_t i = 0; i < params.n_morphologies; i++) {
     fs::path morphology_path =
-        morphology_dir / ("morphology_" + std::to_string(i) + ".json");
+        fs::path(params.morphology_database)
+        / ("morphology_" + std::to_string(i) + ".json");
     const std::vector<double> diff_coeffs = {params.diffusion_coeff};
 
     morphologies[i] = Morphology(morphology_path, i, params, diff_coeffs, 1);
   }
+}
+
+/**
+ * @brief Read a morphologies from disk if not in memory already, otherwise load
+ * from memory.
+ *
+ * @param id Morphology id
+ * @param params Parametres
+ * @return Morphology of given id
+ */
+[[nodiscard]] Morphology get_morphology(std::size_t id, const Parameters &params) {
+  if (morphologies.find(id) == morphologies.end()) [[unlikely]] {
+    // Morphology id not in cache, load from disk once and save in memory cache
+    fs::path morphology_path =
+        fs::path(params.morphology_database)
+        / ("morphology_" + std::to_string(id) + ".json");
+    const std::vector<double> diff_coeffs = {params.diffusion_coeff};
+
+    std::scoped_lock lock{morphologies_write_lock};
+    morphologies[id] = Morphology(morphology_path, id, params, diff_coeffs, 1);
+  }
+
+  return morphologies[id];
 }
 
 /**

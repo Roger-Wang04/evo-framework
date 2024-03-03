@@ -242,6 +242,7 @@ TEST(LinearGenome, GeneDuplication) {
         EXPECT_EQ(gene.tfbss[i].gene_id, duplicated_gene.tfbss[i].gene_id);
         EXPECT_EQ(gene.tfbss[i].weight, duplicated_gene.tfbss[i].weight);
         EXPECT_EQ(gene.tfbss[i].binding_affinity, duplicated_gene.tfbss[i].binding_affinity);
+        EXPECT_EQ(gene.tfbss[i].binding_affinity2, duplicated_gene.tfbss[i].binding_affinity2);
       }
     }
   }
@@ -406,6 +407,48 @@ TEST(LinearGenome, TFBSReverseWeight) {
       const auto &tfbs_before = gene_before.tfbss[j];
 
       EXPECT_EQ(tfbs_before.weight, -tfbs_after.weight);
+    }
+  }
+}
+
+TEST(LinearGenome, TFBSBindingAffinity) {
+  Parameters params;
+  set_probabilities_zero(params);
+  params.prob_tfbs_binding_aff_change = 1.0;
+
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+
+  // TFBS weight reverse should have been triggered for every TFBS
+  for (const auto &gene_mutations : mutations) {
+    for (const auto &tfbs_mutation : gene_mutations.tfbs_mutations) {
+      EXPECT_TRUE(tfbs_mutation.has_value());
+
+      EXPECT_EQ(*tfbs_mutation, MutationType::TFBSChangeBindingAffinity);
+    }
+  }
+
+  const auto chromosome_before = genome.chromosome;
+
+  genome.apply_mutations(mutations, params, RNG);
+
+  test_genome_statistics_correct(genome);
+
+  // Ensure the TFBS binding affinities were changed
+  for (std::size_t i = 0; i < genome.chromosome.size(); i++) {
+    const auto &gene_after = genome.chromosome[i];
+    const auto &gene_before = chromosome_before[i];
+
+    for (std::size_t j = 0; j < gene_after.tfbss.size(); j++) {
+      const auto &tfbs_after = gene_after.tfbss[j];
+      const auto &tfbs_before = gene_before.tfbss[j];
+
+      EXPECT_NE(tfbs_before.binding_affinity, tfbs_after.binding_affinity);
+      // Ensure its square is updated correctly
+      EXPECT_EQ(tfbs_before.binding_affinity2, tfbs_before.binding_affinity * tfbs_before.binding_affinity);
+      EXPECT_EQ(tfbs_after.binding_affinity2, tfbs_after.binding_affinity * tfbs_after.binding_affinity);
     }
   }
 }

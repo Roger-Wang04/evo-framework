@@ -40,7 +40,7 @@ void Simulation<G, P>::new_run(
   P::pre_run(this->params);
 
   // Initialize random initial population
-  this->population = std::move(Population<G, P>(this->params, n_threads, seed));
+  this->population = Population<G, P>(this->params, n_threads, seed);
   this->population.init_random_population(this->params);
 
   this->generation_start = 0;

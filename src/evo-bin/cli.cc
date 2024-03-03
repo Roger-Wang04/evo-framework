@@ -174,7 +174,7 @@ std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args) {
   print_optional(out, cli_args.n_generations);
   out << '\n';
 
-  out << "overwrite)parameters: ";
+  out << "overwrite_parameters: ";
   print_optional(out, cli_args.overwrite_parameters_json);
   out << '\n';
 
