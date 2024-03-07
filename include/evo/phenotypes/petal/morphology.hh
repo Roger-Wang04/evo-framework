@@ -12,7 +12,7 @@
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
-typedef Eigen::SparseMatrix<double, Eigen::ColMajor> SparseMatrix;
+using SparseMatrix = Eigen::SparseMatrix<double, Eigen::ColMajor>;
 
 struct Cell {
   std::size_t id;

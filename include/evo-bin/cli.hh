@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <thirdparty/json.hpp>
+#include <iostream>
 
 using json = nlohmann::json;
 
@@ -28,3 +29,18 @@ class CLIArgs {
 
   friend std::ostream& operator<<(std::ostream &out, const CLIArgs &cli_args);
 };
+
+template <class T>
+inline std::optional<T> parse_optional_integral(const char *optarg) {
+  std::istringstream iss = std::istringstream(optarg);
+  T val{};
+
+  iss >> val;
+
+  if (iss.fail()) {
+    std::cerr << "Invalid argument value '" << optarg << "'\n";
+    exit(1);
+  }
+
+  return val;
+}

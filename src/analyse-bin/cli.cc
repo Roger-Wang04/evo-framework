@@ -4,6 +4,7 @@
 #include <sstream>
 
 #include "evo/rng.hh"
+#include "evo-bin/cli.hh"
 #include "analyse-bin/cli.hh"
 
 #define BASE_SHORT_OPTS_STR "a:R:g:o:Cp:s:"
@@ -46,16 +47,7 @@ bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
       return true;
 
     case 'g': {  // -g or --generation
-      std::istringstream iss = std::istringstream(optarg);
-      std::uint64_t _generation;
-      iss >> _generation;
-
-      if (iss.fail()) {
-        std::cerr << "Invalid generation number '" << optarg << "'\n";
-        exit(1);
-      }
-
-      this->generation = _generation;
+      this->generation = parse_optional_integral<std::uint64_t>(optarg);
       return true;
     }
 
@@ -72,16 +64,7 @@ bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
       return true;
 
     case 's': {  // -s or --seed
-      std::istringstream iss = std::istringstream(optarg);
-      std::uint64_t _seed;
-      iss >> _seed;
-
-      if (iss.fail()) {
-        std::cerr << "Invalid seed number '" << optarg << "'\n";
-        exit(1);
-      }
-
-      this->seed = _seed;
+      this->seed = parse_optional_integral<std::uint64_t>(optarg);
       return true;
     }
   }
@@ -132,34 +115,12 @@ int BaseCLIArgs::check_required_base_args() {
   return 0;
 }
 
-template <class T>
-void print_optional(std::ostream &os, const std::optional<T> &opt) {
-  if (opt) {
-    os << *opt;
-  } else {
-    os << "none";
-  }
-}
-
 void BaseCLIArgs::print_base_args(std::ostream &out) const {
-  out << "agent_id: ";
-  print_optional(out, this->agent_id);
-  out << '\n';
-
-  out << "parameter_file: ";
-  print_optional(out, this->parameter_file);
-  out << '\n';
-
-  out << "output_dir: ";
-  print_optional(out, this->output_dir);
-  out << '\n';
-
-  out << "run_dir: ";
-  print_optional(out, this->run_dir);
-  out << '\n';
-
+  out << "agent_id: " << this->agent_id.value_or(-1) << '\n';
+  out << "parameter_file: " << this->parameter_file.value_or("none") << '\n';
+  out << "output_dir: " << this->output_dir.value_or("none") << '\n';
+  out << "run_dir: " << this->run_dir.value_or("none") << '\n';
   out << "clear_output_dir: " << this->clear_output_dir << '\n';
-
   out << "seed: " << this->rng_seed << '\n';
 }
 
@@ -187,17 +148,7 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
 
     switch (opt) {
       case 't': {  // -t or --dev-time
-        std::istringstream iss = std::istringstream(optarg);
-        std::size_t _dev_time;
-        iss >> _dev_time;
-
-        if (iss.fail()) {
-          std::cerr << "Invalid development time '" << optarg << "'\n";
-          exit(1);
-        }
-
-        this->dev_time = _dev_time;
-
+        this->dev_time = parse_optional_integral<std::size_t>(optarg);
         break;
       }
 
@@ -224,9 +175,7 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   cli_args.print_base_args(out);
 
   // develop specific args go here
-  out << "dev_time: ";
-  print_optional(out, cli_args.dev_time);
-  out << '\n';
+  out << "dev_time: " << cli_args.dev_time.value_or(-1) << '\n';
 
   return out;
 }
@@ -255,15 +204,7 @@ PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
 
     switch (opt) {
       case 'i': {  // -i or --prune-iters
-        std::istringstream iss = std::istringstream(optarg);
-        iss >> this->n_prune_iters;
-
-        if (iss.fail()) {
-          std::cerr << "Invalid number of prune iterations '" << optarg
-                    << "'\n";
-          exit(1);
-        }
-
+        this->n_prune_iters = *parse_optional_integral<std::size_t>(optarg);
         break;
       }
 

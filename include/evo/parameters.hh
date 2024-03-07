@@ -119,8 +119,8 @@ inline Parameters::Parameters() {
     this->dimer_gene_ids.insert(dimer_gene);
   }
 
-  this->n_morphologies = 500;
-  this->morphology_database = "./databases/petal_database_320_voronoi_n500";
+  this->n_morphologies = 1000;
+  this->morphology_database = "./databases/petal_database_320_voronoi_n1000";
 
   // Petal morphology params
   this->c_x = 40;

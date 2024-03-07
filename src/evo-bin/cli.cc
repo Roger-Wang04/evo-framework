@@ -9,6 +9,8 @@
 namespace fs = std::filesystem;
 
 void print_help(const char *program_name);
+template <class T>
+std::optional<T> parse_optional_integral(const char *optarg);
 
 CLIArgs::CLIArgs(int argc, char *argv[]) {
   const char *const short_opts = "p:P:o:n:R:t:s:g:h";
@@ -56,42 +58,15 @@ CLIArgs::CLIArgs(int argc, char *argv[]) {
         break;
 
       case 't':  // -t or --n-threads
-        iss = std::istringstream(optarg);
-        std::size_t _n_threads;
-        iss >> _n_threads;
-
-        if (iss.fail()) {
-          std::cerr << "Invalid n_threads '" << optarg << "'\n";
-          exit(1);
-        }
-
-        this->n_threads = _n_threads;
+        this->n_threads = parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 's':  // -s or --seed
-        iss = std::istringstream(optarg);
-        std::uint64_t _seed;
-        iss >> _seed;
-
-        if (iss.fail()) {
-          std::cerr << "Invalid seed number '" << optarg << "'\n";
-          exit(1);
-        }
-
-        this->seed = _seed;
+        this->seed = parse_optional_integral<uint64_t>(optarg);
         break;
 
       case 'g':  // -g or --n-generations
-        iss = std::istringstream(optarg);
-        std::uint64_t _n_generations;
-        iss >> _n_generations;
-
-        if (iss.fail()) {
-          std::cerr << "Invalid number of generations '" << optarg << "'\n";
-          exit(1);
-        }
-
-        this->n_generations = _n_generations;
+        this->n_generations = parse_optional_integral<uint64_t>(optarg);
         break;
 
       case 'h':  // -h or --help
@@ -137,8 +112,8 @@ void CLIArgs::set_defaults() {
 }
 
 template <class T>
-void print_optional(std::ostream &os, std::optional<T> const &opt) {
-  if (opt.has_value()) {
+void print_optional(std::ostream &os, const std::optional<T> &opt) {
+  if (opt) {
     os << *opt;
   } else {
     os << "none";
@@ -146,21 +121,10 @@ void print_optional(std::ostream &os, std::optional<T> const &opt) {
 }
 
 std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args) {
-  out << "parameter_file: ";
-  print_optional(out, cli_args.parameter_file);
-  out << '\n';
-
-  out << "output_dir: ";
-  print_optional(out, cli_args.output_dir);
-  out << '\n';
-
-  out << "run_name: ";
-  print_optional(out, cli_args.run_name);
-  out << '\n';
-
-  out << "recover_run: ";
-  print_optional(out, cli_args.recover_run);
-  out << '\n';
+  out << "parameter_file: " << cli_args.parameter_file.value_or("none") << '\n';
+  out << "output_dir: " << cli_args.output_dir.value_or("none") << '\n';
+  out << "run_name: " << cli_args.run_name.value_or("none") << '\n';
+  out << "recover_run: " << cli_args.recover_run.value_or("none") << '\n';
 
   out << "n_threads: ";
   print_optional(out, cli_args.n_threads);
@@ -174,9 +138,8 @@ std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args) {
   print_optional(out, cli_args.n_generations);
   out << '\n';
 
-  out << "overwrite_parameters: ";
-  print_optional(out, cli_args.overwrite_parameters_json);
-  out << '\n';
+  out << "overwrite_parameters: "
+    << cli_args.overwrite_parameters_json.value_or("none") << '\n';
 
   return out;
 }
@@ -184,20 +147,20 @@ std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args) {
 void print_help(const char *program_name) {
   std::cerr << "Usage: " << program_name << " [OPTIONS]"
             << "\n"
-               "\n"
-               "Options:\n"
-               "  -p, --parameter-file <PARAMETER_FILE>\n"
-               "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"
-               "  -o, --output-dir <OUTPUT_DIR> [default: "
+            "\n"
+            "Options:\n"
+            "  -p, --parameter-file <PARAMETER_FILE>\n"
+            "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"
+            "  -o, --output-dir <OUTPUT_DIR> [default: "
             << DEFAULT_OUTPUT_DIR
             << "]\n"
-               "  -n, --run-name <RUN_NAME>\n"
-               "  -R, --recover-run <RUN_DIR>\n"
-               "  -t, --n-threads <N_THREADS> [default: "
+            "  -n, --run-name <RUN_NAME>\n"
+            "  -R, --recover-run <RUN_DIR>\n"
+            "  -t, --n-threads <N_THREADS> [default: "
             << DEFAULT_N_THREADS
             << "]\n"
-               "  -s, --seed <SEED>\n"
-               "  -g, --n-generations <N_GENERATIONS>\n"
-               "  -h, --help   Print help\n";
+            "  -s, --seed <SEED>\n"
+            "  -g, --n-generations <N_GENERATIONS>\n"
+            "  -h, --help   Print help\n";
   exit(1);
 }
