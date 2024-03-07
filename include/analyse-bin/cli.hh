@@ -9,7 +9,7 @@
 
 namespace fs = std::filesystem;
 
-enum AnalysisType { Develop, Prune, DeleteGene };
+enum class AnalysisType { Develop, Prune, DeleteGene };
 
 class BaseCLIArgs {
  public:

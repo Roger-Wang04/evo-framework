@@ -7,7 +7,6 @@
 #include "evo/gpm.hh"
 #include "evo/population.hh"
 #include "evo/rng.hh"
-#include "thirdparty/BS_thread_pool.hpp"
 
 extern thread_local rng::RNG thread_rng;
 
@@ -76,7 +75,7 @@ void Population<G, P>::selection(const Parameters &params) {
       cum_fit += agent.phenotype.fitness;
 
       if (cum_fit >= r) {
-        this->new_agents.emplace_back(this->largest_id, params, agent);
+        this->new_agents.emplace_back(this->largest_id, agent);
         this->largest_id += 1;
 
         break;
@@ -122,7 +121,7 @@ void to_json(json &j, const Population<G, P> &pop) {
   j = json{
     {"generation", pop.generation},
     {"agents", pop.agents},
-    {"largest_id", pop.largest_id},
+    {"largest_id", pop.largest_id}
   };
 }
 

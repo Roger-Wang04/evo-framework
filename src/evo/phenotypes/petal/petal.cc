@@ -23,8 +23,6 @@ static std::mutex morphologies_write_lock;
 
 void PetalPhenotype::pre_run(const Parameters &) {}
 
-void PetalPhenotype::init(const Parameters &) { this->fitness = -1.0; }
-
 void PetalPhenotype::from_genotype(const Genotype &genotype,
                                    const Parameters &params, rng::RNG &rng) {
   this->reset(genotype, params);
@@ -46,8 +44,8 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
   double running_fitness = 0.0;
 
   for (std::size_t i = 0; i < params.n_dev_steps; i++) {
-    this->diffusion(params, b, solver);
     this->intracellular_dynamics(params);
+    this->diffusion(params, b, solver);
     this->cell_cell_signalling(params);
 
     // calculate the diff and fitness
@@ -102,7 +100,7 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
   this->grn.from_genome(genotype);
 
   // Map all genes and TFBSs to lists contiguous in memory
-  this->map_genes_and_tfbs(genotype);
+  this->map_genes_and_tfbs(genotype, params);
 
   // Save the diffusing genes present in genome for diffusion
   this->get_diffusing_gene_ids(genotype, params);
@@ -231,6 +229,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   // Before we do anything, handle pigment accumulation
   int target_antho_idx =
       params.n_diff_gene_types + params.n_signal_gene_types + 1;
+
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     this->pigment_states[n] += this->protein_states[target_antho_idx][n] *
                                params.dt * params.k_pigment;
@@ -250,39 +249,44 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
       }
     }
 
-    // Sum all the mRNA concentrations to the correct protein type.
-    // That is,
-    //   transls[gene_id][n] += mrna_states[gene_i][n]
-    // To be used in protein translation integration
-    std::transform(this->transls[gene_id].cbegin(),
-                   this->transls[gene_id].cend(),
-                   this->mrna_states[gene_i].cbegin(),
-                   this->transls[gene_id].begin(), std::plus<>{});
+    if (!Gene::is_dimer(gene_id, params)) {
+      // Sum all the mRNA concentrations to the correct protein type.
+      // That is,
+      //   transls[gene_id][n] += mrna_states[gene_i][n]
+      // To be used in protein translation integration
+      // Note: dimers do not have translation as they can only be formed through
+      // dimerisation
+      std::transform(this->transls[gene_id].cbegin(),
+                     this->transls[gene_id].cend(),
+                     this->mrna_states[gene_i].cbegin(),
+                     this->transls[gene_id].begin(), std::plus<>{});
+    }
   }
 
-  // Second: calculate change in mRNA states (transcription and decay).
-  // This does _not_ update the mRNA states yet, it just calculates the
-  // change in mRNA concentrations. We need the mRNA concentrations of the
-  // current time step for the protein integration, so we update the mRNA
-  // concentrations _after_ updating the protein concentrations.
+  // Second: calculate and update mRNA states (transcription and decay).
   std::size_t tfbs_index = 0;
 
   for (std::size_t gene_i = 0; gene_i < n_genes; gene_i++) {
     std::vector<double> transcrs(params.n_dev_cells, 0.0);
 
-    // const std::size_t gene_id = this->gene_types[gene_i];
-
+    const std::size_t gene_id = this->gene_types[gene_i];
     const std::size_t gene_n_tfbs = this->genes_n_tfbs[gene_i];
+
+    if (Gene::is_dimer(gene_id, params)) {
+      // Dimers don't do transcription, so we don't need to update its mRNA
+      // states
+      tfbs_index += gene_n_tfbs;
+      continue;
+    }
+
     const double gene_max_expr = this->genes_max_exprs[gene_i];
     const double gene_decay = this->genes_decay_rates[gene_i];
-
-    // TODO: handle dimers
 
     // Get mRNA transcription rates based on protein concentrations in the
     // current timestep.
     //
     // Calculate the gene's transcriptional activity by integrating the
-    // concentrations of proteins for which it has a TFBSs
+    // concentrations of proteins for which it has TFBS(s)
     for (std::size_t j = 0; j < gene_n_tfbs; j++) {
       const std::size_t tfbs_type = this->tfbs_types[tfbs_index];
       const double weight = this->tfbs_weights[tfbs_index];
@@ -346,7 +350,42 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   }
 
   // Fourth and finally: update protein states
-  // Iter over all gene types
+#ifdef USE_DIMERS
+  // In the presence of dimers, we need to calculate all fluxes of the monomer
+  // and dimer proteins involved in dimer reactions
+  auto dimer_fluxes = this->get_dimer_fluxes(params);
+
+  // Now that we have the monomer and dimer fluxes, we can update the protein
+  // states
+  for (const auto p : this->unique_gene_ids) {
+    auto &proteins = this->protein_states[p];
+    const auto &transls = this->transls[p];
+
+    if (Gene::is_dimer(p, params)) {
+      // Dimer protein, its change is only determined by the dimerisation flux,
+      // i.e. there is no translation and decay
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        proteins[n] += dimer_fluxes[p][n];
+      }
+    } else if (this->monomer_gene_ids.contains(p)) {
+      // Monomer protein, its change is determined by translation and decay as
+      // well as dimerisation fluxes
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        proteins[n] += math::rk4_birth_death_dd(
+            proteins[n], transls[n], params.protein_decay, params.dd_prod) +
+            dimer_fluxes[p][n];
+      }
+    } else {
+      // Regular protein: not a monomer or dimer, just translation and decay
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        proteins[n] += math::rk4_birth_death_dd(
+            proteins[n], transls[n], params.protein_decay, params.dd_prod);
+      }
+    }
+  }
+#else
+  // In the absence of dimers, simply calculate protein translation and decay
+  // Iter over all unique gene types
   for (const auto p : this->unique_gene_ids) {
     auto &proteins = this->protein_states[p];
     const auto &transls = this->transls[p];
@@ -356,6 +395,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
           proteins[n], transls[n], params.protein_decay, params.dd_prod);
     }
   }
+#endif
 }
 
 /**
@@ -369,7 +409,8 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
  *
  * @param genotype Linear genome
  */
-void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype) {
+void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype,
+                                        const Parameters &params) {
   for (std::size_t gene_i = 0; gene_i < genotype.chromosome.size(); gene_i++) {
     const auto &gene = genotype.chromosome[gene_i];
 
@@ -378,6 +419,17 @@ void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype) {
     this->unique_gene_ids.insert(gene.id);
     this->genes_max_exprs.push_back(gene.max_expr);
     this->genes_decay_rates.push_back(gene.decay_rate);
+#ifdef USE_DIMERS
+    if (Gene::is_dimer(gene.id, params)) {
+      this->dimer_ks[gene.id] = *gene.ks;
+    }
+
+    // Track monomer gene ids
+    for (const auto &[a, b, _ab] : params.dimer_reactions) {
+      this->monomer_gene_ids.insert(a);
+      this->monomer_gene_ids.insert(b);
+    }
+#endif
 
     for (const auto &tfbs : gene.tfbss) {
       this->tfbs_types.push_back(tfbs.gene_id);
@@ -386,6 +438,66 @@ void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype) {
     }
   }
 }
+
+#ifdef USE_DIMERS
+std::unordered_map<std::size_t, std::vector<double>>
+PetalPhenotype::get_dimer_fluxes(const Parameters &params) {
+  std::unordered_map<std::size_t, std::vector<double>> dimer_fluxes;
+
+  // Assign values for all cells of all monomer proteins
+  for (const auto monomer_id : this->monomer_gene_ids) {
+    dimer_fluxes[monomer_id] = std::vector<double>(params.n_dev_cells, 0.0);
+  }
+
+  // Assign values for all cells of all dimer proteins
+  for (const auto dimer_id : params.dimer_gene_ids) {
+    dimer_fluxes[dimer_id] = std::vector<double>(params.n_dev_cells, 0.0);
+  }
+
+  // Calculate the change in monomer and dimer concentrations due to
+  // dimerisation reactions in this timestep
+  for (const auto &[a, b, ab] : params.dimer_reactions) {
+    const auto &[k_on, k_off] = this->dimer_ks[ab];
+
+    if (!this->monomer_gene_ids.contains(a)
+        || !this->monomer_gene_ids.contains(b)) {
+      // One or both monomers not in the genome, no dimerisation fluxes to
+      // calculate
+      continue;
+    }
+
+    if (a != b) {
+      // Heterodimerisation
+      const auto &proteins_a = this->protein_states[a];
+      const auto &proteins_b = this->protein_states[b];
+      const auto &proteins_ab = this->protein_states[ab];
+
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        const double hetero_flux = math::rk4_hetero_dimer(proteins_a[n],
+            proteins_b[n], proteins_ab[n], k_on, k_off, params.dt);
+        // rk4_hetero_dimer returns d[A]/dt
+        dimer_fluxes[a][n] += hetero_flux;
+        dimer_fluxes[b][n] += hetero_flux;
+        dimer_fluxes[ab][n] -= hetero_flux;
+      }
+    } else {
+      // Homodimerisation
+      const auto &proteins_a = this->protein_states[a];
+      const auto &proteins_aa = this->protein_states[ab];
+
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        const double homo_flux = math::rk4_homo_dimer(proteins_a[n],
+            proteins_aa[n], k_on, k_off, params.dt);
+        // rk4_homo_dimer returns d[AA]/dt
+        dimer_fluxes[a][n] += -2.0 * homo_flux;
+        dimer_fluxes[ab][n] += homo_flux;
+      }
+    }
+  }
+
+  return dimer_fluxes;
+}
+#endif
 
 void PetalPhenotype::get_diffusing_gene_ids(const Genotype &genome,
                                             const Parameters &params) {
@@ -428,12 +540,6 @@ void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
 
 std::tuple<double, double> PetalPhenotype::determine_ellipse(
     const Parameters &params) const {
-  // Indices of PRIG and DIG
-  const std::size_t target_antho_idx =
-      params.n_diff_gene_types + params.n_signal_gene_types + 1;
-  const std::size_t target_flavo_idx =
-      params.n_diff_gene_types + params.n_signal_gene_types + 2;
-
   // Threshold above which we count the cell as purple
   double antho_threshold = 100.0;
 
@@ -447,7 +553,7 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
 
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     const auto &cell = this->morphology.cells[n];
-    const auto p_antho = this->protein_states[target_antho_idx][n];
+    const auto p_antho = this->pigment_states[n];
 
     if (p_antho > antho_threshold) {
       // Check if top-most central purple cell (within central 20% of the petal
@@ -472,20 +578,20 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
   const double k = params.e_y + params.e_r / 3.575;
 
   // get the r_y axis radius
-  double r_y = top_cell_y - k;
-  double r_y2 = r_y * r_y;
+  const double r_y = top_cell_y - k;
+  const double r_y2 = r_y * r_y;
 
   // calculate the ellipse fitted through right-most point
-  double delta_right_x_h = right_cell_x - h;
-  double delta_right_y_k = right_cell_y - k;
-  double numerator_rx_right = delta_right_x_h * delta_right_x_h * r_y2;
-  double denominator_rx_right = r_y2 - delta_right_y_k * delta_right_y_k;
-  double r_x_right = std::sqrt(numerator_rx_right / denominator_rx_right);
+  const double delta_right_x_h = right_cell_x - h;
+  const double delta_right_y_k = right_cell_y - k;
+  const double numerator_rx_right = delta_right_x_h * delta_right_x_h * r_y2;
+  const double denominator_rx_right = r_y2 - delta_right_y_k * delta_right_y_k;
+  const double r_x_right = std::sqrt(numerator_rx_right / denominator_rx_right);
 
   // calculate the ellipse fitted through left-most point
-  double numerator_rx_left = (left_cell_x - h) * (left_cell_x - h) * r_y2;
-  double denominator_rx_left = r_y2 - (left_cell_y - k) * (left_cell_y - k);
-  double r_x_left = std::sqrt(numerator_rx_left / denominator_rx_left);
+  const double numerator_rx_left = (left_cell_x - h) * (left_cell_x - h) * r_y2;
+  const double denominator_rx_left = r_y2 - (left_cell_y - k) * (left_cell_y - k);
+  const double r_x_left = std::sqrt(numerator_rx_left / denominator_rx_left);
 
   // calculate the r_x axis radius
   double r_x = (r_x_right + r_x_left) / 2;
@@ -493,16 +599,16 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
 
   // Check if the ellipse passes the edges of the petal
   // Coordinates taken by looking at the plotted petal
-  double x_edge_petal = 6.22;
-  double y_edge_petal = 18.56;
+  const double x_edge_petal = 6.22;
+  const double y_edge_petal = 18.56;
   const double edge_point_dist =
       (x_edge_petal - h) * (x_edge_petal - h) / r_x2 +
       (y_edge_petal - k) * (y_edge_petal - k) / r_y2;
 
   // if the edge point lies beyond the ellipse, use it to calculate r_x
   if (edge_point_dist > 1) {
-    double numerator_rx = (x_edge_petal - h) * (x_edge_petal - h) * r_y2;
-    double denominator_rx = r_y2 - (y_edge_petal - k) * (y_edge_petal - k);
+    const double numerator_rx = (x_edge_petal - h) * (x_edge_petal - h) * r_y2;
+    const double denominator_rx = r_y2 - (y_edge_petal - k) * (y_edge_petal - k);
     r_x = std::sqrt(numerator_rx / denominator_rx);
   }
 

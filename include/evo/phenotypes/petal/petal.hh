@@ -7,7 +7,6 @@
 #include "evo/genotypes/grn.hh"
 #include "evo/gpm.hh"
 #include "evo/phenotypes/petal/morphology.hh"
-#include "thirdparty/Eigen/Eigen"
 
 class PetalPhenotype {
  public:
@@ -20,7 +19,7 @@ class PetalPhenotype {
   cells_concentrations protein_states;
   std::vector<double> pigment_states;
 
-  double fitness;
+  double fitness{-1.0};
   GRN grn;
   std::size_t morphology_id;
   Morphology morphology;
@@ -28,7 +27,6 @@ class PetalPhenotype {
   PetalPhenotype() {}
 
   static void pre_run(const Parameters &params);
-  void init(const Parameters &params);
   void from_genotype(const Genotype &genotype, const Parameters &params,
                      rng::RNG &rng);
   void determine_fitness(const Parameters &params);
@@ -40,6 +38,11 @@ class PetalPhenotype {
                  const solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
+
+#ifdef USE_DIMERS
+  std::unordered_map<std::size_t, std::vector<double>> get_dimer_fluxes(
+      const Parameters &params);
+#endif
 
  private:
   cells_concentrations mrna_states_dt;
@@ -58,12 +61,16 @@ class PetalPhenotype {
   std::vector<std::size_t> gene_types;
   std::vector<double> genes_max_exprs;
   std::vector<double> genes_decay_rates;
+#ifdef USE_DIMERS
+  std::unordered_map<std::size_t, std::pair<double, double>> dimer_ks;
+  std::unordered_set<std::size_t> monomer_gene_ids;
+#endif
 
   std::vector<std::size_t> tfbs_types;
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
 
-  void map_genes_and_tfbs(const Genotype &genotype);
+  void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);
   void get_diffusing_gene_ids(const Genotype &genotype,
                               const Parameters &params);
 

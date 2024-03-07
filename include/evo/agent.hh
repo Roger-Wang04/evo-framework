@@ -13,60 +13,38 @@ template <class G, class P>
 class Agent {
  public:
   std::int64_t id;
-  std::int64_t parent_id;
-  std::int64_t ancestor;
-  double fitness;
+  std::int64_t parent_id{-1};
+  std::int64_t ancestor{-1};
 
-  G genotype;
-  P phenotype;
+  G genotype{};
+  P phenotype{};
 
   Agent() {}
-  Agent(std::int64_t id, const Parameters &params, rng::RNG &rng);
-  Agent(std::int64_t id, const Parameters &params, const Agent<G, P> &parent);
+
+  /**
+   * @brief Create an agent with a random genotype.
+   *
+   * @param id Agent id
+   * @param params Parameters
+   * @param rng Random number generator
+   */
+  Agent(std::int64_t id, const Parameters &params, rng::RNG &rng) : id(id) {
+    this->genotype.init_random(params, rng);
+  }
+
+  /**
+   * @brief Create an agent from a parent, copying over the parent's genotype.
+   *
+   * @param id Agent id
+   * @param params Parameters
+   * @param parent Parent agent
+   */
+  Agent(std::int64_t id, const Agent<G, P> &parent)
+    : id(id),
+      parent_id(parent.id),
+      ancestor(parent.ancestor),
+      genotype(parent.genotype) {}
 };
-
-/**
- * @brief Create an agent with a random genotype.
- *
- * @tparam G Genotype
- * @tparam P Phenotype
- * @param id Agent id
- * @param params Parameters
- * @param rng Random number generator
- */
-template <class G, class P>
-  requires gpm::GPM<G, P>
-Agent<G, P>::Agent(std::int64_t id, const Parameters &params, rng::RNG &rng) {
-  this->id = id;
-  this->parent_id = -1;
-  this->ancestor = -1;
-
-  this->genotype.init_random(params, rng);
-
-  this->phenotype.init(params);
-}
-
-/**
- * @brief Create an agent from a parent, copying over the parent's genotype.
- *
- * @tparam G Genotype
- * @tparam P Phenotype
- * @param id Agent id
- * @param params Parameters
- * @param parent Parent agent
- */
-template <class G, class P>
-  requires gpm::GPM<G, P>
-Agent<G, P>::Agent(std::int64_t id, const Parameters &params,
-                   const Agent<G, P> &parent) {
-  this->id = id;
-  this->parent_id = parent.id;
-  this->ancestor = parent.ancestor;
-  this->genotype = parent.genotype;
-
-  // Reset phenotype --- recalculated for new genotype in next generation
-  this->phenotype.init(params);
-}
 
 // Serialization functions
 template <class G, class P>

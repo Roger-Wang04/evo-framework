@@ -6,19 +6,17 @@
 #SBATCH --array=0-4
 #SBATCH -p icelake
 
-# Exit immediatly if a command exits with a non-zero exit status (-e), and print
-# every command we run to stdout (-x)
-set -ex
+# Exit immediatly if a command exits with a non-zero exit status
+set -e
 
 . /etc/profile.d/modules.sh
 module purge
 module load rhel8/default-icl
 
-# This gives us the absolute path to the directory that this script is in (i.e. the jobs/ dir)
-script_dir=$(realpath "$(dirname "${BASH_SOURCE[0]}")")
+# Print every command we run to stdout
+set -x
 
-# Then the root directory is one above
-cd "${script_dir}/.." || exit
+cd "/home/so462/rds/hpc-work/evo_framework" || exit
 
 ./build/evo \
   --n-generations=30000 \

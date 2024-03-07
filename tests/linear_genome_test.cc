@@ -1,5 +1,6 @@
 #include "evo/genotypes/linear_genome.hh"
 #include "analyse-bin/prune.hh"
+#include "test_utils.hh"
 
 #include <gtest/gtest.h>
 
@@ -46,22 +47,9 @@ void test_evolvable_bounds(const LinearGenome &genome, const Parameters &params)
   }
 }
 
-void set_probabilities_zero(Parameters &params) {
-  params.prob_gene_duplication = 0.0;
-  params.prob_gene_deletion = 0.0;
-  params.prob_gene_max_expr_change = 0.0;
-  params.prob_gene_decay_change = 0.0;
-  params.prob_tfbs_weight_rev = 0.0;
-  params.prob_tfbs_duplication = 0.0;
-  params.prob_tfbs_deletion = 0.0;
-  params.prob_tfbs_type_change = 0.0;
-  params.prob_tfbs_binding_aff_change = 0.0;
-  params.prob_tfbs_innovation = 0.0;
-  params.prob_whole_genome_duplication = 0.0;
-}
-
 TEST(LinearGenome, AverageTFBSRandomInitalisation) {
   Parameters params;
+  disable_dimers(params);
 
   double cum_avg_n_tfbs = 0;
 
@@ -70,6 +58,9 @@ TEST(LinearGenome, AverageTFBSRandomInitalisation) {
   for (std::size_t i = 0; i < REPETITIONS; i++) {
     LinearGenome genome;
     genome.init_random(params, RNG);
+
+    // Exactly one copy of each gene type should be in the initial genome
+    EXPECT_EQ(genome.chromosome.size(), params.n_gene_types);
 
     test_genome_statistics_correct(genome);
 
@@ -90,8 +81,48 @@ TEST(LinearGenome, AverageTFBSRandomInitalisation) {
   EXPECT_LT(delta_n_tfbs_per_gene, 1.0e-3);
 }
 
+TEST(LinearGenome, DimerHasNoTFBSs) {
+  Parameters params;
+  disable_dimers(params);
+
+  params.dimer_gene_ids = {11};
+  params.dimer_reactions = {
+    {9, 10, 11}  // 9 + 10 <-> 11
+  };
+
+  const std::size_t REPETITIONS = 1000;
+
+  for (std::size_t i = 0; i < REPETITIONS; i++) {
+    LinearGenome genome;
+    genome.init_random(params, RNG);
+
+    for (const auto &gene : genome.chromosome) {
+      if (Gene::is_dimer(gene.id, params)) {
+        EXPECT_EQ(gene.tfbss.size(), 0);
+      }
+    }
+  }
+
+  // Check that mutations don't introduce TFBSs into dimer genes
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  const std::size_t N_MUTATIONS = 500;
+
+  for (std::size_t i = 0; i < N_MUTATIONS; i++) {
+    genome.mutate(params, RNG);
+
+    for (const auto &gene : genome.chromosome) {
+      if (Gene::is_dimer(gene.id, params)) {
+        EXPECT_EQ(gene.tfbss.size(), 0);
+      }
+    }
+  }
+}
+
 TEST(LinearGenome, MutationsBoundsCorrect) {
   Parameters params;
+  disable_dimers(params);
 
   const std::size_t N_MUTATIONS = 50000;
 
@@ -110,6 +141,7 @@ TEST(LinearGenome, MutationsBoundsCorrect) {
 
 TEST(LinearGenome, MutationRatesCorrect) {
   Parameters params;
+  disable_dimers(params);
 
   // Increase the probabilities so we need fewer repetitions for a good sample
   params.prob_gene_duplication = 0.01;
@@ -176,12 +208,63 @@ TEST(LinearGenome, MutationRatesCorrect) {
   for (const auto &[key, expected_mutation_rate] : expected_mutation_rates) {
     const double mutation_occured_rate = mutation_counts[key]/(double)REPETITIONS;
     const double delta = std::abs(mutation_occured_rate - expected_mutation_rate);
-    EXPECT_LT(delta, 5.0e-3) << key;
+    EXPECT_LT(delta, 5.0e-3);
+  }
+}
+
+TEST(LinearGenome, DimerMutationRatesCorrect) {
+  Parameters params;
+  set_all_genes_to_dimer(params);
+
+  // Increase the probabilities so we need fewer repetitions for a good sample
+  params.prob_gene_dimer_dissociation_change = 0.05;
+  params.prob_gene_dimer_association_change = 0.03;
+
+  const std::size_t REPETITIONS = 1e5;
+
+  std::map<MutationType, std::size_t> mutation_counts = {
+    {MutationType::GeneChangeDimerAssociationRate, 0},
+    {MutationType::GeneChangeDimerDissociationRate, 0}
+  };
+
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  for (std::size_t i = 0; i < REPETITIONS; i++) {
+    std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+
+    for (const auto &gene_mutations : mutations) {
+      if (auto gene_mutation = gene_mutations.gene_mutation) {
+        mutation_counts[*gene_mutation] += 1;
+      }
+
+      for (const auto &tfbs_mutation : gene_mutations.tfbs_mutations) {
+        if (auto mutation = tfbs_mutation) {
+          mutation_counts[*mutation] += 1;
+        }
+      }
+    }
+  }
+
+  const std::size_t n_genes = genome.n_genes;
+
+  std::map<MutationType, double> expected_mutation_rates = {
+    {MutationType::GeneChangeDimerAssociationRate,
+     params.prob_gene_dimer_association_change * n_genes},
+    {MutationType::GeneChangeDimerDissociationRate,
+     params.prob_gene_dimer_dissociation_change * n_genes}
+  };
+
+  for (const auto &[key, expected_mutation_rate] : expected_mutation_rates) {
+    const double mutation_occured_rate = mutation_counts[key]/(double)REPETITIONS;
+    const double delta = std::abs(mutation_occured_rate - expected_mutation_rate);
+    EXPECT_LT(delta, 5.0e-3);
   }
 }
 
 TEST(LinearGenome, GeneDuplication) {
   Parameters params;
+  disable_dimers(params);
   set_probabilities_zero(params);
   params.prob_gene_duplication = 1.0;
 
@@ -238,12 +321,7 @@ TEST(LinearGenome, GeneDuplication) {
       gene_n_occurences_after += 1;
 
       // Ensure that the TFBSs are the same in all copies of the duplicated gene
-      for (std::size_t i = 0; i < gene.tfbss.size(); i++) {
-        EXPECT_EQ(gene.tfbss[i].gene_id, duplicated_gene.tfbss[i].gene_id);
-        EXPECT_EQ(gene.tfbss[i].weight, duplicated_gene.tfbss[i].weight);
-        EXPECT_EQ(gene.tfbss[i].binding_affinity, duplicated_gene.tfbss[i].binding_affinity);
-        EXPECT_EQ(gene.tfbss[i].binding_affinity2, duplicated_gene.tfbss[i].binding_affinity2);
-      }
+      EXPECT_EQ(gene.tfbss, duplicated_gene.tfbss);
     }
   }
 
@@ -253,6 +331,7 @@ TEST(LinearGenome, GeneDuplication) {
 
 TEST(LinearGenome, GeneDeletion) {
   Parameters params;
+  disable_dimers(params);
   set_probabilities_zero(params);
   params.prob_gene_deletion = 1.0;
 
@@ -300,12 +379,13 @@ TEST(LinearGenome, GeneDeletion) {
     const auto &genome_gene = genome.chromosome[i];
     const auto &manual_gene = manually_deleted_chromosome[i];
 
-    EXPECT_EQ(genome_gene.id, manual_gene.id);
+    EXPECT_EQ(genome_gene, manual_gene);
   }
 }
 
 TEST(LinearGenome, GeneChangeMaxExpr) {
   Parameters params;
+  disable_dimers(params);
   set_probabilities_zero(params);
   params.prob_gene_max_expr_change = 1.0;
 
@@ -336,11 +416,17 @@ TEST(LinearGenome, GeneChangeMaxExpr) {
     const auto &gene_before = chromosome_before[i];
 
     EXPECT_NE(gene_before.max_expr, gene_after.max_expr);
+
+    // Other attributes should remain unchanged
+    EXPECT_EQ(gene_before.id, gene_after.id);
+    EXPECT_EQ(gene_before.decay_rate, gene_after.decay_rate);
+    EXPECT_EQ(gene_before.tfbss, gene_after.tfbss);
   }
 }
 
 TEST(LinearGenome, GeneChangeDecayRate) {
   Parameters params;
+  disable_dimers(params);
   set_probabilities_zero(params);
   params.prob_gene_decay_change = 1.0;
 
@@ -369,11 +455,103 @@ TEST(LinearGenome, GeneChangeDecayRate) {
     const auto &gene_before = chromosome_before[i];
 
     EXPECT_NE(gene_before.decay_rate, gene_after.decay_rate);
+
+    // Other attributes should remain unchanged
+    EXPECT_EQ(gene_before.id, gene_after.id);
+    EXPECT_EQ(gene_before.max_expr, gene_after.max_expr);
+    EXPECT_EQ(gene_before.tfbss, gene_after.tfbss);
+  }
+}
+
+TEST(LinearGenome, GeneDimerAssocChange) {
+  Parameters params;
+  set_all_genes_to_dimer(params);
+  set_probabilities_zero(params);
+  params.prob_gene_dimer_association_change = 1.0;
+
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+
+  // Gene association rate change should have been triggered for every gene
+  for (const auto &gene_mutations : mutations) {
+    EXPECT_TRUE(gene_mutations.gene_mutation.has_value());
+
+    auto gene_mutation = gene_mutations.gene_mutation;
+    EXPECT_EQ(*gene_mutation, MutationType::GeneChangeDimerAssociationRate);
+  }
+
+  const auto chromosome_before = genome.chromosome;
+
+  genome.apply_mutations(mutations, params, RNG);
+
+  test_genome_statistics_correct(genome);
+
+  // Ensure the k_on rate changed
+  for (std::size_t i = 0; i < genome.chromosome.size(); i++) {
+    const auto &gene_after = genome.chromosome[i];
+    const auto &gene_before = chromosome_before[i];
+
+    const auto gene_after_ks = *gene_after.ks;
+    const auto gene_before_ks = *gene_before.ks;
+
+    EXPECT_NE(std::get<0>(gene_before_ks), std::get<0>(gene_after_ks));
+
+    // Other attributes should remain unchanged
+    EXPECT_EQ(std::get<1>(gene_before_ks), std::get<1>(gene_after_ks));
+    EXPECT_EQ(gene_before.id, gene_after.id);
+    EXPECT_EQ(gene_before.max_expr, gene_after.max_expr);
+    EXPECT_EQ(gene_before.tfbss, gene_after.tfbss);
+  }
+}
+
+TEST(LinearGenome, GeneDimerDissocChange) {
+  Parameters params;
+  set_all_genes_to_dimer(params);
+  set_probabilities_zero(params);
+  params.prob_gene_dimer_dissociation_change = 1.0;
+
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+
+  // Gene association rate change should have been triggered for every gene
+  for (const auto &gene_mutations : mutations) {
+    EXPECT_TRUE(gene_mutations.gene_mutation.has_value());
+
+    auto gene_mutation = gene_mutations.gene_mutation;
+    EXPECT_EQ(*gene_mutation, MutationType::GeneChangeDimerDissociationRate);
+  }
+
+  const auto chromosome_before = genome.chromosome;
+
+  genome.apply_mutations(mutations, params, RNG);
+
+  test_genome_statistics_correct(genome);
+
+  // Ensure the k_on rate changed
+  for (std::size_t i = 0; i < genome.chromosome.size(); i++) {
+    const auto &gene_after = genome.chromosome[i];
+    const auto &gene_before = chromosome_before[i];
+
+    const auto gene_after_ks = *gene_after.ks;
+    const auto gene_before_ks = *gene_before.ks;
+
+    EXPECT_NE(std::get<1>(gene_before_ks), std::get<1>(gene_after_ks));
+
+    // Other attributes should remain unchanged
+    EXPECT_EQ(std::get<0>(gene_before_ks), std::get<0>(gene_after_ks));
+    EXPECT_EQ(gene_before.id, gene_after.id);
+    EXPECT_EQ(gene_before.max_expr, gene_after.max_expr);
+    EXPECT_EQ(gene_before.tfbss, gene_after.tfbss);
   }
 }
 
 TEST(LinearGenome, TFBSReverseWeight) {
   Parameters params;
+  disable_dimers(params);
   set_probabilities_zero(params);
   params.prob_tfbs_weight_rev = 1.0;
 
@@ -407,12 +585,17 @@ TEST(LinearGenome, TFBSReverseWeight) {
       const auto &tfbs_before = gene_before.tfbss[j];
 
       EXPECT_EQ(tfbs_before.weight, -tfbs_after.weight);
+
+      // Other attributes should remain unchanged
+      EXPECT_EQ(tfbs_before.gene_id, tfbs_after.gene_id);
+      EXPECT_EQ(tfbs_before.binding_affinity, tfbs_after.binding_affinity);
     }
   }
 }
 
 TEST(LinearGenome, TFBSBindingAffinity) {
   Parameters params;
+  disable_dimers(params);
   set_probabilities_zero(params);
   params.prob_tfbs_binding_aff_change = 1.0;
 
@@ -447,14 +630,18 @@ TEST(LinearGenome, TFBSBindingAffinity) {
 
       EXPECT_NE(tfbs_before.binding_affinity, tfbs_after.binding_affinity);
       // Ensure its square is updated correctly
-      EXPECT_EQ(tfbs_before.binding_affinity2, tfbs_before.binding_affinity * tfbs_before.binding_affinity);
       EXPECT_EQ(tfbs_after.binding_affinity2, tfbs_after.binding_affinity * tfbs_after.binding_affinity);
+
+      // Other attributes should remain unchanged
+      EXPECT_EQ(tfbs_before.gene_id, tfbs_after.gene_id);
+      EXPECT_EQ(tfbs_before.weight, tfbs_after.weight);
     }
   }
 }
 
 TEST(LinearGenome, TFBSDuplication) {
   Parameters params;
+  disable_dimers(params);
   set_probabilities_zero(params);
   params.prob_tfbs_duplication = 1.0;
 
@@ -499,16 +686,14 @@ TEST(LinearGenome, TFBSDuplication) {
       // the TFBS was duplicated into
       const auto &tfbs_copy = gene_after.tfbss.back();
 
-      EXPECT_EQ(tfbs_copy.binding_affinity2, duplicated_tfbs.binding_affinity2);
-      EXPECT_EQ(tfbs_copy.binding_affinity, duplicated_tfbs.binding_affinity);
-      EXPECT_EQ(tfbs_copy.gene_id, duplicated_tfbs.gene_id);
-      EXPECT_EQ(tfbs_copy.weight, duplicated_tfbs.weight);
+      EXPECT_EQ(tfbs_copy, duplicated_tfbs);
     }
   }
 }
 
 TEST(LinearGenome, WholeGenomeDuplication) {
   Parameters params;
+  disable_dimers(params);
   set_probabilities_zero(params);
   params.prob_whole_genome_duplication = 1.0;
 
@@ -517,8 +702,17 @@ TEST(LinearGenome, WholeGenomeDuplication) {
 
   const auto genome_before = genome;
 
+  // Count number of copies of each gene before
+  std::unordered_map<std::size_t, std::size_t> gene_count_before;
+  for (const auto &gene : genome_before.chromosome) {
+    gene_count_before[gene.id] += 1;
+  }
+
   genome.mutate(params, RNG);
 
+  test_genome_statistics_correct(genome);
+
+  // Genome should have simply doubled all statistics
   EXPECT_EQ(genome_before.chromosome.size() * 2, genome.chromosome.size());
   EXPECT_EQ(genome_before.n_genes * 2, genome.n_genes);
   EXPECT_EQ(genome_before.length * 2, genome.length);
@@ -531,15 +725,78 @@ TEST(LinearGenome, WholeGenomeDuplication) {
     const auto &gene = genome.chromosome[i];
     const auto &duplicated_gene = genome.chromosome[duplicated_i];
 
-    EXPECT_EQ(gene.id, duplicated_gene.id);
-    EXPECT_EQ(gene.max_expr, duplicated_gene.max_expr);
-    EXPECT_EQ(gene.tfbss.size(), duplicated_gene.tfbss.size());
+    EXPECT_EQ(gene, duplicated_gene);
 
     // Ensure that the TFBSs are the same in all copies of the duplicated gene
-    for (std::size_t j = 0; j < gene.tfbss.size(); j++) {
-      EXPECT_EQ(gene.tfbss[j].gene_id, duplicated_gene.tfbss[j].gene_id);
-      EXPECT_EQ(gene.tfbss[j].weight, duplicated_gene.tfbss[j].weight);
-      EXPECT_EQ(gene.tfbss[j].binding_affinity, duplicated_gene.tfbss[j].binding_affinity);
+    EXPECT_EQ(gene.tfbss, duplicated_gene.tfbss);
+  }
+
+  // Count number of copies of each gene before
+  std::unordered_map<std::size_t, std::size_t> gene_count_after;
+  for (const auto &gene : genome.chromosome) {
+    gene_count_before[gene.id] += 1;
+  }
+
+  // Should have double the amount of genes after whole genome duplication
+  for (const auto &[gene_id, _] : gene_count_after) {
+    std::size_t count_before = gene_count_before[gene_id];
+    std::size_t count_after = gene_count_after[gene_id];
+
+    EXPECT_EQ(count_before * 2, count_after);
+  }
+}
+
+TEST(LinearGenome, WholeGenomeDuplicationDimers) {
+  Parameters params;
+  disable_dimers(params);
+
+  // We have two dimer genes
+  params.dimer_gene_ids = {10, 11};
+  params.dimer_reactions = {
+    {1, 2, 10},  // 1 + 2 <-> 10
+    {2, 3, 11}   // 2 + 3 <-> 11
+  };
+
+  set_probabilities_zero(params);
+  params.prob_whole_genome_duplication = 1.0;
+
+  LinearGenome genome;
+  genome.init_random(params, RNG);
+
+  const auto genome_before = genome;
+
+  // Count number of copies of each gene before
+  std::unordered_map<std::size_t, std::size_t> gene_count_before;
+  for (const auto &gene : genome_before.chromosome) {
+    gene_count_before[gene.id] += 1;
+  }
+
+  genome.mutate(params, RNG);
+
+  test_genome_statistics_correct(genome);
+
+  // There are two dimer genes, so we expect the new genome to be twice the
+  // length of the original, minus two dimer genes
+  EXPECT_EQ(genome_before.chromosome.size() * 2 - 2, genome.chromosome.size());
+  EXPECT_EQ(genome_before.n_genes * 2 - 2, genome.n_genes);
+  EXPECT_EQ(genome_before.length * 2 - 2, genome.length);
+  EXPECT_EQ(genome_before.n_tfbs * 2, genome.n_tfbs);
+
+  // Count number of copies of each gene before
+  std::unordered_map<std::size_t, std::size_t> gene_count_after;
+  for (const auto &gene : genome.chromosome) {
+    gene_count_before[gene.id] += 1;
+  }
+
+  // Should have double the amount of genes after whole genome duplication
+  for (const auto &[gene_id, _] : gene_count_after) {
+    std::size_t count_before = gene_count_before[gene_id];
+    std::size_t count_after = gene_count_after[gene_id];
+
+    if (Gene::is_dimer(gene_id, params)) {
+      EXPECT_EQ(count_before, count_after);
+    } else {
+      EXPECT_EQ(count_before * 2, count_after);
     }
   }
 }
@@ -569,13 +826,13 @@ TEST(LinearGenome, PruneApplyAndUndo) {
     const auto &gene_before = genome_before.chromosome[i];
     const auto &gene_after = genome.chromosome[i];
 
-    EXPECT_EQ(gene_before.id, gene_after.id);
+    EXPECT_EQ(gene_before, gene_after);
 
     for (std::size_t j = 0; j < gene_before.tfbss.size(); j++) {
       const auto &tfbs_before = genome_before.chromosome[i].tfbss[j];
       const auto &tfbs_after = genome.chromosome[i].tfbss[j];
 
-      EXPECT_EQ(tfbs_before.gene_id, tfbs_after.gene_id);
+      EXPECT_EQ(tfbs_before, tfbs_after);
     }
   }
 }

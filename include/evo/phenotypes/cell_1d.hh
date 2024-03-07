@@ -17,13 +17,12 @@ class Cell1DPhenotype {
 
   typedef std::vector<std::vector<double>> cells_concentrations;
 
-  double fitness;
+  double fitness{-1};
   GRN grn;
 
   Cell1DPhenotype() {}
 
   static void pre_run(const Parameters &params);
-  void init(const Parameters &params);
   void from_genotype(const LinearGenome &genotype, const Parameters &params,
                      rng::RNG &rng);
   void determine_fitness(const Parameters &params);

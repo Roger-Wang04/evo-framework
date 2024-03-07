@@ -11,7 +11,16 @@ FetchContent_MakeAvailable(googletest)
 
 enable_testing()
 
-add_definitions(-DPROJECT_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}\")
+add_library(evo_lib_test ${EVO_LIB_SOURCES})
+target_include_directories(evo_lib_test PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(evo_lib_test PRIVATE loguru::loguru)
+set_target_properties(evo_lib_test PROPERTIES UNITY_BUILD ON UNITY_BUILD_MODE BATCH)
+
+target_compile_definitions(
+  evo_lib_test
+  PUBLIC
+  USE_DIMERS # So we can run test cases which uses dimer code
+)
 
 add_executable(
   test
@@ -20,11 +29,20 @@ add_executable(
   population_test.cc
   morphology_test.cc
   petal_test.cc
+  math_test.cc
 )
+
+target_compile_definitions(
+  test
+  PUBLIC
+  PROJECT_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}\" # Needed to load test morphology
+)
+
 target_link_libraries(
   test
-  GTest::gtest_main evo_lib loguru::loguru
+  GTest::gtest_main evo_lib_test loguru::loguru
 )
+
 target_include_directories(test PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/tests")
 
 include(GoogleTest)

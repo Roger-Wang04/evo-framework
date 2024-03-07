@@ -4,8 +4,8 @@
 #include <thirdparty/json.hpp>
 #include <type_traits>
 
-#include "parameters.hh"
-#include "rng.hh"
+#include "evo/parameters.hh"
+#include "evo/rng.hh"
 
 using json = nlohmann::json;
 
@@ -55,7 +55,7 @@ concept EvolvableGenotype =
  */
 template <class P, class G>
 concept Phenotype =
-  requires(P phenotype, G genotype, const Parameters &params, rng::RNG &rng) {
+  requires(P phenotype, const G &genotype, const Parameters &params, rng::RNG &rng) {
     { phenotype.fitness } -> std::same_as<double &>;
 
     /**
@@ -66,13 +66,6 @@ concept Phenotype =
      * @param params Parameters
      */
     { P::pre_run(params) } -> std::same_as<void>;
-
-    /**
-     * @brief Initialize a new phenotype.
-     *
-     * @param params Parameters
-     */
-    { phenotype.init(params) } -> std::same_as<void>;
 
     /**
      * @brief Map the genotype to its phenotype. This is called during
@@ -124,12 +117,18 @@ concept GPM = EvolvableGenotype<G> && Phenotype<P, G>;
  */
 template <class G>
 concept PrunableGenotype = requires(G genotype, const G::Prune &prune) {
+  /**
+   * @brief A prune usually describes a deleterious mutation that would reduce
+   * the genotype's size.
+   */
   typename G::Prune;
 
   { genotype.length } -> std::same_as<std::size_t &>;
 
   /**
    * @brief Get all possible prunes.
+   *
+   * @return List of all prunes possible on the current genotype
    */
   { genotype.get_all_prunes() } -> std::same_as<std::vector<typename G::Prune>>;
 

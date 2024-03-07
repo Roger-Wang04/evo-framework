@@ -9,8 +9,6 @@ bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params);
 
 void Cell1DPhenotype::pre_run(const Parameters &) {}
 
-void Cell1DPhenotype::init(const Parameters &) { this->fitness = -1.0; }
-
 void Cell1DPhenotype::from_genotype(const LinearGenome &genotype,
                                     const Parameters &params, rng::RNG &) {
   // Map linear genome to GRN

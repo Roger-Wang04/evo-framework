@@ -4,6 +4,12 @@
 #include <thirdparty/json.hpp>
 #include <unordered_set>
 
+// Comment/uncomment these preprocessor lines to disable/enable dimers,
+// respectively
+// #ifndef USE_DIMERS
+// #define USE_DIMERS
+// #endif
+
 using json = nlohmann::json;
 
 struct Parameters {
@@ -19,6 +25,9 @@ struct Parameters {
   double diffusion_coeff;
   double protein_decay;
   double k_pigment;
+  std::vector<std::tuple<std::size_t, std::size_t, std::size_t>>
+      dimer_reactions;
+  std::unordered_set<std::size_t> dimer_gene_ids;
 
   std::size_t n_morphologies;
   std::string morphology_database;
@@ -49,6 +58,8 @@ struct Parameters {
   std::size_t n_avg_initial_tfbs;
   double init_max_expr;
   double init_decay_rate;
+  double init_dimer_assoc_rate;
+  double init_dimer_dissoc_rate;
   double init_binding_affinity;
 
   // Min/max values
@@ -56,6 +67,8 @@ struct Parameters {
   double min_gene_max_expr;
   double max_gene_decay;
   double min_gene_decay;
+  double max_gene_dimer_assoc_dissoc;
+  double min_gene_dimer_assoc_dissoc;
   double max_tfbs_binding_aff;
   double min_tfbs_binding_aff;
 
@@ -64,6 +77,8 @@ struct Parameters {
   double prob_gene_deletion;
   double prob_gene_max_expr_change;
   double prob_gene_decay_change;
+  double prob_gene_dimer_association_change;
+  double prob_gene_dimer_dissociation_change;
   double prob_whole_genome_duplication;
   double prob_tfbs_weight_rev;
   double prob_tfbs_duplication;
@@ -76,6 +91,7 @@ struct Parameters {
   double std_gene_max_expr;
   double std_gene_decay;
   double std_tfbs_binding_aff;
+  double std_gene_dimer_assoc_dissoc;
 
   Parameters();
 };
@@ -93,6 +109,15 @@ inline Parameters::Parameters() {
   this->diffusion_coeff = 5.0;
   this->protein_decay = 0.2;
   this->k_pigment = 0.01;
+  // NOTE: dimer reactions will only be enabled if USE_DIMERS is definied
+  // (see top of this file, or pass as compilation flag)
+  this->dimer_reactions = {
+    {9, 10, 11}  // Heterodimer reaction: 9 + 10 <-> 11
+  };
+  // Automatically track what gene ids are dimers
+  for (const auto &[_a, _b, dimer_gene] : this->dimer_reactions) {
+    this->dimer_gene_ids.insert(dimer_gene);
+  }
 
   this->n_morphologies = 500;
   this->morphology_database = "./databases/petal_database_320_voronoi_n500";
@@ -111,7 +136,7 @@ inline Parameters::Parameters() {
   // Constant part of RK4 expression for calculating change in protein. See
   // math.hh for more information
   double dd = this->dt * this->protein_decay;
-  this->dd_prod = this->dt_over_24 * (dd * (dd * (dd - 4) + 12) - 24);
+  this->dd_prod = this->dt_over_24 * (dd * (dd * (dd - 4.0) + 12.0) - 24.0);
 
   this->n_gene_types = 12;
   this->n_diff_gene_types = 3;
@@ -121,6 +146,8 @@ inline Parameters::Parameters() {
   this->n_avg_initial_tfbs = 2;
   this->init_max_expr = 25.0;
   this->init_decay_rate = 0.2;
+  this->init_dimer_assoc_rate = 0.005;
+  this->init_dimer_dissoc_rate = 0.001;
   this->init_binding_affinity = 40.0;
 
   // Min/max values
@@ -128,25 +155,34 @@ inline Parameters::Parameters() {
   this->min_gene_max_expr = 5.0;
   this->max_gene_decay = 0.9;
   this->min_gene_decay = 0.05;
+  // NOTE: Dimer association and dissociation parameters are very sensitive to
+  // numerical instability due to the stiffness of the dimer equations.
+  // With dt = 0.2, these min/max values are stable for most realistically
+  // achievable protein values.
+  this->max_gene_dimer_assoc_dissoc = 0.01;
+  this->min_gene_dimer_assoc_dissoc = 0.00001;
   this->max_tfbs_binding_aff = 100.0;
   this->min_tfbs_binding_aff = 5.0;
 
   // Linear genome mutation parameters
-  this->prob_gene_duplication = 0.006;
-  this->prob_gene_deletion = 0.009;
-  this->prob_gene_max_expr_change = 0.0015;
-  this->prob_gene_decay_change = 0.0015;
-  this->prob_whole_genome_duplication = 0.0;  // 0.001
-  this->prob_tfbs_weight_rev = 0.0006;
-  this->prob_tfbs_duplication = 0.0015;
-  this->prob_tfbs_deletion = 0.0021;
-  this->prob_tfbs_type_change = 0.0006;
-  this->prob_tfbs_binding_aff_change = 0.006;
-  this->prob_tfbs_innovation = 0.0004;
+  this->prob_gene_duplication = 0.002;
+  this->prob_gene_deletion = 0.003;
+  this->prob_gene_max_expr_change = 0.0005;
+  this->prob_gene_decay_change = 0.0005;
+  this->prob_gene_dimer_association_change = 0.0005;
+  this->prob_gene_dimer_dissociation_change = 0.0005;
+  this->prob_whole_genome_duplication = 0.0;  // 0.0001
+  this->prob_tfbs_weight_rev = 0.0002;
+  this->prob_tfbs_duplication = 0.0005;
+  this->prob_tfbs_deletion = 0.00075;
+  this->prob_tfbs_type_change = 0.0002;
+  this->prob_tfbs_binding_aff_change = 0.002;
+  this->prob_tfbs_innovation = 0.00004;
 
   // Mutation std
   this->std_gene_max_expr = 5.0;
   this->std_gene_decay = 0.01;
+  this->std_gene_dimer_assoc_dissoc = 0.002;
   this->std_tfbs_binding_aff = 10.0;
 }
 
@@ -175,10 +211,12 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   diffusion_coeff,
   protein_decay,
   k_pigment,
+  dimer_reactions,
+  dimer_gene_ids,
 
   dt,
-  // NOTE: we don't serialize dt_over_24 and dd_prod as they're computed from
-  // dt
+  dt_over_24,
+  dd_prod,
 
   n_gene_types,
   n_diff_gene_types,
@@ -188,12 +226,16 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   n_avg_initial_tfbs,
   init_max_expr,
   init_decay_rate,
+  init_dimer_assoc_rate,
+  init_dimer_dissoc_rate,
   init_binding_affinity,
 
   max_gene_max_expr,
   min_gene_max_expr,
   max_gene_decay,
   min_gene_decay,
+  max_gene_dimer_assoc_dissoc,
+  min_gene_dimer_assoc_dissoc,
   max_tfbs_binding_aff,
   min_tfbs_binding_aff,
 
@@ -201,6 +243,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   prob_gene_deletion,
   prob_gene_max_expr_change,
   prob_gene_decay_change,
+  prob_gene_dimer_association_change,
+  prob_gene_dimer_dissociation_change,
   prob_whole_genome_duplication,
   prob_tfbs_weight_rev,
   prob_tfbs_duplication,
@@ -211,5 +255,6 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
 
   std_gene_max_expr,
   std_gene_decay,
+  std_gene_dimer_assoc_dissoc,
   std_tfbs_binding_aff
 )

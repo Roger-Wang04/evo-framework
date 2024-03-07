@@ -11,11 +11,13 @@
 #include "evo/parameters.hh"
 #include "evo/rng.hh"
 
-enum MutationType {
+enum class MutationType {
   GeneDuplication,
   GeneDeletion,
   GeneChangeMaxExpr,
   GeneChangeDecayRate,
+  GeneChangeDimerAssociationRate,
+  GeneChangeDimerDissociationRate,
 
   TFBSReverseWeight,
   TFBSDuplication,
@@ -37,13 +39,9 @@ class GeneMutations {
   std::optional<MutationType> gene_mutation;
   std::vector<std::optional<MutationType>> tfbs_mutations;
 
-  GeneMutations(std::size_t n_tfbs) {
-    this->gene_mutation = {};
-
-    std::vector<std::optional<MutationType>> tfbs_mutations(n_tfbs,
-                                                            std::nullopt);
-    this->tfbs_mutations = tfbs_mutations;
-  }
+  GeneMutations(std::size_t n_tfbs)
+    : gene_mutation(std::nullopt),
+      tfbs_mutations(n_tfbs, std::nullopt) {}
 };
 
 struct TFBS {
@@ -57,20 +55,23 @@ struct TFBS {
       : gene_id(gene_id),
         weight(weight),
         binding_affinity(binding_affinity),
-        binding_affinity2(binding_affinity * binding_affinity){};
-  TFBS(std::size_t gene_id, double weight, const Parameters &params);
+        binding_affinity2(binding_affinity * binding_affinity) {};
+  TFBS(std::size_t gene_id, double weight, const Parameters &params)
+    : TFBS(gene_id, weight, params.init_binding_affinity) {}
 
+  auto operator<=>(const TFBS &) const = default;
   friend std::ostream &operator<<(std::ostream &out, const TFBS &tfbs);
 
   static double random_weight(rng::RNG &rng);
 };
 
-// Serialization
+// TFBS serialization functions
 inline void to_json(json &j, const TFBS &tfbs) {
   j = json{
     {"gene_id", tfbs.gene_id},
     {"weight", tfbs.weight},
-    {"b", tfbs.binding_affinity},
+    // Rename binding_affinity key to save space as this key occurs ALOT
+    {"b", tfbs.binding_affinity}
   };
 }
 
@@ -78,28 +79,95 @@ inline void from_json(const json &j, TFBS &tfbs) {
   j.at("gene_id").get_to(tfbs.gene_id);
   j.at("weight").get_to(tfbs.weight);
   j.at("b").get_to(tfbs.binding_affinity);
+
+  // Recompute the binding affinity squared from the binding affinity  so we
+  // don't have to save two fields for the binding affinity
   tfbs.binding_affinity2 = tfbs.binding_affinity * tfbs.binding_affinity;
 }
 
-struct Gene {
+class Gene {
+ public:
   std::size_t id;
   double max_expr;
   double decay_rate;
   std::vector<TFBS> tfbss;
+#ifdef USE_DIMERS
+  // kon, koff pair
+  std::optional<std::pair<double, double>> ks;
+#endif
+
+  const static std::size_t TFBS_RESERVE_SIZE = 20;
 
   Gene() {}
+
   Gene(std::size_t id, double max_expr, double decay_rate,
        std::vector<TFBS> tfbss)
-      : id(id), max_expr(max_expr), decay_rate(decay_rate), tfbss(tfbss){};
-  Gene(std::size_t id, const Parameters &params);
+      : id(id), max_expr(max_expr), decay_rate(decay_rate), tfbss(tfbss) {};
 
+#ifdef USE_DIMERS
+  // Constructor for a dimer gene
+  Gene(std::size_t id, double max_expr, double decay_rate,
+       std::vector<TFBS> tfbss, std::optional<std::pair<double, double>> ks)
+      : id(id), max_expr(max_expr), decay_rate(decay_rate), tfbss(tfbss), ks(ks) {};
+  // Constructor for initialising a gene when there are dimers
+  Gene(std::size_t id, const Parameters &params)
+    : Gene(id, params.init_max_expr, params.init_decay_rate, {}, std::nullopt) {
+    if (Gene::is_dimer(id, params)) {
+      // We are a dimer gene, initialise k_on and k_off
+      this->ks = {params.init_dimer_assoc_rate, params.init_dimer_dissoc_rate};
+    } else {
+      this->tfbss.reserve(Gene::TFBS_RESERVE_SIZE);
+    }
+  }
+#else
+  // Constructor for initialising a gene when there are no dimers
+  Gene(std::size_t id, const Parameters &params)
+    : Gene(id, params.init_max_expr, params.init_decay_rate, {}) {
+    this->tfbss.reserve(Gene::TFBS_RESERVE_SIZE);
+  }
+#endif
+
+  [[nodiscard]] static bool is_dimer(const std::size_t gene_id,
+                                     const Parameters &params) {
+#ifndef USE_DIMERS
+    return false;
+#else
+    return params.dimer_gene_ids.contains(gene_id);
+#endif
+  }
+
+  auto operator<=>(const Gene &) const = default;
   friend std::ostream &operator<<(std::ostream &out, const Gene &gene);
-
-  static const std::size_t TFBS_RESERVE_SIZE = 20;
 };
 
-// Serialization
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Gene, id, max_expr, decay_rate, tfbss)
+// Gene serialization functions
+inline void to_json(json &j, const Gene &gene) {
+  j = json{
+    {"id", gene.id},
+    {"max_expr", gene.max_expr},
+    {"decay_rate", gene.decay_rate},
+    {"tfbss", gene.tfbss}
+  };
+
+#ifdef USE_DIMERS
+  if (gene.ks) {
+    j["ks"] = *gene.ks;
+  }
+#endif
+}
+
+inline void from_json(const json &j, Gene &gene) {
+  j.at("id").get_to(gene.id);
+  j.at("max_expr").get_to(gene.max_expr);
+  j.at("decay_rate").get_to(gene.decay_rate);
+  j.at("tfbss").get_to(gene.tfbss);
+
+#ifdef USE_DIMERS
+  if (j.count("ks")) {
+    gene.ks = j.at("ks").get<std::pair<double, double>>();
+  }
+#endif
+}
 
 // A mutation is defined by the type of mutation and, optionally, its associated
 // gene type
@@ -116,24 +184,28 @@ class LinearGenome {
   std::vector<std::vector<Mutation>> tracked_mutations;
 
   LinearGenome() : n_genes(0), n_tfbs(0), length(0) {};
-  LinearGenome(std::vector<Gene> chromosome);
+  LinearGenome(std::vector<Gene> chromosome)
+    : chromosome(chromosome), n_genes(chromosome.size()) {
+    for (const auto &gene : this->chromosome) {
+      this->n_tfbs += gene.tfbss.size();
+    }
+
+    this->length = this->n_genes + this->n_tfbs;
+  }
+
 
   // Genotype methods
   void mutate(const Parameters &params, rng::RNG &rng);
   void init_random(const Parameters &params, rng::RNG &rng);
   void ancestry_callback();
 
-  friend std::ostream &operator<<(std::ostream &out,
-                                  const LinearGenome &genome);
-
   std::vector<GeneMutations> generate_genome_mutations(const Parameters &params,
                                                        rng::RNG &rng) const;
   void generate_mutate_gene_and_tfbs(const Gene &gene, GeneMutations &mutations,
                                      const Parameters &params,
                                      rng::RNG &rng) const;
-  template <std::size_t N>
   std::optional<MutationType> generate_mutation(
-      const std::array<std::tuple<double, MutationType>, N> &mutations,
+      const std::vector<std::tuple<double, MutationType>> &mutations,
       rng::RNG &rng) const;
   void apply_mutations(const std::vector<GeneMutations> &mutations,
                        const Parameters &params, rng::RNG &rng);
@@ -155,11 +227,21 @@ class LinearGenome {
   void apply_prune(const Prune &prune);
   void undo_prune(const Prune &prune);
 
+  auto operator<=>(const LinearGenome &) const = default;
+  friend std::ostream &operator<<(std::ostream &out,
+                                  const LinearGenome &genome);
+
  private:
   void mutate_gene_max_expr(Gene &gene, const Parameters &params,
                             rng::RNG &rng);
   void mutate_gene_decay_rate(Gene &gene, const Parameters &params,
                               rng::RNG &rng);
+#ifdef USE_DIMERS
+  void mutate_gene_assoc_rate(Gene &gene, const Parameters &params,
+                              rng::RNG &rng);
+  void mutate_gene_dissoc_rate(Gene &gene, const Parameters &params,
+                               rng::RNG &rng);
+#endif
   void mutate_tfbs_weight_rev(TFBS &tfbs);
   void mutate_tfbs_type_change(TFBS &tfbs, const Parameters &params,
                                rng::RNG &rng);
@@ -168,10 +250,11 @@ class LinearGenome {
   void mutate_tfbs_delete(Gene &gene,
                           const std::vector<std::size_t> &deleted_tfbs);
   void mutate_gene_delete(const std::vector<std::size_t> &deleted_genes);
-  void mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs, rng::RNG &rng);
+  void mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs,
+                             const Parameters &params, rng::RNG &rng);
   void mutate_gene_duplicate(std::vector<Gene> &duplicated_genes,
                              rng::RNG &rng);
-  void mutate_whole_genome_duplicate();
+  void mutate_whole_genome_duplicate(const Parameters &params);
   std::size_t mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
 
   void track_genome_mutations(
@@ -179,7 +262,7 @@ class LinearGenome {
       const std::vector<GeneMutations> &genome_mutations) const;
 };
 
-// Serialization
+// LinearGenome serialization
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   LinearGenome,
 

@@ -4,10 +4,10 @@
 #include <fstream>
 #include <loguru.hpp>
 #include <thirdparty/json.hpp>
+#include <thirdparty/Eigen/Eigen>
 #include <vector>
 
 #include "evo/parameters.hh"
-#include "thirdparty/Eigen/Eigen"
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;

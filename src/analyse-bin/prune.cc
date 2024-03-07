@@ -41,7 +41,6 @@ void prune_analysis(int argc, char *argv[]) {
 
   std::size_t morphology_id = agent.phenotype.morphology_id;
 
-  agent.phenotype.init(params);
   agent.phenotype.reset(agent.genotype, params);
   agent.phenotype.set_morphology(morphology_id, params);
   agent.phenotype.determine_fitness(params);
@@ -95,7 +94,6 @@ std::size_t dfs_prune(Agent<Genotype, Phenotype> &agent,
     agent.genotype.apply_prune(prune);
 
     // Reset phenotype and re-determine fitness for pruned genome
-    agent.phenotype.init(params);
     agent.phenotype.reset(agent.genotype, params);
     agent.phenotype.determine_fitness(params);
 

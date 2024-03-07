@@ -13,10 +13,8 @@
 Morphology::Morphology(const json &cells_json, std::size_t id,
                        const Parameters &params,
                        const std::vector<double> &diffusion_coeffs,
-                       std::size_t n_diffusion_laplacians) {
-  this->id = id;
-  this->cells = cells_json;
-
+                       std::size_t n_diffusion_laplacians)
+    : id(id), cells(cells_json) {
   if (this->cells.size() != params.n_dev_cells) {
     LOG_S(ERROR) << "Mismatch between parameters cell numbers ("
                  << params.n_dev_cells << ") and loaded morphology file ("

@@ -1,4 +1,5 @@
 #include "evo/phenotypes/petal/petal.hh"
+#include "test_utils.hh"
 
 #include <gtest/gtest.h>
 
@@ -6,6 +7,7 @@ TEST(PetalPhenotype, ActivatingAndInhibitingExpressions) {
   rng::RNG RNG = rng::init_seeded_rng(11);
 
   Parameters params;
+  disable_dimers(params);
   params.morphology_database = PROJECT_SOURCE_DIR "/tests/data";
   params.n_morphologies = 1;
   params.n_gene_types = 12;
@@ -32,7 +34,6 @@ TEST(PetalPhenotype, ActivatingAndInhibitingExpressions) {
   PetalPhenotype::pre_run(params);
 
   PetalPhenotype petal;
-  petal.init(params);
   petal.from_genotype(genome, params, RNG);
 
   petal.determine_fitness(params);
@@ -59,6 +60,7 @@ TEST(PetalPhenotype, DiffusionMassBalance) {
   rng::RNG RNG = rng::init_seeded_rng(11);
 
   Parameters params;
+  disable_dimers(params);
   params.morphology_database = PROJECT_SOURCE_DIR "/tests/data";
   params.n_morphologies = 1;
   params.n_gene_types = 12;
@@ -73,7 +75,6 @@ TEST(PetalPhenotype, DiffusionMassBalance) {
   PetalPhenotype::pre_run(params);
 
   PetalPhenotype petal;
-  petal.init(params);
   petal.from_genotype(genome, params, RNG);
 
   // Diffusion requirements

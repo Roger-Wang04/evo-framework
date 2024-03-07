@@ -1,9 +1,7 @@
 # evo-framework
 
 ## TODOs
-- Analysis binary
-- Population statistics
-- Mutation tracking
+- Population statistics (?)
 
 ## Building
 To create a debug build:
