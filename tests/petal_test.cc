@@ -78,7 +78,7 @@ TEST(PetalPhenotype, DiffusionMassBalance) {
   petal.from_genotype(genome, params, RNG);
 
   // Diffusion requirements
-  PetalPhenotype::solver solver;
+  PetalPhenotype::Solver solver;
   solver.analyzePattern(petal.morphology.diffusion_laplacians[0]);
   solver.factorize(petal.morphology.diffusion_laplacians[0]);
 

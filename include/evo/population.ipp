@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cassert>
 #include <iostream>
 #include <iterator>
 
@@ -15,11 +14,10 @@ extern BS::thread_pool pool;
 template <class G, class P>
   requires gpm::GPM<G, P>
 Population<G, P>::Population(const Parameters &params, std::size_t n_threads,
-                             std::size_t seed) {
-  this->generation = 0;
+                             std::size_t seed)
+    : generation(0), largest_id(params.pop_size) {
   this->agents.reserve(params.pop_size);
   this->new_agents.reserve(params.pop_size);
-  this->largest_id = (std::int64_t)params.pop_size;
 
   init_thread_pool_and_rngs(n_threads, seed);
 }
@@ -60,7 +58,7 @@ template <class G, class P>
   requires gpm::GPM<G, P>
 void Population<G, P>::selection(const Parameters &params) {
   // Sum of all agent's fitness, to be used in proportional selection
-  const double sum_fit =
+  const double sum_fitness =
     std::accumulate(this->agents.begin(), this->agents.end(), 0.0,
                     [](double accum, const Agent<G, P> &agent) {
                       return accum + agent.phenotype.fitness;
@@ -68,13 +66,13 @@ void Population<G, P>::selection(const Parameters &params) {
 
   // Proportional selection
   for (std::size_t i = 0; i < params.pop_size; i++) {
-    const double r = rng::uniform(thread_rng) * sum_fit;
-    double cum_fit = 0.0;
+    const double r = rng::uniform(thread_rng) * sum_fitness;
+    double cumulative_fit = 0.0;
 
     for (const auto &agent : this->agents) {
-      cum_fit += agent.phenotype.fitness;
+      cumulative_fit += agent.phenotype.fitness;
 
-      if (cum_fit >= r) {
+      if (cumulative_fit >= r) {
         this->new_agents.emplace_back(this->largest_id, agent);
         this->largest_id += 1;
 

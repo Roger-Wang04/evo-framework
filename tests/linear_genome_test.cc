@@ -30,10 +30,10 @@ void test_evolvable_bounds(const LinearGenome &genome, const Parameters &params)
     EXPECT_LT(gene.id, params.n_gene_types);
     EXPECT_GE(gene.id, 0);
 
-    EXPECT_LT(gene.max_expr, params.max_gene_max_expr);
+    EXPECT_LE(gene.max_expr, params.max_gene_max_expr);
     EXPECT_GE(gene.max_expr, params.min_gene_max_expr);
 
-    EXPECT_LT(gene.decay_rate, params.max_gene_decay);
+    EXPECT_LE(gene.decay_rate, params.max_gene_decay);
     EXPECT_GE(gene.decay_rate, params.min_gene_decay);
 
     // Likewise for TFBS ids and binding affinities
@@ -41,7 +41,7 @@ void test_evolvable_bounds(const LinearGenome &genome, const Parameters &params)
       EXPECT_LT(tfbs.gene_id, params.n_gene_types);
       EXPECT_GE(tfbs.gene_id, 0);
 
-      EXPECT_LT(tfbs.binding_affinity, params.max_tfbs_binding_aff);
+      EXPECT_LE(tfbs.binding_affinity, params.max_tfbs_binding_aff);
       EXPECT_GE(tfbs.binding_affinity, params.min_tfbs_binding_aff);
     }
   }
@@ -70,6 +70,11 @@ TEST(LinearGenome, AverageTFBSRandomInitalisation) {
     std::size_t cum_n_tfbs_sum = 0;
     for (const auto &gene : genome.chromosome) {
       cum_n_tfbs_sum += gene.tfbss.size();
+    }
+
+    // Check that gene id count is correctly tracked
+    for (const auto &[_gene_id, count] : genome.gene_id_counts) {
+      EXPECT_EQ(count, 1);
     }
 
     cum_avg_n_tfbs += (double)cum_n_tfbs_sum/(double)genome.n_genes;
@@ -327,6 +332,9 @@ TEST(LinearGenome, GeneDuplication) {
 
   // Two occurances of the gene _after_ duplicating
   EXPECT_EQ(gene_n_occurences_after, 2);
+
+  // Check that gene id count is correctly tracked
+  EXPECT_EQ(genome.gene_id_counts[gene_id], 2);
 }
 
 TEST(LinearGenome, GeneDeletion) {
@@ -381,6 +389,9 @@ TEST(LinearGenome, GeneDeletion) {
 
     EXPECT_EQ(genome_gene, manual_gene);
   }
+
+  // Check that gene id count is correctly tracked
+  EXPECT_EQ(genome.gene_id_counts[deleted_gene.id], 0);
 }
 
 TEST(LinearGenome, GeneChangeMaxExpr) {

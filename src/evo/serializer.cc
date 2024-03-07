@@ -6,7 +6,12 @@
 void Serializer::persist_msgpack_in_dir(
     fs::path file, const std::vector<std::uint8_t> &data) const {
   fs::path path(this->output_dir / file);
+
   std::ofstream out_file(path, std::ios::out | std::ios::binary);
+  if (!out_file.is_open()) {
+    LOG_S(ERROR) << "Failed to open file for writing: " + path.string();
+    exit(-1);
+  }
 
   LOG_S(INFO) << "Persisting " << path;
 
@@ -20,6 +25,10 @@ void Serializer::persist_json_in_dir(fs::path file, json data,
 
 void Serializer::persist_json(fs::path path, json data, bool pretty) const {
   std::ofstream out_file(path);
+  if (!out_file.is_open()) {
+    LOG_S(ERROR) << "Failed to open file for writing: " + path.string();
+    exit(-1);
+  }
 
   LOG_S(INFO) << "Persisting " << path;
 
@@ -52,11 +61,16 @@ void Serializer::persist_csv_in_dir(const fs::path &file,
   }
 
   fs::path path(this->output_dir / file);
+
   std::ofstream out_file(path, flags);
+  if (!out_file.is_open()) {
+    LOG_S(ERROR) << "Failed to open file for writing: " + path.string();
+    exit(-1);
+  }
 
   LOG_S(INFO) << "Persisting " << path;
 
-  if (fs::is_empty(path)) {
+  if (!fs::exists(path) || fs::is_empty(path)) {
     // First time writing, write headers to file
     for (std::size_t i = 0; i < headers.size(); i++) {
       const std::string &col = headers[i];

@@ -99,8 +99,8 @@ struct Parameters {
 inline Parameters::Parameters() {
   // Evolutionary parameters
   this->pop_size = 1000;
-  this->n_generations = 100;
-  this->freq_save_data = 10;
+  this->n_generations = 20000;
+  this->freq_save_data = 100;
 
   // Development parameters
   this->n_dev_steps = 700;

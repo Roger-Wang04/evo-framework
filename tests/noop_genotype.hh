@@ -1,5 +1,4 @@
 #include "evo/gpm.hh"
-#include "evo/phenotypes/noop.hh"
 
 class NoopGenotype {
 public:

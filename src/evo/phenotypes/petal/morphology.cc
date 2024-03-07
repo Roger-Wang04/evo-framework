@@ -67,7 +67,7 @@ void Morphology::init_diffusion_laplacians(
 
   // Initialize the diffusion Laplacians as correctly sized identity matrices
   for (std::size_t i = 0; i < n_diffusion_laplacians; i++) {
-    sparse_matrix laplacian;
+    SparseMatrix laplacian;
 
     laplacian.resize(params.n_dev_cells, params.n_dev_cells);
     // 7 = estimated number of non-zero enties per column

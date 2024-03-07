@@ -12,7 +12,7 @@
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
-typedef Eigen::SparseMatrix<double, Eigen::ColMajor> sparse_matrix;
+typedef Eigen::SparseMatrix<double, Eigen::ColMajor> SparseMatrix;
 
 struct Cell {
   std::size_t id;
@@ -52,9 +52,9 @@ class Morphology {
   // neighbours for that cell id
   std::vector<std::vector<CellInteraction>> interaction_list;
   // Diffusion matrix
-  std::vector<sparse_matrix> diffusion_laplacians;
+  std::vector<SparseMatrix> diffusion_laplacians;
 
-  Morphology() {}
+  Morphology() = default;
   Morphology(const fs::path &morphology_file, std::size_t id,
              const Parameters &params,
              const std::vector<double> &diffusion_coeffs,

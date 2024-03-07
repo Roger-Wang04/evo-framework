@@ -19,7 +19,7 @@ class Agent {
   G genotype{};
   P phenotype{};
 
-  Agent() {}
+  Agent() = default;
 
   /**
    * @brief Create an agent with a random genotype.

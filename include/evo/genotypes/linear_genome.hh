@@ -50,7 +50,8 @@ struct TFBS {
   double binding_affinity;
   double binding_affinity2;
 
-  TFBS() {}
+  TFBS() = default;
+
   TFBS(std::size_t gene_id, double weight, double binding_affinity)
       : gene_id(gene_id),
         weight(weight),
@@ -98,7 +99,7 @@ class Gene {
 
   const static std::size_t TFBS_RESERVE_SIZE = 20;
 
-  Gene() {}
+  Gene() = default;
 
   Gene(std::size_t id, double max_expr, double decay_rate,
        std::vector<TFBS> tfbss)
@@ -180,7 +181,7 @@ class LinearGenome {
   std::size_t n_tfbs;
   std::size_t length;
 
-  // Track the mutations that occur in the generations between save points
+  std::map<std::size_t, std::size_t> gene_id_counts;
   std::vector<std::vector<Mutation>> tracked_mutations;
 
   LinearGenome() : n_genes(0), n_tfbs(0), length(0) {};
@@ -256,6 +257,7 @@ class LinearGenome {
                              rng::RNG &rng);
   void mutate_whole_genome_duplicate(const Parameters &params);
   std::size_t mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
+  bool is_only_copy(std::size_t gene_id) const;
 
   void track_genome_mutations(
       std::vector<Mutation> &mutation_tracker,

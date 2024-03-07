@@ -1,8 +1,8 @@
 #include "evo/genotypes/linear_genome.hh"
-#include "evo/phenotypes/cell_1d.hh"
+#include "evo/phenotypes/noop.hh"
 #include "evo/population.hh"
 
-#include "noopgpm.hh"
+#include "noop_genotype.hh"
 
 #include <gtest/gtest.h>
 

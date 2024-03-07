@@ -73,7 +73,7 @@ concept Phenotype =
      *
      * @param genotype Genotype of an individual
      * @param params Parameters
-     * @param rng Randon number generator
+     * @param rng Random number generator
      */
     { phenotype.from_genotype(genotype, params, rng) } -> std::same_as<void>;
 
@@ -116,7 +116,7 @@ concept GPM = EvolvableGenotype<G> && Phenotype<P, G>;
  * @tparam G Genotype
  */
 template <class G>
-concept PrunableGenotype = requires(G genotype, const G::Prune &prune) {
+concept PrunableGenotype = requires(G genotype, const typename G::Prune &prune) {
   /**
    * @brief A prune usually describes a deleterious mutation that would reduce
    * the genotype's size.

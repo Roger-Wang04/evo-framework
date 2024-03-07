@@ -4,8 +4,9 @@
 #include "analyse-bin/cli.hh"
 #include "evo/gpm.hh"
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
+#include "evo/phenotypes/petal/petal.hh"
 
-std::size_t dfs_prune(Agent<Genotype, Phenotype> &agent,
+std::size_t dfs_prune(Agent<Genotype, PetalPhenotype> &agent,
                       const double original_fitness,
                       const double fitness_thresh,
                       std::vector<Genotype::Prune> &prunes,
@@ -13,7 +14,7 @@ std::size_t dfs_prune(Agent<Genotype, Phenotype> &agent,
                       const Parameters &params);
 
 void prune_analysis(int argc, char *argv[]) {
-  static_assert(gpm::PrunableGenotype<LinearGenome>);
+  static_assert(gpm::PrunableGenotype<Genotype>);
 
   PruneCLIArgs cli_args(argc, argv);
   int ok = cli_args.check_required_base_args();
@@ -30,7 +31,7 @@ void prune_analysis(int argc, char *argv[]) {
 
   Serializer run_dir_serializer = Serializer(*cli_args.run_dir);
 
-  auto [gen, agent] = find_agent_or_exit<Genotype, Phenotype>(
+  auto [gen, agent] = find_agent_or_exit<Genotype, PetalPhenotype>(
       run_dir_serializer, *cli_args.agent_id, cli_args.generation);
 
   LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
@@ -70,7 +71,7 @@ void prune_analysis(int argc, char *argv[]) {
   LOG_S(INFO) << "Genome after prunes: " << agent.genotype;
 }
 
-std::size_t dfs_prune(Agent<Genotype, Phenotype> &agent,
+std::size_t dfs_prune(Agent<Genotype, PetalPhenotype> &agent,
                       const double original_fitness,
                       const double fitness_thresh,
                       std::vector<Genotype::Prune> &prunes,

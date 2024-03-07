@@ -10,13 +10,12 @@
 
 class PetalPhenotype {
  public:
-  typedef LinearGenome Genotype;
+  using Genotype = LinearGenome;
+  using Solver = Eigen::SparseLU<SparseMatrix>;
+  using CellsConcentrations = std::vector<std::vector<double>>;
 
-  typedef Eigen::SparseLU<sparse_matrix> solver;
-  typedef std::vector<std::vector<double>> cells_concentrations;
-
-  cells_concentrations mrna_states;
-  cells_concentrations protein_states;
+  CellsConcentrations mrna_states;
+  CellsConcentrations protein_states;
   std::vector<double> pigment_states;
 
   double fitness{-1.0};
@@ -24,7 +23,7 @@ class PetalPhenotype {
   std::size_t morphology_id;
   Morphology morphology;
 
-  PetalPhenotype() {}
+  PetalPhenotype() = default;
 
   static void pre_run(const Parameters &params);
   void from_genotype(const Genotype &genotype, const Parameters &params,
@@ -35,20 +34,22 @@ class PetalPhenotype {
   void reset(const Genotype &genotype, const Parameters &params);
   void set_morphology(std::size_t id, const Parameters &params);
   void diffusion(const Parameters &params, Eigen::MatrixXd &b,
-                 const solver &solver);
+                 const Solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
-
+  void update_mrna_states(const Parameters &params);
+  void update_protein_states_without_dimers(const Parameters &params);
 #ifdef USE_DIMERS
+  void update_protein_states_with_dimers(const Parameters &params);
   std::unordered_map<std::size_t, std::vector<double>> get_dimer_fluxes(
       const Parameters &params);
 #endif
 
  private:
-  cells_concentrations mrna_states_dt;
-  cells_concentrations signal_states;
+  CellsConcentrations mrna_states_dt;
+  CellsConcentrations signal_states;
   // Sums of mRNA concentrations used for translation in protein integration
-  cells_concentrations transls;
+  CellsConcentrations transls;
 
   std::unordered_map<int, double> bullseye_targets;
 
