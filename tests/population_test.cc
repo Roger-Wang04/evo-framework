@@ -7,7 +7,7 @@
 #include <gtest/gtest.h>
 
 using Genotype = NoopGenotype;
-using Phenotype = NoopPhenotype;
+using Phenotype = NoopPhenotype<Genotype>;
 
 TEST(Population, InitRandomPopulation) {
   Parameters params;
