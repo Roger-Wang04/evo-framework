@@ -17,4 +17,3 @@ class PruneCLIArgs : public BaseCLIArgs {
 };
 
 void prune_analysis(int argc, char *argv[]);
-void print_help_prune(const char *program_name);

@@ -16,4 +16,3 @@ class DevelopCLIArgs : public BaseCLIArgs {
 };
 
 void develop_analysis(int argc, char *argv[]);
-void print_help_develop(const char *program_name);

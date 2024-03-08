@@ -6,6 +6,8 @@
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
 #include "evo/phenotypes/petal/petal.hh"
 
+void print_help_develop(const char *program_name);
+
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "t:F:h";
   static struct option long_opts[] = {

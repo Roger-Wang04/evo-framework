@@ -6,6 +6,8 @@
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
 #include "evo/phenotypes/petal/petal.hh"
 
+void print_help_prune(const char *program_name);
+
 PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "i:h";
   static struct option long_opts[] = {
