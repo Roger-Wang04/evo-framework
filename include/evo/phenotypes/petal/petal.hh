@@ -23,6 +23,8 @@ class PetalPhenotype {
   std::size_t morphology_id;
   Morphology morphology;
 
+  std::vector<std::size_t> diffusing_gene_ids;
+
   PetalPhenotype() = default;
 
   static void pre_run(const Parameters &params);
@@ -33,6 +35,7 @@ class PetalPhenotype {
 
   void reset(const Genotype &genotype, const Parameters &params);
   void set_morphology(std::size_t id, const Parameters &params);
+  void configure_solver(Solver &solver);
   void diffusion(const Parameters &params, Eigen::MatrixXd &b,
                  const Solver &solver);
   void cell_cell_signalling(const Parameters &params);
@@ -52,8 +55,6 @@ class PetalPhenotype {
   CellsConcentrations transls;
 
   std::unordered_map<int, double> bullseye_targets;
-
-  std::vector<std::size_t> diffusing_gene_ids;
 
   std::unordered_set<std::size_t> constitutive_cells;
   std::unordered_set<std::size_t> unique_gene_ids;

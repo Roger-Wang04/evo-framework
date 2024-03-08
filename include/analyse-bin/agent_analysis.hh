@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <regex>
 
+#include "analyse-bin/cli.hh"
 #include "evo/agent.hh"
 #include "evo/gpm.hh"
 #include "evo/population.hh"
@@ -140,15 +141,14 @@ std::tuple<std::size_t, Agent<G, P>> find_agent_or_exit(
 }
 
 inline Parameters load_parameters(
-    const Serializer &serializer,
-    const std::optional<std::string> &parameter_file) {
+    const Serializer &serializer, const BaseCLIArgs &cli_args) {
   json params_json;
 
-  if (parameter_file) {
+  if (cli_args.parameter_file) {
     // Parse parameter file if given as CLI argument. This takes priority over
     // the parameters loaded when recovering a run
-    LOG_S(INFO) << "Using custom parameters file " << *parameter_file;
-    params_json = serializer.load_json(*parameter_file);
+    LOG_S(INFO) << "Using custom parameters file " << *cli_args.parameter_file;
+    params_json = serializer.load_json(*cli_args.parameter_file);
   } else {
     // Load parameters from run dir
     LOG_S(INFO) << "Loading parameters from run dir " << serializer.output_dir;
@@ -156,5 +156,12 @@ inline Parameters load_parameters(
         serializer.load_json(serializer.output_dir / "parameters.json");
   }
 
-  return params_json.template get<Parameters>();
+  Parameters params = params_json.template get<Parameters>();
+
+  // Overwrite certain keys by JSON merge patch if given
+  if (cli_args.overwrite_parameters_json) {
+    params = json_patch_parameters(params, *cli_args.overwrite_parameters_json);
+  }
+
+  return params;
 }

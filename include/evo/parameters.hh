@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <thirdparty/json.hpp>
 #include <unordered_set>
+#include <loguru.hpp>
 
 // Comment/uncomment these preprocessor lines to disable/enable dimers,
 // respectively
@@ -258,3 +259,21 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   std_gene_dimer_assoc_dissoc,
   std_tfbs_binding_aff
 )
+
+inline Parameters json_patch_parameters(const Parameters &params,
+    const json &patch) {
+  json current_params_json = params;
+
+  LOG_S(INFO) << "Applying JSON merge patch to parameters: " << patch;
+
+  for (const auto &[key, value] : patch.items()) {
+    if (!current_params_json.contains(key)) {
+      LOG_S(ERROR) << "Parameter " << key << " does not exist. Exiting";
+      exit(-1);
+    }
+  }
+
+  current_params_json.merge_patch(patch);
+
+  return current_params_json;
+}

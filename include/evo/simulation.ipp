@@ -5,6 +5,7 @@
 
 #include "evo-bin/simulation.hh"
 #include "evo/gpm.hh"
+#include "evo/parameters.hh"
 
 /**
  * @brief Create a new simulation state with a randomly initialised population.
@@ -121,7 +122,7 @@ void Simulation<G, P>::load_parameters(
 
   // Overwrite certain keys by JSON merge patch if given
   if (overwrite_parameters_json) {
-    this->overwrite_parameters_json(*overwrite_parameters_json);
+    this->params = json_patch_parameters(this->params, *overwrite_parameters_json);
   }
 }
 
@@ -145,27 +146,6 @@ std::size_t Simulation<G, P>::find_run_last_generation(
   }
 
   return last_gen;
-}
-
-template <class G, class P>
-  requires gpm::GPM<G, P>
-void Simulation<G, P>::overwrite_parameters_json(
-    const json &overwritten_params) {
-  json current_params_json = this->params;
-
-  LOG_S(INFO) << "Applying JSON merge patch to parameters: "
-              << overwritten_params;
-
-  for (const auto &[key, value] : overwritten_params.items()) {
-    if (!current_params_json.contains(key)) {
-      LOG_S(ERROR) << "Parameter " << key << " does not exist. Exiting";
-      exit(-1);
-    }
-  }
-
-  current_params_json.merge_patch(overwritten_params);
-
-  this->params = current_params_json;
 }
 
 void init_logging(int argc, char *argv[]) {

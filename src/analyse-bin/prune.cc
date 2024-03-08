@@ -1,10 +1,53 @@
 #include "analyse-bin/prune.hh"
-
 #include "analyse-bin/agent_analysis.hh"
 #include "analyse-bin/cli.hh"
+#include "evo-bin/cli.hh"
 #include "evo/gpm.hh"
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
 #include "evo/phenotypes/petal/petal.hh"
+
+PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
+  const char *const short_opts = BASE_SHORT_OPTS_STR "i:h";
+  static struct option long_opts[] = {
+      {"prune-iters", required_argument, nullptr, 'i'},
+      {"help", no_argument, nullptr, 'h'},
+      BASE_LONG_OPTS,
+      {nullptr, no_argument, nullptr, 0},
+  };
+
+  while (true) {
+    const auto opt = getopt_long(argc, argv, short_opts, long_opts, nullptr);
+
+    if (opt == -1) {
+      break;
+    }
+
+    if (this->parse_base_opt(opt, optarg)) {
+      // flag was parsed by base, continue to next opt
+      continue;
+    }
+
+    switch (opt) {
+      case 'i':  // -i or --prune-iters
+        this->n_prune_iters = *parse_optional_integral<std::size_t>(optarg);
+        break;
+
+      case 'h':  // -h or --help
+      case '?':  // Unrecognized option
+      default:
+        print_help_prune(argv[0]);
+        break;
+    }
+  }
+}
+
+std::ostream &operator<<(std::ostream &out, const PruneCLIArgs &cli_args) {
+  cli_args.print_base_args(out);
+
+  out << "prune_iters: " << cli_args.n_prune_iters << '\n';
+
+  return out;
+}
 
 std::size_t dfs_prune(Agent<Genotype, PetalPhenotype> &agent,
                       const double original_fitness,
@@ -37,8 +80,7 @@ void prune_analysis(int argc, char *argv[]) {
   LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
   LOG_S(INFO) << "Agent: " << ((json)agent).dump(1);
 
-  Parameters params =
-      load_parameters(run_dir_serializer, cli_args.parameter_file);
+  Parameters params = load_parameters(run_dir_serializer, cli_args);
 
   std::size_t morphology_id = agent.phenotype.morphology_id;
 
@@ -117,4 +159,17 @@ std::size_t dfs_prune(Agent<Genotype, PetalPhenotype> &agent,
   }
 
   return best_length;
+}
+
+void print_help_prune(const char *program_name) {
+  std::cerr << "Usage: " << program_name << " prune [OPTIONS]"
+            << "\n"
+               "\n"
+               "Options:\n"
+               "  -i, --prune-iters <N_ITERS> [default: "
+            << DEFAULT_PRUNE_ITERS
+            << "]\n"
+               "  -h, --help   Print help\n"
+            << BASE_OPTIONS_HELP;
+  exit(1);
 }

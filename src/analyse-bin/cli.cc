@@ -1,4 +1,3 @@
-#include <getopt.h>
 #include <iostream>
 #include <loguru.hpp>
 #include <sstream>
@@ -7,49 +6,19 @@
 #include "evo-bin/cli.hh"
 #include "analyse-bin/cli.hh"
 
-#define BASE_SHORT_OPTS_STR "a:R:g:o:Cp:s:"
-#define BASE_LONG_OPTS                                 \
-  {"agent-id", required_argument, nullptr, 'a'},       \
-  {"run-dir", required_argument, nullptr, 'R'},        \
-  {"generation", required_argument, nullptr, 'g'},     \
-  {"output-dir", required_argument, nullptr, 'o'},     \
-  {"clear-output_dir", no_argument, nullptr, 'C'},     \
-  {"parameter-file", required_argument, nullptr, 'p'}, \
-  {"seed", required_argument, nullptr, 's'}
-#define BASE_OPTIONS_HELP                                                     \
-  "  -a, --agent-id <AGENT_ID>\n"                                             \
-  "  -R, --run-dir <RUN_DIR>\n"                                               \
-  "  -g, --generation <GENERATION>\n"                                         \
-  "  -o, --output-dir <OUTPUT_DIR>\n"                                         \
-  "  -C, --clear-output-dir Clear the output directory before writing files " \
-  "to it\n"                                                                   \
-  "  -p, --parameter-file <PARAMETER_FILE>\n"                                 \
-  "  -s, --seed <SEED>\n"
-
 bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
   switch (opt) {
-    case 'a': {  // -a or --agent-id
-      std::istringstream iss = std::istringstream(optarg);
-      std::int64_t _agent_id;
-      iss >> _agent_id;
-
-      if (iss.fail()) {
-        std::cerr << "Invalid agent_id '" << optarg << "'\n";
-        exit(1);
-      }
-
-      this->agent_id = _agent_id;
+    case 'a':  // -a or --agent-id
+      this->agent_id = parse_optional_integral<std::int64_t>(optarg);
       return true;
-    }
 
     case 'R':  // -R or --run-dir
       this->run_dir = optarg;
       return true;
 
-    case 'g': {  // -g or --generation
+    case 'g':  // -g or --generation
       this->generation = parse_optional_integral<std::uint64_t>(optarg);
       return true;
-    }
 
     case 'C':
       this->clear_output_dir = true;
@@ -59,14 +28,17 @@ bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
       this->parameter_file = optarg;
       return true;
 
+    case 'P':  // -P or --overwrite-parameters
+      this->overwrite_parameters_json = json::parse(std::string(optarg));
+      break;
+
     case 'o':  // -o or --output-dir
       this->output_dir = optarg;
       return true;
 
-    case 's': {  // -s or --seed
+    case 's':  // -s or --seed
       this->seed = parse_optional_integral<std::uint64_t>(optarg);
       return true;
-    }
   }
 
   return false;
@@ -118,121 +90,10 @@ int BaseCLIArgs::check_required_base_args() {
 void BaseCLIArgs::print_base_args(std::ostream &out) const {
   out << "agent_id: " << this->agent_id.value_or(-1) << '\n';
   out << "parameter_file: " << this->parameter_file.value_or("none") << '\n';
+  out << "overwrite_parameters_json: "
+      << this->overwrite_parameters_json.value_or("none") << '\n';
   out << "output_dir: " << this->output_dir.value_or("none") << '\n';
   out << "run_dir: " << this->run_dir.value_or("none") << '\n';
   out << "clear_output_dir: " << this->clear_output_dir << '\n';
   out << "seed: " << this->rng_seed << '\n';
-}
-
-// Develop CLI args
-DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "t:h";
-  static struct option long_opts[] = {
-      {"dev-time", no_argument, nullptr, 't'},
-      {"help", no_argument, nullptr, 'h'},
-      BASE_LONG_OPTS,
-      {nullptr, no_argument, nullptr, 0},
-  };
-
-  while (true) {
-    const auto opt = getopt_long(argc, argv, short_opts, long_opts, nullptr);
-
-    if (opt == -1) {
-      break;
-    }
-
-    if (this->parse_base_opt(opt, optarg)) {
-      // flag was parsed by base, continue to next opt
-      continue;
-    }
-
-    switch (opt) {
-      case 't': {  // -t or --dev-time
-        this->dev_time = parse_optional_integral<std::size_t>(optarg);
-        break;
-      }
-
-      case 'h':  // -h or --help
-      case '?':  // Unrecognized option
-      default:
-        print_help_develop(argv[0]);
-        break;
-    }
-  }
-}
-
-void print_help_develop(const char *program_name) {
-  std::cerr << "Usage: " << program_name << " develop [OPTIONS]"
-            << "\n"
-               "\n"
-               "Options:\n"
-               "  -t, --dev-time <N_DEV_TIME_STEPS>\n"
-               "  -h, --help   Print help\n" BASE_OPTIONS_HELP;
-  exit(1);
-}
-
-std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
-  cli_args.print_base_args(out);
-
-  // develop specific args go here
-  out << "dev_time: " << cli_args.dev_time.value_or(-1) << '\n';
-
-  return out;
-}
-
-// Prune CLI args
-PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "i:h";
-  static struct option long_opts[] = {
-      {"prune-iters", required_argument, nullptr, 'i'},
-      {"help", no_argument, nullptr, 'h'},
-      BASE_LONG_OPTS,
-      {nullptr, no_argument, nullptr, 0},
-  };
-
-  while (true) {
-    const auto opt = getopt_long(argc, argv, short_opts, long_opts, nullptr);
-
-    if (opt == -1) {
-      break;
-    }
-
-    if (this->parse_base_opt(opt, optarg)) {
-      // flag was parsed by base, continue to next opt
-      continue;
-    }
-
-    switch (opt) {
-      case 'i': {  // -i or --prune-iters
-        this->n_prune_iters = *parse_optional_integral<std::size_t>(optarg);
-        break;
-      }
-
-      case 'h':  // -h or --help
-      case '?':  // Unrecognized option
-      default:
-        print_help_prune(argv[0]);
-        break;
-    }
-  }
-}
-
-void print_help_prune(const char *program_name) {
-  std::cerr << "Usage: " << program_name << " prune [OPTIONS]"
-            << "\n"
-               "\n"
-               "Options:\n"
-               "  -i, --prune-iters <N_ITERS> [default: "
-            << DEFAULT_PRUNE_ITERS
-            << "]\n"
-               "  -h, --help   Print help\n" BASE_OPTIONS_HELP;
-  exit(1);
-}
-
-std::ostream &operator<<(std::ostream &out, const PruneCLIArgs &cli_args) {
-  cli_args.print_base_args(out);
-
-  out << "prune_iters: " << cli_args.n_prune_iters << '\n';
-
-  return out;
 }

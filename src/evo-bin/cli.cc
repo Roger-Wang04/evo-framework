@@ -111,15 +111,6 @@ void CLIArgs::set_defaults() {
   // Unreachable
 }
 
-template <class T>
-void print_optional(std::ostream &os, const std::optional<T> &opt) {
-  if (opt) {
-    os << *opt;
-  } else {
-    os << "none";
-  }
-}
-
 std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args) {
   out << "parameter_file: " << cli_args.parameter_file.value_or("none") << '\n';
   out << "output_dir: " << cli_args.output_dir.value_or("none") << '\n';

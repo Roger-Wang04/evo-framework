@@ -47,7 +47,7 @@ void Cell1DPhenotype::develop(const Parameters &params) {
   this->init_diffusion_laplacian(params);
   this->init_signalling_matrix(params);
 
-  solver solver;
+  Solver solver;
   solver.analyzePattern(this->diffusion_laplacian);
   solver.factorize(this->diffusion_laplacian);
 
@@ -62,7 +62,7 @@ void Cell1DPhenotype::develop(const Parameters &params) {
 }
 
 void Cell1DPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
-                                Eigen::MatrixXd &x, solver &solver) {
+                                Eigen::MatrixXd &x, Solver &solver) {
   // Fill b matrix
   std::size_t d_idx = 0;
   for (const auto &d : this->diffusing_gene_ids) {

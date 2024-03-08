@@ -3,9 +3,11 @@
 
 #include "analyse-bin/agent_analysis.hh"
 #include "analyse-bin/cli.hh"
-#include "analyse-bin/prune.hh"
 #include "evo-bin/simulation.hh"
 #include "evo/phenotypes/petal/petal.hh"
+
+#include "analyse-bin/prune.hh"
+#include "analyse-bin/develop.hh"
 
 /**
  * @brief Table used to map analysis type string passed from command line to
@@ -47,7 +49,7 @@ int main(int argc, char *argv[]) {
 
   switch (*analysis_type) {
     case AnalysisType::Develop:
-      // develop_analysis(argc, argv);
+      develop_analysis(argc, argv);
       break;
     case AnalysisType::Prune:
       prune_analysis(argc, argv);
@@ -86,34 +88,3 @@ void print_general_help(const char *program_name) {
 
   exit(1);
 }
-
-// void develop_analysis(int argc, char *argv[]) {
-//   DevelopCLIArgs cli_args(argc, argv);
-//   int ok = cli_args.check_required_base_args();
-//   if (ok == -1) {
-//     std::cout << '\n';
-//     print_help_develop(argv[0]);
-//     exit(-1);
-//   }
-//
-//   std::cout << "Develop analysis args:\n";
-//   std::cout << "----------------------------------\n";
-//   std::cout << cli_args;
-//   std::cout << "----------------------------------\n";
-//
-//   Serializer run_dir_serializer = Serializer(*cli_args.run_dir);
-//
-//   const auto [gen, agent] = find_agent_or_exit<Genotype, Phenotype>(
-//     run_dir_serializer,
-//     *cli_args.agent_id,
-//     cli_args.generation
-//   );
-//
-//   LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
-//
-//   Parameters params = load_parameters(run_dir_serializer,
-//   cli_args.parameter_file);
-// }
-//
-// void delete_gene_analysis(int argc, char *argv[]) {
-// }

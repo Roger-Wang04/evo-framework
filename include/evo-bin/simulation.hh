@@ -34,7 +34,6 @@ class Simulation {
                        const std::optional<std::string> &parameter_file,
                        const std::optional<json> &overwrite_parameters_json);
   static std::size_t find_run_last_generation(const fs::path &run_dir);
-  void overwrite_parameters_json(const json &overwritten_params);
 };
 
 void init_logging(int argc, char *argv[]);

@@ -35,9 +35,8 @@ void PetalPhenotype::from_genotype(const Genotype &genotype,
 }
 
 void PetalPhenotype::determine_fitness(const Parameters &params) {
-  solver solver;
-  solver.analyzePattern(this->morphology.diffusion_laplacians[0]);
-  solver.factorize(this->morphology.diffusion_laplacians[0]);
+  Solver solver;
+  this->configure_solver(solver);
 
   Eigen::MatrixXd b(params.n_dev_cells, this->diffusing_gene_ids.size());
 
@@ -125,6 +124,11 @@ void PetalPhenotype::set_morphology(std::size_t id, const Parameters &params) {
       this->constitutive_cells.insert(n);
     }
   }
+}
+
+void PetalPhenotype::configure_solver(Solver &solver) {
+  solver.analyzePattern(this->morphology.diffusion_laplacians[0]);
+  solver.factorize(this->morphology.diffusion_laplacians[0]);
 }
 
 [[nodiscard]] std::tuple<double, double> PetalPhenotype::current_fitness(

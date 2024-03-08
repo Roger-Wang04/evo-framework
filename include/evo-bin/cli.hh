@@ -44,3 +44,13 @@ inline std::optional<T> parse_optional_integral(const char *optarg) {
 
   return val;
 }
+
+
+template <class T>
+inline void print_optional(std::ostream &os, const std::optional<T> &opt) {
+  if (opt) {
+    os << *opt;
+  } else {
+    os << "none";
+  }
+}

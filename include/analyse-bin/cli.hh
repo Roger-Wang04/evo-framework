@@ -4,8 +4,30 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <getopt.h>
 
 #include "evo/serializer.hh"
+
+#define BASE_SHORT_OPTS_STR "a:R:g:o:Cp:P:s:"
+#define BASE_LONG_OPTS                                       \
+  {"agent-id", required_argument, nullptr, 'a'},             \
+  {"run-dir", required_argument, nullptr, 'R'},              \
+  {"generation", required_argument, nullptr, 'g'},           \
+  {"output-dir", required_argument, nullptr, 'o'},           \
+  {"clear-output_dir", no_argument, nullptr, 'C'},           \
+  {"parameter-file", required_argument, nullptr, 'p'},       \
+  {"overwrite-parameters", required_argument, nullptr, 'P'}, \
+  {"seed", required_argument, nullptr, 's'}
+#define BASE_OPTIONS_HELP                                                     \
+  "  -a, --agent-id <AGENT_ID>\n"                                             \
+  "  -R, --run-dir <RUN_DIR>\n"                                               \
+  "  -g, --generation <GENERATION>\n"                                         \
+  "  -o, --output-dir <OUTPUT_DIR>\n"                                         \
+  "  -C, --clear-output-dir Clear the output directory before writing files " \
+  "to it\n"                                                                   \
+  "  -p, --parameter-file <PARAMETER_FILE>\n"                                 \
+  "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"                    \
+  "  -s, --seed <SEED>\n"
 
 namespace fs = std::filesystem;
 
@@ -17,6 +39,7 @@ class BaseCLIArgs {
   std::optional<std::string> run_dir;
   std::optional<std::size_t> generation;
   std::optional<std::string> parameter_file;
+  std::optional<json> overwrite_parameters_json;
   std::optional<std::string> output_dir;
   std::optional<std::size_t> seed;
 
@@ -28,29 +51,4 @@ class BaseCLIArgs {
   bool parse_base_opt(int opt, const char *optarg);
   void print_base_args(std::ostream &out) const;
   int check_required_base_args();
-};
-
-void print_help_develop(const char *program_name);
-void print_help_prune(const char *program_name);
-
-class DevelopCLIArgs : public BaseCLIArgs {
- public:
-  std::optional<std::size_t> dev_time;
-
-  DevelopCLIArgs(int argc, char *argv[]);
-
-  friend std::ostream &operator<<(std::ostream &out,
-                                  const DevelopCLIArgs &cli_args);
-};
-
-const std::size_t DEFAULT_PRUNE_ITERS = 500;
-
-class PruneCLIArgs : public BaseCLIArgs {
- public:
-  std::size_t n_prune_iters = DEFAULT_PRUNE_ITERS;
-
-  PruneCLIArgs(int argc, char *argv[]);
-
-  friend std::ostream &operator<<(std::ostream &out,
-                                  const PruneCLIArgs &cli_args);
 };

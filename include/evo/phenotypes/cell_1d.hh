@@ -9,7 +9,7 @@
 #include "thirdparty/Eigen/Eigen"
 
 typedef Eigen::SparseMatrix<double> sparse_matrix;
-typedef Eigen::SparseLU<sparse_matrix> solver;
+typedef Eigen::SparseLU<sparse_matrix> Solver;
 
 class Cell1DPhenotype {
  public:
@@ -59,7 +59,7 @@ class Cell1DPhenotype {
 
   void develop(const Parameters &params);
   void diffusion(const Parameters &params, Eigen::MatrixXd &b,
-                 Eigen::MatrixXd &x, solver &solver);
+                 Eigen::MatrixXd &x, Solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
   void init_neighbours_map(const Parameters &params);
