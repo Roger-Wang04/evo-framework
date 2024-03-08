@@ -3,7 +3,7 @@
 
 #include "evo/math.hh"
 #include "evo/parameters.hh"
-#include "evo/phenotypes/petal/petal.hh"
+#include "evo/phenotypes/petal.hh"
 
 void init_morphologies(const Parameters &params);
 Morphology get_morphology(std::size_t id, const Parameters &params);
@@ -55,8 +55,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
         this->determine_bullseye_targets(params);
       }
 
-      const auto [det_fitness, cell_comp_factor] =
-          this->current_fitness(params);
+      const auto [det_fitness, cell_comp_factor] = this->current_fitness(params);
       running_fitness += det_fitness * cell_comp_factor;
     }
   }
@@ -212,10 +211,10 @@ void PetalPhenotype::cell_cell_signalling(const Parameters &params) {
   const auto &cells = this->morphology.cells;
 
   for (std::size_t d = 0; d < params.n_signal_gene_types; d++) {
-    std::fill(this->signal_states[d].begin(), this->signal_states[d].end(), 0.0);
-
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
       const std::size_t signal_corrected_id = params.n_diff_gene_types + d;
+
+      this->signal_states[d][n] = 0.0;
 
       for (const auto &nb : interaction_lists[n]) {
         this->signal_states[d][n] +=

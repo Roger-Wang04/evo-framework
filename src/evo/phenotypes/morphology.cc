@@ -1,4 +1,4 @@
-#include "evo/phenotypes/petal/morphology.hh"
+#include "evo/phenotypes/morphology.hh"
 
 /**
  * @brief Create a morphology from a JSON-formatted morphology.

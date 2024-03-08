@@ -4,7 +4,7 @@
 #include "evo-bin/cli.hh"
 #include "evo/gpm.hh"
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
-#include "evo/phenotypes/petal/petal.hh"
+#include "evo/phenotypes/petal.hh"
 
 void print_help_prune(const char *program_name);
 
@@ -106,13 +106,13 @@ void prune_analysis(int argc, char *argv[]) {
 
   std::cout << pruned_length;
 
-  LOG_S(INFO) << "Genome before prunes: " << agent.genotype;
+  LOG_S(INFO) << "Genome before prunes: " << (json)agent.genotype;
 
   for (const auto &prune : root_pv) {
     agent.genotype.apply_prune(prune);
   }
 
-  LOG_S(INFO) << "Genome after prunes: " << agent.genotype;
+  LOG_S(INFO) << "Genome after prunes: " << (json)agent.genotype;
 }
 
 std::size_t dfs_prune(Agent<Genotype, PetalPhenotype> &agent,

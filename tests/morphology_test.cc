@@ -1,4 +1,4 @@
-#include "evo/phenotypes/petal/morphology.hh"
+#include "evo/phenotypes/morphology.hh"
 
 #include <gtest/gtest.h>
 #include <thirdparty/json.hpp>

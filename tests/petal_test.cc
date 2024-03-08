@@ -1,4 +1,4 @@
-#include "evo/phenotypes/petal/petal.hh"
+#include "evo/phenotypes/petal.hh"
 #include "test_utils.hh"
 
 #include <gtest/gtest.h>

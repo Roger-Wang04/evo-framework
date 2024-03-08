@@ -65,3 +65,46 @@ TEST(Math, RungeKuttaHomoDimer) {
     1e-12
   );
 }
+
+TEST(Math, RungeKuttaPigment) {
+  const double K_Hp = 200.0;
+  const double KM_pigment = 200.0;
+  const double k_pigment = 50.0;
+  const double dt = 0.2;
+  const double prig_birth = 10.0;
+  const double dig_birth = 20.0;
+  const double protein_death_rate = 0.2;
+
+  const double prig = 400.0;
+  const double dig = 300.0;
+  const double S = 200.0;
+
+  auto dpigment = math::rk4_pigment(
+    prig,
+    dig,
+    S,
+    K_Hp,
+    KM_pigment,
+    k_pigment,
+    prig_birth,
+    dig_birth,
+    protein_death_rate,
+    dt
+  );
+
+  // Compare our RK4 pigment function against precomputed values
+  std::array<double, 5> expected = {
+    -13.723695999999999,
+    -7.842112,
+    4.0918858886763845,
+    4.633623989060719,
+    -8.725509877737105
+  };
+
+  for (std::size_t i = 0; i < dpigment.size(); i++) {
+    EXPECT_LT(
+      std::abs(dpigment[i] - expected[i]),
+      1e-12
+    ) << i;
+  }
+}

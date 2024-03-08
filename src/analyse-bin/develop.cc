@@ -4,7 +4,7 @@
 #include "evo-bin/cli.hh"
 #include "evo/gpm.hh"
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
-#include "evo/phenotypes/petal/petal.hh"
+#include "evo/phenotypes/petal.hh"
 
 void print_help_develop(const char *program_name);
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "evo/genotypes/linear_genome.hh"
-#include "evo/phenotypes/petal/petal.hh"
+#include "evo/phenotypes/petal.hh"
 #include "evo/phenotypes/noop.hh"
 
 // Genotype and phenotype to use

@@ -79,6 +79,7 @@ concept Phenotype =
 
     /**
      * @brief Calculate the fitness of an individual based on its phenotype.
+     * This method should set the value of the `fitness` instance variable.
      *
      * @param params Parameters
      */

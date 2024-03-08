@@ -60,10 +60,9 @@ struct TFBS {
   TFBS(std::size_t gene_id, double weight, const Parameters &params)
     : TFBS(gene_id, weight, params.init_binding_affinity) {}
 
-  auto operator<=>(const TFBS &) const = default;
-  friend std::ostream &operator<<(std::ostream &out, const TFBS &tfbs);
-
   static double random_weight(rng::RNG &rng);
+
+  auto operator<=>(const TFBS &) const = default;
 };
 
 // TFBS serialization functions
@@ -138,7 +137,6 @@ class Gene {
   }
 
   auto operator<=>(const Gene &) const = default;
-  friend std::ostream &operator<<(std::ostream &out, const Gene &gene);
 };
 
 // Gene serialization functions
@@ -229,8 +227,6 @@ class LinearGenome {
   void undo_prune(const Prune &prune);
 
   auto operator<=>(const LinearGenome &) const = default;
-  friend std::ostream &operator<<(std::ostream &out,
-                                  const LinearGenome &genome);
 
  private:
   void mutate_gene_max_expr(Gene &gene, const Parameters &params,

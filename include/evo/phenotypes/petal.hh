@@ -6,7 +6,7 @@
 
 #include "evo/genotypes/grn.hh"
 #include "evo/gpm.hh"
-#include "evo/phenotypes/petal/morphology.hh"
+#include "evo/phenotypes/morphology.hh"
 
 class PetalPhenotype {
  public:
