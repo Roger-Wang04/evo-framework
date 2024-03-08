@@ -24,10 +24,6 @@ void print_general_help(const char *program_name);
 Parameters load_parameters(const Serializer &serializer,
                            const std::optional<std::string> &parameter_file);
 
-// Analysis functions
-void develop_analysis(int argc, char *argv[]);
-void delete_gene_analysis(int argc, char *argv[]);
-
 int main(int argc, char *argv[]) {
   if (argc < 2) {
     print_general_help(argv[0]);
