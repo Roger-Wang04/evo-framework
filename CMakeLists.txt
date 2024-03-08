@@ -76,6 +76,7 @@ add_executable(analyse
   "${EVO_ANALYSE_SRC_DIR}/main.cc"
   "${EVO_ANALYSE_SRC_DIR}/cli.cc"
   "${EVO_ANALYSE_SRC_DIR}/prune.cc"
+  "${EVO_ANALYSE_SRC_DIR}/develop.cc"
 )
 target_include_directories(analyse PRIVATE "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(analyse PRIVATE evo_lib loguru::loguru)
