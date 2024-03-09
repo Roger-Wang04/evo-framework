@@ -179,9 +179,8 @@ constexpr double ONE_OVER_SIX = 1.0/6.0;
  *     dF/dt = DIG**4/(DIG**4 + K_Hp**4) * S/(S + KM_pigment) * k_pigment
  *     dS/dt = -(da/dt + dF/dt)
  *
- * It returns
- * in [A] is just -2 times the change in [AA] (see above equations). Again,
- * both the change in [A] and [AA] can be retrieved from this function.
+ * It returns the change in PRIG, DIG, flavonol, anthocyanin, and substrate
+ * during dt.
  *
  * @param prig PRIG concentration (unit C)
  * @param dig DIG concentration (unit C)
@@ -243,11 +242,8 @@ inline std::array<double, 5> rk4_pigment(double prig, double dig, double S,
     result[i] = ONE_OVER_SIX * (k1[i] + k4[i] + 2.0 * (k2[i] + k3[i]));
   }
 
-  const double k1_S = -(k1[2] + k1[3]);
-  const double k2_S = -(k2[2] + k2[3]);
-  const double k3_S = -(k3[2] + k3[3]);
-  const double k4_S = -(k4[2] + k4[3]);
-  result[4] = ONE_OVER_SIX * (k1_S + k4_S + 2.0 * (k2_S + k3_S));
+  // dS/dt = -(da/dt + dF/dt)
+  result[4] = -(result[2] + result[3]);
 
   return result;
 }
