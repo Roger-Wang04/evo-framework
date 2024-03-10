@@ -11,11 +11,11 @@ void print_help_develop(const char *program_name);
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "t:F:h";
   static struct option long_opts[] = {
-      {"dev-time", required_argument, nullptr, 't'},
-      {"sample-frequency", required_argument, nullptr, 'F'},
-      {"help", no_argument, nullptr, 'h'},
-      BASE_LONG_OPTS,
-      {nullptr, no_argument, nullptr, 0},
+    {"dev-time", required_argument, nullptr, 't'},
+    {"sample-frequency", required_argument, nullptr, 'F'},
+    {"help", no_argument, nullptr, 'h'},
+    BASE_LONG_OPTS,
+    {nullptr, no_argument, nullptr, 0},
   };
 
   while (true) {
@@ -63,8 +63,7 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
 
 template <class G>
   requires gpm::EvolvableGenotype<G>
-void develop_agent(Agent<G, PetalPhenotype> &agent,
-                   const Parameters &params,
+void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
                    const DevelopCLIArgs &cli_args);
 
 void develop_analysis(int argc, char *argv[]) {
@@ -83,11 +82,8 @@ void develop_analysis(int argc, char *argv[]) {
 
   Serializer run_dir_serializer = Serializer(*cli_args.run_dir);
 
-  auto [gen, agent] = find_agent_or_exit<Genotype, Phenotype>(
-    run_dir_serializer,
-    *cli_args.agent_id,
-    cli_args.generation
-  );
+  auto [gen, agent] = find_agent_or_exit<Genotype, PetalPhenotype>(
+      run_dir_serializer, *cli_args.agent_id, cli_args.generation);
 
   LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
 
@@ -103,8 +99,7 @@ void develop_analysis(int argc, char *argv[]) {
 
 template <class G>
   requires gpm::EvolvableGenotype<G>
-void develop_agent(Agent<G, PetalPhenotype> &agent,
-                   const Parameters &params,
+void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
                    const DevelopCLIArgs &cli_args) {
   std::size_t dev_time = params.n_dev_steps;
   if (cli_args.dev_time) {
@@ -114,8 +109,8 @@ void develop_agent(Agent<G, PetalPhenotype> &agent,
   auto &phenotype = agent.phenotype;
 
   // (time, proteins, pigment) tuple saved at every timestep
-  std::vector<std::tuple<
-    std::size_t, PetalPhenotype::CellsConcentrations, std::vector<double>>> samples;
+  std::vector<std::tuple<std::size_t, PetalPhenotype::CellsConcentrations,
+                         std::vector<double>>> samples;
 
   // Set up development requirements
   PetalPhenotype::Solver solver;
@@ -139,7 +134,8 @@ void develop_agent(Agent<G, PetalPhenotype> &agent,
   result["samples"] = samples;
 
   // Save sampled time points to file
-  std::string develop_filename = "development_" + std::to_string(agent.id) + ".json";
+  std::string develop_filename =
+      "development_" + std::to_string(agent.id) + ".json";
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
 }
 

@@ -336,11 +336,14 @@ void PetalPhenotype::update_mrna_states(const Parameters &params) {
       auto &mrna_dt_i = this->mrna_states_dt[gene_i][n];
       const auto &mrna_i = this->mrna_states[gene_i][n];
 
-      double enhancer = 0.0;
-      if (transcrs[n] > 0.0) {
-        double trscr2 = transcrs[n] * transcrs[n];
-        enhancer = gene_max_expr * math::hill2(trscr2, 1.0);
-      }
+      const double enhancer = [&]() {
+        if (transcrs[n] > 0.0) {
+          double trscr2 = transcrs[n] * transcrs[n];
+          return gene_max_expr * math::hill2(trscr2, 1.0);
+        } else {
+          return 0.0;
+        }
+      }();
 
       mrna_dt_i = math::rk4_birth_death(mrna_i, enhancer, gene_decay, params.dt,
                                         params.dt_over_24);

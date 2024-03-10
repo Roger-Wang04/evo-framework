@@ -19,13 +19,15 @@
  */
 template <class G, class P>
   requires gpm::GPM<G, P>
-void Simulation<G, P>::new_run(
-    const std::string &output_dir, const std::string &run_name,
+Simulation<G, P>::Simulation(
+    const std::string &output_dir,
+    const std::string &run_name,
     const std::optional<std::string> &parameter_file,
-    const std::optional<json> &overwrite_parameters_json, std::size_t n_threads,
-    std::uint64_t seed) {
-  // Create the output directory
-  this->serializer = Serializer(fs::path(output_dir) / fs::path(run_name));
+    const std::optional<json> &overwrite_parameters_json,
+    std::size_t n_threads,
+    std::uint64_t seed)
+    : serializer(Serializer(fs::path(output_dir) / fs::path(run_name))),
+      generation_start(0) {
   fs::create_directories(this->serializer.output_dir);
   LOG_S(INFO) << "Creating run output directory "
               << this->serializer.output_dir;
@@ -44,7 +46,6 @@ void Simulation<G, P>::new_run(
   this->population = Population<G, P>(this->params, n_threads, seed);
   this->population.init_random_population(this->params);
 
-  this->generation_start = 0;
   this->generation_end = this->params.n_generations;
 }
 
@@ -59,12 +60,13 @@ void Simulation<G, P>::new_run(
  */
 template <class G, class P>
   requires gpm::GPM<G, P>
-void Simulation<G, P>::recover_run(
+Simulation<G, P>::Simulation(
     const std::string &recover_run_dir,
     const std::optional<std::string> &parameter_file,
-    const std::optional<json> &overwrite_parameters_json, std::size_t n_threads,
-    std::uint64_t seed) {
-  this->serializer = Serializer(fs::path(recover_run_dir));
+    const std::optional<json> &overwrite_parameters_json,
+    std::size_t n_threads,
+    std::uint64_t seed)
+    : serializer(Serializer(fs::path(recover_run_dir))) {
   if (!fs::is_directory(this->serializer.output_dir)) {
     LOG_S(ERROR) << "Invalid directory " << this->serializer.output_dir << '\n';
     exit(1);

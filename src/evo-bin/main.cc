@@ -30,22 +30,23 @@ int main(int argc, char *argv[]) {
   // Initialise the simulation state based on cli arguments. If the
   // --recover-run argument is passed, it will try to recover a run from the
   // given directory, otherwise it will initialise a new run
-  Simulation<Genotype, Phenotype> s;
-  if (cli_args.recover_run) {
-    // Load population and parameters state from a run directory
-    LOG_S(INFO) << "Recovering run from " << *cli_args.recover_run;
+  Simulation<Genotype, Phenotype> s = [&]() {
+    if (cli_args.recover_run) {
+      // Load population and parameters state from a run directory
+      LOG_S(INFO) << "Recovering run from " << *cli_args.recover_run;
 
-    s.recover_run(*cli_args.recover_run, cli_args.parameter_file,
-                  cli_args.overwrite_parameters_json, *cli_args.n_threads,
-                  rng_seed);
-  } else {
-    // Initialise a new run
-    LOG_S(INFO) << "Initialising new run";
+      return Simulation<Genotype, Phenotype>(
+          *cli_args.recover_run, cli_args.parameter_file,
+          cli_args.overwrite_parameters_json, *cli_args.n_threads, rng_seed);
+    } else {
+      // Initialise a new run
+      LOG_S(INFO) << "Initialising new run";
 
-    s.new_run(*cli_args.output_dir, *cli_args.run_name, cli_args.parameter_file,
-              cli_args.overwrite_parameters_json, *cli_args.n_threads,
-              rng_seed);
-  }
+      return Simulation<Genotype, Phenotype>(
+          *cli_args.output_dir, *cli_args.run_name, cli_args.parameter_file,
+          cli_args.overwrite_parameters_json, *cli_args.n_threads, rng_seed);
+    }
+  }();
 
   // Number of generations passed through CLI args takes precedence over
   // parameter file

@@ -200,50 +200,49 @@ inline std::array<double, 5> rk4_pigment(double prig, double dig, double S,
                                          double dig_birth,
                                          double protein_death_rate, double dt) {
   double K_Hp4 = std::pow(K_Hp, 4);
-
   double k1_substr = substrate_mm(S, KM_pigment) * k_pigment;
 
   double k1[4] = {
-    dt * dprotein_dt(prig, prig_birth, protein_death_rate), // dprig/dt
-    dt * dprotein_dt(dig, dig_birth, protein_death_rate),   // ddig/dt
-    dt * df_dt(dig, k1_substr, K_Hp4),                      // df/dt
-    dt * da_dt(prig, k1_substr, K_Hp4)                      // da/dt
+    dprotein_dt(prig, prig_birth, protein_death_rate), // dprig/dt
+    dprotein_dt(dig, dig_birth, protein_death_rate),   // ddig/dt
+    df_dt(dig, k1_substr, K_Hp4),                      // df/dt
+    da_dt(prig, k1_substr, K_Hp4)                      // da/dt
   };
 
-  double k2_substr = substrate_mm(S + 0.5 * -(k1[2] + k1[3]), KM_pigment) * k_pigment;
+  double k2_substr = substrate_mm(S + 0.5 * -(k1[2] + k1[3])*dt, KM_pigment) * k_pigment;
 
   double k2[4] = {
-    dt * dprotein_dt(prig + 0.5 * k1[0], prig_birth, protein_death_rate),
-    dt * dprotein_dt(dig + 0.5 * k1[1], dig_birth, protein_death_rate),
-    dt * df_dt(dig + 0.5 * k1[1], k2_substr, K_Hp4),
-    dt * da_dt(prig + 0.5 * k1[0], k2_substr, K_Hp4)
+    dprotein_dt(prig + 0.5 * k1[0] * dt, prig_birth, protein_death_rate),
+    dprotein_dt(dig + 0.5 * k1[1] * dt, dig_birth, protein_death_rate),
+    df_dt(dig + 0.5 * k1[1] * dt, k2_substr, K_Hp4),
+    da_dt(prig + 0.5 * k1[0] * dt, k2_substr, K_Hp4)
   };
 
-  double k3_substr = substrate_mm(S + 0.5 * -(k2[2] + k2[3]), KM_pigment) * k_pigment;
+  double k3_substr = substrate_mm(S + 0.5 * -(k2[2] + k2[3]) * dt, KM_pigment) * k_pigment;
 
   double k3[4] = {
-    dt * dprotein_dt(prig + 0.5 * k2[0], prig_birth, protein_death_rate),
-    dt * dprotein_dt(dig + 0.5 * k2[1], dig_birth, protein_death_rate),
-    dt * df_dt(dig + 0.5 * k2[1], k3_substr, K_Hp4),
-    dt * da_dt(prig + 0.5 * k2[0], k3_substr, K_Hp4)
+    dprotein_dt(prig + 0.5 * k2[0] * dt, prig_birth, protein_death_rate),
+    dprotein_dt(dig + 0.5 * k2[1] * dt, dig_birth, protein_death_rate),
+    df_dt(dig + 0.5 * k2[1] * dt, k3_substr, K_Hp4),
+    da_dt(prig + 0.5 * k2[0] * dt, k3_substr, K_Hp4)
   };
 
-  double k4_substr = substrate_mm(S + -(k3[2] + k3[3]), KM_pigment) * k_pigment;
+  double k4_substr = substrate_mm(S + -(k3[2] + k3[3]) * dt, KM_pigment) * k_pigment;
 
   double k4[4] = {
-    dt * dprotein_dt(prig + k3[0], prig_birth, protein_death_rate),
-    dt * dprotein_dt(dig + k3[1], dig_birth, protein_death_rate),
-    dt * df_dt(dig + k3[1], k4_substr, K_Hp4),
-    dt * da_dt(prig + k3[0], k4_substr, K_Hp4)
+    dprotein_dt(prig + k3[0] * dt, prig_birth, protein_death_rate),
+    dprotein_dt(dig + k3[1] * dt, dig_birth, protein_death_rate),
+    df_dt(dig + k3[1] * dt, k4_substr, K_Hp4),
+    da_dt(prig + k3[0] * dt, k4_substr, K_Hp4)
   };
 
   std::array<double, 5> result;
   for (int i = 0; i < 4; ++i) {
-    result[i] = ONE_OVER_SIX * (k1[i] + k4[i] + 2.0 * (k2[i] + k3[i]));
+    result[i] = dt* ONE_OVER_SIX * (k1[i] + k4[i] + 2.0 * (k2[i] + k3[i]));
   }
 
   // dS/dt = -(da/dt + dF/dt)
-  result[4] = -(result[2] + result[3]);
+  result[4] = -result[2] - result[3];
 
   return result;
 }
