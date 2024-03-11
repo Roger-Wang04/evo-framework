@@ -29,6 +29,7 @@ struct Parameters {
   std::vector<std::tuple<std::size_t, std::size_t, std::size_t>>
       dimer_reactions;
   std::unordered_set<std::size_t> dimer_gene_ids;
+  std::size_t constitutive_gene_type;
 
   std::size_t n_morphologies;
   std::string morphology_database;
@@ -119,6 +120,7 @@ inline Parameters::Parameters() {
   for (const auto &[_a, _b, dimer_gene] : this->dimer_reactions) {
     this->dimer_gene_ids.insert(dimer_gene);
   }
+  this->constitutive_gene_type = 0; // 0 is the morphogen gene
 
   this->n_morphologies = 1000;
   this->morphology_database = "./databases/petal_database_320_voronoi_n1000";
@@ -174,7 +176,7 @@ inline Parameters::Parameters() {
   this->prob_gene_dimer_dissociation_change = 0.0005;
   this->prob_whole_genome_duplication = 0.0;  // 0.0001
   this->prob_tfbs_weight_rev = 0.0002;
-  this->prob_tfbs_duplication = 0.0005;
+  this->prob_tfbs_duplication = 0.0006;
   this->prob_tfbs_deletion = 0.00075;
   this->prob_tfbs_type_change = 0.0002;
   this->prob_tfbs_binding_aff_change = 0.002;
@@ -214,6 +216,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   k_pigment,
   dimer_reactions,
   dimer_gene_ids,
+  constitutive_gene_type,
 
   dt,
   dt_over_24,

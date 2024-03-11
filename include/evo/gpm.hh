@@ -68,14 +68,15 @@ concept Phenotype =
     { P::pre_run(params) } -> std::same_as<void>;
 
     /**
-     * @brief Map the genotype to its phenotype. This is called during
-     * evaluation before determining the fitness.
+     * @brief The constructor of the phenotype class should map the genotype to
+     * its phenotype. This is called during evaluation before determining the
+     * fitness.
      *
      * @param genotype Genotype of an individual
      * @param params Parameters
      * @param rng Random number generator
      */
-    { phenotype.from_genotype(genotype, params, rng) } -> std::same_as<void>;
+    P(genotype, params, rng);
 
     /**
      * @brief Calculate the fitness of an individual based on its phenotype.

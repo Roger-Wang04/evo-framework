@@ -27,9 +27,8 @@ class PetalPhenotype {
 
   PetalPhenotype() = default;
 
+  PetalPhenotype(const Genotype &genotype, const Parameters &params, rng::RNG &rng);
   static void pre_run(const Parameters &params);
-  void from_genotype(const Genotype &genotype, const Parameters &params,
-                     rng::RNG &rng);
   void determine_fitness(const Parameters &params);
   json json_verbose() const;
 
@@ -40,39 +39,50 @@ class PetalPhenotype {
                  const Solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
-  void update_mrna_states(const Parameters &params);
-  void update_protein_states_without_dimers(const Parameters &params);
-#ifdef USE_DIMERS
-  void update_protein_states_with_dimers(const Parameters &params);
-  std::unordered_map<std::size_t, std::vector<double>> get_dimer_fluxes(
+  void prepare_rk_state_variables(const CellsConcentrations &mrna_ks,
+                                  const CellsConcentrations &protein_ks,
+                                  const double mult, const Parameters &params);
+  void rk_step(
+    CellsConcentrations &k_mrnas, CellsConcentrations &k_proteins,
+    const Parameters &params);
+  void pigment_dynamics(const Parameters &params);
+  double get_gene_transcription(std::size_t gene_i, std::size_t n,
+                                std::size_t tfbs_offset, const Parameters &params);
+  double dmrna_dt(std::size_t gene_i, std::size_t n, std::size_t tfbs_offset,
+                  const Parameters &params);
+  double dprotein_dt(std::size_t protein_i, std::size_t n,
       const Parameters &params);
-#endif
 
  private:
-  CellsConcentrations mrna_states_dt;
-  CellsConcentrations signal_states;
-  // Sums of mRNA concentrations used for translation in protein integration
-  CellsConcentrations transls;
+  // For Runge-Kutta integration
+  CellsConcentrations mrna_states_k;
+  CellsConcentrations protein_states_k;
+  CellsConcentrations signal_states_k;
+
+  CellsConcentrations k1_mrnas;
+  CellsConcentrations k1_proteins;
+  CellsConcentrations k2_mrnas;
+  CellsConcentrations k2_proteins;
+  CellsConcentrations k3_mrnas;
+  CellsConcentrations k3_proteins;
+  CellsConcentrations k4_mrnas;
+  CellsConcentrations k4_proteins;
 
   std::unordered_map<int, double> bullseye_targets;
 
   std::unordered_set<std::size_t> constitutive_cells;
   std::unordered_set<std::size_t> unique_gene_ids;
+  std::unordered_map<std::size_t, std::unordered_set<std::size_t>> gene_type_copy_idxs;
 
   std::vector<std::size_t> genes_n_tfbs;
   std::vector<std::size_t> gene_types;
   std::vector<double> genes_max_exprs;
   std::vector<double> genes_decay_rates;
-#ifdef USE_DIMERS
-  std::unordered_map<std::size_t, std::pair<double, double>> dimer_ks;
-  std::unordered_set<std::size_t> monomer_gene_ids;
-#endif
-
   std::vector<std::size_t> tfbs_types;
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
 
-  void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);
+  void map_genes_and_tfbs(const Genotype &genotype);
   void get_diffusing_gene_ids(const Genotype &genotype,
                               const Parameters &params);
 

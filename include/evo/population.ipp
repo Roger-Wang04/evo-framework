@@ -38,7 +38,7 @@ Aggregate<double> Population<G, P>::evaluate_agents_parallel(
     std::size_t{0}, params.pop_size, [&](const std::size_t i) {
       Agent<G, P> &agent = this->agents[i];
 
-      agent.phenotype.from_genotype(agent.genotype, params, thread_rng);
+      agent.phenotype = P(agent.genotype, params, thread_rng);
       agent.phenotype.determine_fitness(params);
 
       if (agent.phenotype.fitness < 1.0) [[unlikely]] {

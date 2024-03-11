@@ -126,7 +126,6 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 
     phenotype.intracellular_dynamics(params);
     phenotype.diffusion(params, b, solver);
-    phenotype.cell_cell_signalling(params);
   }
 
   json result;

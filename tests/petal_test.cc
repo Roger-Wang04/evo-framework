@@ -33,8 +33,7 @@ TEST(PetalPhenotype, ActivatingAndInhibitingExpressions) {
 
   PetalPhenotype::pre_run(params);
 
-  PetalPhenotype petal;
-  petal.from_genotype(genome, params, RNG);
+  PetalPhenotype petal(genome, params, RNG);
 
   petal.determine_fitness(params);
 
@@ -74,8 +73,7 @@ TEST(PetalPhenotype, DiffusionMassBalance) {
 
   PetalPhenotype::pre_run(params);
 
-  PetalPhenotype petal;
-  petal.from_genotype(genome, params, RNG);
+  PetalPhenotype petal(genome, params, RNG);
 
   // Diffusion requirements
   PetalPhenotype::Solver solver;

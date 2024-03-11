@@ -12,8 +12,8 @@ class NoopPhenotype {
 public:
   NoopPhenotype() {}
 
+  NoopPhenotype(const G &, const Parameters &, rng::RNG &) {}
   static void pre_run(const Parameters &) {}
-  void from_genotype(const G &, const Parameters &, rng::RNG &) {}
   void determine_fitness(const Parameters &) {}
   json json_verbose() const { return json{}; }
 
@@ -23,12 +23,8 @@ public:
 // Serialization functions
 template <class G>
   requires gpm::EvolvableGenotype<G>
-void to_json(json &j, const NoopPhenotype<G> &phenotype) {
-  j = json{ {"fitness", phenotype.fitness} };
-}
+void to_json(json &, const NoopPhenotype<G> &) {}
 
 template <class G>
   requires gpm::EvolvableGenotype<G>
-void from_json(const json &j, NoopPhenotype<G> &phenotype) {
-  j.at("fitness").get_to(phenotype.fitness);
-}
+void from_json(const json &, NoopPhenotype<G> &) {}
