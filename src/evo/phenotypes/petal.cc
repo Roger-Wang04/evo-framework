@@ -313,8 +313,8 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     const auto &k4 = this->k4_mrnas[gene_i];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->mrna_states[gene_i][n] +=
-          (k1[n] + k4[n] + 2 * (k2[n] + k3[n])) / 6.0;
+      this->mrna_states[gene_i][n] += params.dt * math::ONE_OVER_SIX *
+          (k1[n] + k4[n] + 2.0 * (k2[n] + k3[n]));
     }
 
     const std::size_t gene_id = this->gene_types[gene_i];
@@ -335,8 +335,8 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     const auto &k4 = this->k4_proteins[gene_id];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->protein_states[gene_id][n] +=
-          (k1[n] + k4[n] + 2 * (k2[n] + k3[n])) / 6.0;
+      this->protein_states[gene_id][n] += params.dt * math::ONE_OVER_SIX *
+          (k1[n] + k4[n] + 2.0 * (k2[n] + k3[n]));
     }
   }
 }
