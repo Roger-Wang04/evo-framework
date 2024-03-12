@@ -69,7 +69,7 @@ class PetalPhenotype {
   std::unordered_map<int, double> bullseye_targets;
 
   std::unordered_set<std::size_t> constitutive_cells;
-  std::unordered_set<std::size_t> unique_gene_ids;
+  std::vector<std::size_t> unique_gene_ids;
   std::unordered_map<std::size_t, std::unordered_set<std::size_t>>
       gene_type_copy_idxs;
 
@@ -80,6 +80,8 @@ class PetalPhenotype {
   std::vector<std::size_t> tfbs_types;
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
+  std::vector<std::size_t> gene_tfbs_signal_idxs;
+  std::vector<std::size_t> gene_tfbs_protein_idxs;
 
   void map_genes_and_tfbs(const Genotype &genotype);
   void get_diffusing_gene_ids(const Genotype &genotype,

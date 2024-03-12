@@ -254,25 +254,25 @@ void PetalPhenotype::cell_cell_signalling(const Parameters &params) {
   }
 }
 
+constexpr static double TWO_THIRDS = 2.0/3.0;
+
 void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   // First integration pigments
   this->pigment_dynamics(params);
 
   // Then integrate the system of mRNA and protein equations
 
+  // Calculate k1 values, i.e. just the derivative at this point
   // Prepare state variables for k1. For k1, the state variables are just the
-  // values of the variables in this time step.
+  // values at this time step.
   this->mrna_states_k = this->mrna_states;
   this->protein_states_k = this->protein_states;
-  this->cell_cell_signalling(params);
-  // Calculate k1 values, i.e. just the derivative at this point
   this->mrna_protein_rk_step(this->k1_mrnas, this->k1_proteins, params);
 
-  // Prepare the state variables at x + dt/2*k1 for the next (k2) step
-  this->prepare_rk_state_variables(this->k1_mrnas, this->k1_proteins,
-                                   0.6666666666666666 * params.dt, params);
-  this->cell_cell_signalling(params);
   // Calculate k2 values, i.e. the derivative at point x + dt/2*k1
+  // Prepare the state variables x + dt/2*k1 for the next (k2) step
+  this->prepare_rk_state_variables(this->k1_mrnas, this->k1_proteins,
+                                   TWO_THIRDS * params.dt, params);
   this->mrna_protein_rk_step(this->k2_mrnas, this->k2_proteins, params);
 
   // Next, update the state variables. We use Ralston's second-order method,
@@ -306,7 +306,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   }
 
   // Update protein values
-  for (const auto &[gene_id, _] : this->gene_type_copy_idxs) {
+  for (const auto gene_id : this->unique_gene_ids) {
     const auto &k1 = this->k1_proteins[gene_id];
     const auto &k2 = this->k2_proteins[gene_id];
 
@@ -337,12 +337,15 @@ void PetalPhenotype::prepare_rk_state_variables(
     }
   }
 
-  for (const auto &[gene_id, _] : this->gene_type_copy_idxs) {
+  for (const auto gene_id : this->unique_gene_ids) {
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
       this->protein_states_k[gene_id][n] =
           this->protein_states[gene_id][n] + mult * protein_ks[gene_id][n];
     }
   }
+
+  // We also need to recalculate signal states at this new increment
+  this->cell_cell_signalling(params);
 }
 
 inline void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
@@ -362,7 +365,7 @@ inline void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
   }
 
   // Calculate k_n for proteins
-  for (const auto &[gene_id, _] : this->gene_type_copy_idxs) {
+  for (const auto gene_id : this->unique_gene_ids) {
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
       k_proteins[gene_id][n] = this->dprotein_dt(gene_id, n, params);
     }
@@ -445,12 +448,14 @@ void PetalPhenotype::pigment_dynamics(const Parameters &params) {
  * @param genotype Linear genome
  */
 void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype) {
+  std::set<std::size_t> unique_gene_ids_set;
+
   for (std::size_t gene_i = 0; gene_i < genotype.chromosome.size(); gene_i++) {
     const auto &gene = genotype.chromosome[gene_i];
 
     this->genes_n_tfbs.push_back(gene.tfbss.size());
     this->gene_types.push_back(gene.id);
-    this->unique_gene_ids.insert(gene.id);
+    unique_gene_ids_set.insert(gene.id);
     this->genes_max_exprs.push_back(gene.max_expr);
     this->genes_decay_rates.push_back(gene.decay_rate);
     this->gene_type_copy_idxs[gene.id].insert(gene_i);
@@ -461,6 +466,11 @@ void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype) {
       this->tfbs_binding_affinities2.push_back(tfbs.binding_affinity2);
     }
   }
+
+  this->unique_gene_ids = std::vector<std::size_t>(
+    unique_gene_ids_set.cbegin(),
+    unique_gene_ids_set.cend()
+  );
 }
 
 void PetalPhenotype::get_diffusing_gene_ids(const Genotype &genome,
