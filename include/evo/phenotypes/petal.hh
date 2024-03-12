@@ -27,7 +27,8 @@ class PetalPhenotype {
 
   PetalPhenotype() = default;
 
-  PetalPhenotype(const Genotype &genotype, const Parameters &params, rng::RNG &rng);
+  PetalPhenotype(const Genotype &genotype, const Parameters &params,
+                 rng::RNG &rng);
   static void pre_run(const Parameters &params);
   void determine_fitness(const Parameters &params);
   json json_verbose() const;
@@ -42,16 +43,17 @@ class PetalPhenotype {
   void prepare_rk_state_variables(const CellsConcentrations &mrna_ks,
                                   const CellsConcentrations &protein_ks,
                                   const double mult, const Parameters &params);
-  void rk_step(
-    CellsConcentrations &k_mrnas, CellsConcentrations &k_proteins,
-    const Parameters &params);
-  void pigment_dynamics(const Parameters &params);
+  void mrna_protein_rk_step(CellsConcentrations &k_mrnas,
+                            CellsConcentrations &k_proteins,
+                            const Parameters &params);
   double get_gene_transcription(std::size_t gene_i, std::size_t n,
-                                std::size_t tfbs_offset, const Parameters &params);
+                                std::size_t tfbs_offset,
+                                const Parameters &params) const;
   double dmrna_dt(std::size_t gene_i, std::size_t n, std::size_t tfbs_offset,
-                  const Parameters &params);
+                  const Parameters &params) const;
   double dprotein_dt(std::size_t protein_i, std::size_t n,
-      const Parameters &params);
+                     const Parameters &params) const;
+  void pigment_dynamics(const Parameters &params);
 
  private:
   // For Runge-Kutta integration
@@ -63,16 +65,13 @@ class PetalPhenotype {
   CellsConcentrations k1_proteins;
   CellsConcentrations k2_mrnas;
   CellsConcentrations k2_proteins;
-  CellsConcentrations k3_mrnas;
-  CellsConcentrations k3_proteins;
-  CellsConcentrations k4_mrnas;
-  CellsConcentrations k4_proteins;
 
   std::unordered_map<int, double> bullseye_targets;
 
   std::unordered_set<std::size_t> constitutive_cells;
   std::unordered_set<std::size_t> unique_gene_ids;
-  std::unordered_map<std::size_t, std::unordered_set<std::size_t>> gene_type_copy_idxs;
+  std::unordered_map<std::size_t, std::unordered_set<std::size_t>>
+      gene_type_copy_idxs;
 
   std::vector<std::size_t> genes_n_tfbs;
   std::vector<std::size_t> gene_types;

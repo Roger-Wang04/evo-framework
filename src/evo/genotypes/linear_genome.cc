@@ -1,10 +1,10 @@
+#include "evo/genotypes/linear_genome.hh"
+
 #include <algorithm>
 #include <iostream>
 #include <numeric>
 #include <random>
 #include <ranges>
-
-#include "evo/genotypes/linear_genome.hh"
 
 // Uncomment this if you _DONT_ want to ensure that at least one copy of every
 // single gene gets maintained in the genome throughout evolution. That is, when

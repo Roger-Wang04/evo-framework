@@ -39,12 +39,6 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                   std::vector<double>(params.n_dev_cells, 0.0)),
       k2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       k2_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0)),
-      k3_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      k3_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0)),
-      k4_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      k4_proteins(params.n_gene_types,
                   std::vector<double>(params.n_dev_cells, 0.0)) {
   // Map linear genome to GRN
   this->grn.from_genome(genotype);
@@ -130,14 +124,6 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
   this->k2_mrnas = CellsConcentrations(genotype_n_gene_types,
                                        std::vector<double>(n_dev_cells, 0.0));
   this->k2_proteins = CellsConcentrations(
-      params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
-  this->k3_mrnas = CellsConcentrations(genotype_n_gene_types,
-                                       std::vector<double>(n_dev_cells, 0.0));
-  this->k3_proteins = CellsConcentrations(
-      params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
-  this->k4_mrnas = CellsConcentrations(genotype_n_gene_types,
-                                       std::vector<double>(n_dev_cells, 0.0));
-  this->k4_proteins = CellsConcentrations(
       params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
 
   // Map linear genome to GRN
@@ -274,47 +260,39 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
 
   // Then integrate the system of mRNA and protein equations
 
-  // Prepare state variables for k1
+  // Prepare state variables for k1. For k1, the state variables are just the
+  // values of the variables in this time step.
   this->mrna_states_k = this->mrna_states;
   this->protein_states_k = this->protein_states;
   this->cell_cell_signalling(params);
-  // Calculate k1 values
-  this->rk_step(this->k1_mrnas, this->k1_proteins, params);
+  // Calculate k1 values, i.e. just the derivative at this point
+  this->mrna_protein_rk_step(this->k1_mrnas, this->k1_proteins, params);
 
-  // Prepare the mRNA, protein, and signal states variables at x + dt/2*k1
-  // for the next step
+  // Prepare the state variables at x + dt/2*k1 for the next (k2) step
   this->prepare_rk_state_variables(this->k1_mrnas, this->k1_proteins,
-                                   0.5 * params.dt, params);
+                                   0.6666666666666666 * params.dt, params);
   this->cell_cell_signalling(params);
-  // Calculate k2 values
-  this->rk_step(this->k2_mrnas, this->k2_proteins, params);
+  // Calculate k2 values, i.e. the derivative at point x + dt/2*k1
+  this->mrna_protein_rk_step(this->k2_mrnas, this->k2_proteins, params);
 
-  // Prepare the mRNA, protein, and signal states concentrations variables
-  // at x + dt/2*k2 for the next step
-  this->prepare_rk_state_variables(this->k2_mrnas, this->k2_proteins,
-                                   0.5 * params.dt, params);
-  this->cell_cell_signalling(params);
-  // Calculate k3 values
-  this->rk_step(this->k3_mrnas, this->k3_proteins, params);
-
-  // Prepare the mRNA, protein, and signal states concentrations variables
-  // at x + dt/2*k2 for the next step
-  this->prepare_rk_state_variables(this->k3_mrnas, this->k3_proteins, params.dt,
-                                   params);
-  this->cell_cell_signalling(params);
-  // Calculate k4 values
-  this->rk_step(this->k4_mrnas, this->k4_proteins, params);
+  // Next, update the state variables. We use Ralston's second-order method,
+  // which has a minimum local error bound
+  // (https://www.ams.org/journals/mcom/1962-16-080/S0025-5718-1962-0150954-0/).
+  // Its Butcher tableau is as follows:
+  //   0  |  0    0
+  //  2/3 | 2/3   0
+  //  ---------------
+  //      | 1/4  3/4
+  //
+  // That is, y_{n+1} = y_n + (Δt)(1/4 * k1 + 3/4 * k2)
 
   // Update mRNA values
   for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
     const auto &k1 = this->k1_mrnas[gene_i];
     const auto &k2 = this->k2_mrnas[gene_i];
-    const auto &k3 = this->k3_mrnas[gene_i];
-    const auto &k4 = this->k4_mrnas[gene_i];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->mrna_states[gene_i][n] += params.dt * math::ONE_OVER_SIX *
-          (k1[n] + k4[n] + 2.0 * (k2[n] + k3[n]));
+      this->mrna_states[gene_i][n] += params.dt * (0.25 * k1[n] + 0.75 * k2[n]);
     }
 
     const std::size_t gene_id = this->gene_types[gene_i];
@@ -331,16 +309,24 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   for (const auto &[gene_id, _] : this->gene_type_copy_idxs) {
     const auto &k1 = this->k1_proteins[gene_id];
     const auto &k2 = this->k2_proteins[gene_id];
-    const auto &k3 = this->k3_proteins[gene_id];
-    const auto &k4 = this->k4_proteins[gene_id];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->protein_states[gene_id][n] += params.dt * math::ONE_OVER_SIX *
-          (k1[n] + k4[n] + 2.0 * (k2[n] + k3[n]));
+      this->protein_states[gene_id][n] +=
+          params.dt * (0.25 * k1[n] + 0.75 * k2[n]);
     }
   }
 }
 
+/**
+ * @brief This method prepares a copy of the current state's variables sampled
+ * at various increments to approximate the next values using a Runge-Kutta
+ * method.
+ *
+ * @param mrna_ks k_ns of the mRNAs
+ * @param protein_ks k_ns of the proteins
+ * @param mult Multiplier of the increment
+ * @param params Parameters
+ */
 void PetalPhenotype::prepare_rk_state_variables(
     const CellsConcentrations &mrna_ks, const CellsConcentrations &protein_ks,
     double mult, const Parameters &params) {
@@ -359,9 +345,9 @@ void PetalPhenotype::prepare_rk_state_variables(
   }
 }
 
-void PetalPhenotype::rk_step(CellsConcentrations &k_mrnas,
-                             CellsConcentrations &k_proteins,
-                             const Parameters &params) {
+inline void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
+                                                 CellsConcentrations &k_proteins,
+                                                 const Parameters &params) {
   std::size_t tfbs_index = 0;
 
   // Calculate k_n for genes
@@ -383,19 +369,9 @@ void PetalPhenotype::rk_step(CellsConcentrations &k_mrnas,
   }
 }
 
-void PetalPhenotype::pigment_dynamics(const Parameters &params) {
-  int target_antho_idx =
-      params.n_diff_gene_types + params.n_signal_gene_types + 1;
-
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    this->pigment_states[n] += this->protein_states[target_antho_idx][n] *
-                               params.dt * params.k_pigment;
-  }
-}
-
-[[nodiscard]] double PetalPhenotype::dmrna_dt(std::size_t gene_i, std::size_t n,
-                                              std::size_t tfbs_offset,
-                                              const Parameters &params) {
+[[nodiscard]] inline double PetalPhenotype::dmrna_dt(
+    std::size_t gene_i, std::size_t n, std::size_t tfbs_offset,
+    const Parameters &params) const {
   const double enhancer =
       this->get_gene_transcription(gene_i, n, tfbs_offset, params);
   const double gene_decay = this->genes_decay_rates[gene_i];
@@ -404,9 +380,9 @@ void PetalPhenotype::pigment_dynamics(const Parameters &params) {
   return enhancer - gene_decay * mrna_i;
 }
 
-[[nodiscard]] double PetalPhenotype::get_gene_transcription(
+[[nodiscard]] inline double PetalPhenotype::get_gene_transcription(
     std::size_t gene_i, std::size_t n, std::size_t tfbs_offset,
-    const Parameters &params) {
+    const Parameters &params) const {
   const std::size_t gene_n_tfbs = this->genes_n_tfbs[gene_i];
 
   // Get mRNA transcription rates based on protein concentrations in the
@@ -417,12 +393,12 @@ void PetalPhenotype::pigment_dynamics(const Parameters &params) {
   double transcr = 0.0;
   for (std::size_t j = tfbs_offset; j < tfbs_offset + gene_n_tfbs; j++) {
     const std::size_t tfbs_type = this->tfbs_types[j];
-    const double weight = this->tfbs_weights[j];
-    const double binding_affinity2 = this->tfbs_binding_affinities2[j];
     const auto from_protein_conc =
         is_signalling_gene_type(tfbs_type, params)
             ? this->signal_states_k[tfbs_type - params.n_diff_gene_types][n]
             : this->protein_states_k[tfbs_type][n];
+    const double weight = this->tfbs_weights[j];
+    const double binding_affinity2 = this->tfbs_binding_affinities2[j];
 
     const double from_protein_conc2 = from_protein_conc * from_protein_conc;
     transcr += weight * math::hill2(from_protein_conc2, binding_affinity2);
@@ -437,15 +413,24 @@ void PetalPhenotype::pigment_dynamics(const Parameters &params) {
   }
 }
 
-[[nodiscard]] double PetalPhenotype::dprotein_dt(std::size_t gene_id,
-                                                 std::size_t n,
-                                                 const Parameters &params) {
+[[nodiscard]] inline double PetalPhenotype::dprotein_dt(
+    std::size_t gene_id, std::size_t n, const Parameters &params) const {
   double transl = 0.0;
-  for (const double gene_i : this->gene_type_copy_idxs[gene_id]) {
+  for (const auto gene_i : this->gene_type_copy_idxs.at(gene_id)) {
     transl += this->mrna_states_k[gene_i][n];
   }
 
   return transl - params.protein_decay * this->protein_states_k[gene_id][n];
+}
+
+void PetalPhenotype::pigment_dynamics(const Parameters &params) {
+  int target_antho_idx =
+      params.n_diff_gene_types + params.n_signal_gene_types + 1;
+
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    this->pigment_states[n] += this->protein_states[target_antho_idx][n] *
+                               params.dt * params.k_pigment;
+  }
 }
 
 /**

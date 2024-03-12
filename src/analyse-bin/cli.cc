@@ -1,10 +1,11 @@
+#include "analyse-bin/cli.hh"
+
 #include <iostream>
 #include <loguru.hpp>
 #include <sstream>
 
 #include "evo/rng.hh"
 #include "evo-bin/cli.hh"
-#include "analyse-bin/cli.hh"
 
 bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
   switch (opt) {

@@ -71,10 +71,10 @@ int main(int argc, char *argv[]) {
 
     if (t % 5 == 0) {
       LOG_F(INFO,
-            "[Gen %lu] Fitness: Max: %.2f, Min: %.2f, Mean: %.2f ± %.2f | "
+            "[Gen %lu] Fitness: Max: %.2f (%lu), Min: %.2f, Mean: %.2f ± %.2f | "
             "Time: %.2fs",
-            t, fitness_agg.max, fitness_agg.min, fitness_agg.mean,
-            fitness_agg.stddev, elapsed.count());
+            t, fitness_agg.max, fitness_agg.max_idx, fitness_agg.min,
+            fitness_agg.mean, fitness_agg.stddev, elapsed.count());
     }
 
     if (t % s.params.freq_save_data == 0) {
