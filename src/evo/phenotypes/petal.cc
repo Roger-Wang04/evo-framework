@@ -351,17 +351,17 @@ void PetalPhenotype::prepare_rk_state_variables(
 inline void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
                                                  CellsConcentrations &k_proteins,
                                                  const Parameters &params) {
-  std::size_t tfbs_index = 0;
+  std::size_t tfbs_offset = 0;
 
   // Calculate k_n for genes
   for (std::size_t gene_i = 0; gene_i < k_mrnas.size(); gene_i++) {
     const std::size_t gene_n_tfbs = this->genes_n_tfbs[gene_i];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      k_mrnas[gene_i][n] = this->dmrna_dt(gene_i, n, tfbs_index, params);
+      k_mrnas[gene_i][n] = this->dmrna_dt(gene_i, n, tfbs_offset, params);
     }
 
-    tfbs_index += gene_n_tfbs;
+    tfbs_offset += gene_n_tfbs;
   }
 
   // Calculate k_n for proteins
@@ -396,10 +396,13 @@ inline void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
   double transcr = 0.0;
   for (std::size_t j = tfbs_offset; j < tfbs_offset + gene_n_tfbs; j++) {
     const std::size_t tfbs_type = this->tfbs_types[j];
-    const auto from_protein_conc =
-        is_signalling_gene_type(tfbs_type, params)
-            ? this->signal_states_k[tfbs_type - params.n_diff_gene_types][n]
-            : this->protein_states_k[tfbs_type][n];
+    const auto from_protein_conc = [&]() {
+      if (is_signalling_gene_type(tfbs_type, params)) {
+        return this->signal_states_k[tfbs_type - params.n_diff_gene_types][n];
+      } else {
+        return this->protein_states_k[tfbs_type][n];
+      }
+    }();
     const double weight = this->tfbs_weights[j];
     const double binding_affinity2 = this->tfbs_binding_affinities2[j];
 
