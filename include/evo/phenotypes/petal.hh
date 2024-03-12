@@ -14,6 +14,9 @@ class PetalPhenotype {
   using Solver = Eigen::SparseLU<SparseMatrix>;
   using CellsConcentrations = std::vector<std::vector<double>>;
 
+  CellsConcentrations mrna_states_k;
+  CellsConcentrations protein_states_k;
+
   CellsConcentrations mrna_states;
   CellsConcentrations protein_states;
   std::vector<double> pigment_states;
@@ -57,10 +60,6 @@ class PetalPhenotype {
 
  private:
   // For Runge-Kutta integration
-  CellsConcentrations mrna_states_k;
-  CellsConcentrations protein_states_k;
-  CellsConcentrations signal_states_k;
-
   CellsConcentrations k1_mrnas;
   CellsConcentrations k1_proteins;
   CellsConcentrations k2_mrnas;
@@ -83,7 +82,7 @@ class PetalPhenotype {
   std::vector<std::size_t> gene_tfbs_signal_idxs;
   std::vector<std::size_t> gene_tfbs_protein_idxs;
 
-  void map_genes_and_tfbs(const Genotype &genotype);
+  void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);
   void get_diffusing_gene_ids(const Genotype &genotype,
                               const Parameters &params);
 
