@@ -16,10 +16,14 @@ class PetalPhenotype {
 
   CellsConcentrations mrna_states_k;
   CellsConcentrations protein_states_k;
+  std::vector<double> substrate_k;
 
   CellsConcentrations mrna_states;
   CellsConcentrations protein_states;
-  std::vector<double> pigment_states;
+
+  std::vector<double> antho_pigments;
+  std::vector<double> flavo_pigments;
+  std::vector<double> substrate;
 
   double fitness{-1.0};
   GRN grn;
@@ -43,9 +47,10 @@ class PetalPhenotype {
                  const Solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
-  void prepare_rk_state_variables(const CellsConcentrations &mrna_ks,
-                                  const CellsConcentrations &protein_ks,
-                                  const double mult, const Parameters &params);
+  void prepare_rk_state_variables(
+    const CellsConcentrations &mrna_ks, const CellsConcentrations &protein_ks,
+    const std::vector<double> &antho_ks, std::vector<double> &flavo_ks,
+    double mult, const Parameters &params);
   void mrna_protein_rk_step(CellsConcentrations &k_mrnas,
                             CellsConcentrations &k_proteins,
                             const Parameters &params);
@@ -54,21 +59,28 @@ class PetalPhenotype {
   double dmrna_dt(std::size_t gene_i, std::size_t n, std::size_t tfbs_offset) const;
   double dprotein_dt(std::size_t protein_i, std::size_t n,
                      const Parameters &params) const;
-  void pigment_dynamics(const Parameters &params);
+  void pigment_rk_step(
+    std::vector<double> &k_anthos, std::vector<double> &k_flavos,
+    const Parameters &params);
+  double da_dt(std::size_t n, double K_Hp4) const;
+  double df_dt(std::size_t n, double K_Hp4) const;
 
  private:
   // For Runge-Kutta integration
   CellsConcentrations k1_mrnas;
   CellsConcentrations k1_proteins;
+  std::vector<double> k1_anthos;
+  std::vector<double> k1_flavos;
   CellsConcentrations k2_mrnas;
   CellsConcentrations k2_proteins;
+  std::vector<double> k2_anthos;
+  std::vector<double> k2_flavos;
 
-  std::unordered_map<int, double> bullseye_targets;
+  std::unordered_map<int, std::tuple<double, double>> bullseye_targets;
 
   std::unordered_set<std::size_t> constitutive_cells;
   std::vector<std::size_t> unique_gene_ids;
-  std::unordered_map<std::size_t, std::unordered_set<std::size_t>>
-      gene_type_copy_idxs;
+  std::unordered_map<std::size_t, std::vector<std::size_t>> gene_type_copy_idxs;
 
   std::vector<std::size_t> genes_n_tfbs;
   std::vector<std::size_t> gene_types;
@@ -77,8 +89,6 @@ class PetalPhenotype {
   std::vector<std::size_t> tfbs_types;
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
-  std::vector<std::size_t> gene_tfbs_signal_idxs;
-  std::vector<std::size_t> gene_tfbs_protein_idxs;
 
   void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);
   void get_diffusing_gene_ids(const Genotype &genotype,

@@ -26,6 +26,9 @@ struct Parameters {
   double diffusion_coeff;
   double protein_decay;
   double k_pigment;
+  double KM_pigment;
+  double KHp4;
+  double init_substrate_conc;
   std::vector<std::tuple<std::size_t, std::size_t, std::size_t>>
       dimer_reactions;
   std::unordered_set<std::size_t> dimer_gene_ids;
@@ -102,7 +105,10 @@ inline Parameters::Parameters() {
   this->n_dev_cells = 320;
   this->diffusion_coeff = 5.0;
   this->protein_decay = 0.2;
-  this->k_pigment = 0.01;
+  this->k_pigment = 20.0;
+  this->KM_pigment = 200.0;
+  this->KHp4 = std::pow(200.0, 4);
+  this->init_substrate_conc = 400.0;
   // NOTE: dimer reactions will only be enabled if USE_DIMERS is definied
   // (see top of this file, or pass as compilation flag)
   this->dimer_reactions = {
@@ -199,6 +205,9 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   diffusion_coeff,
   protein_decay,
   k_pigment,
+  KM_pigment,
+  KHp4,
+  init_substrate_conc,
   dimer_reactions,
   dimer_gene_ids,
   constitutive_gene_type,

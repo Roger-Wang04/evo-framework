@@ -16,14 +16,14 @@ double da_dt(double prig, double substr, double K_Hp);
 double df_dt(double dig, double substr, double K_Hp);
 
 /**
- * @brief Hill function with n = 2. This function assumes the squares of the
- * inputs are given.
+ * @brief Hill function. If a Hill coefficient different than n = 1 is desired,
+ * the inputs should be passed as x^n and k^n with the desired n.
  *
- * @param x2 Concentration squared
- * @param h2 Dissociation constant squared
- * @return TFBS activity
+ * @param x Concentration
+ * @param k Dissociation constant
+ * @return Fraction of the protein bound by ligand x
  */
-inline double hill2(double x2, double h2) { return x2 / (x2 + h2); }
+inline double hill(double x, double k) { return x / (x + k); }
 
 /**
  * @brief RK4 method for a simple birth-death process where only the death

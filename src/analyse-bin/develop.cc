@@ -109,8 +109,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   auto &phenotype = agent.phenotype;
 
   // (time, proteins, pigment) tuple saved at every timestep
-  std::vector<std::tuple<std::size_t, PetalPhenotype::CellsConcentrations,
-                         std::vector<double>>> samples;
+  std::vector<std::tuple<std::size_t, json>> samples;
 
   // Set up development requirements
   PetalPhenotype::Solver solver;
@@ -121,7 +120,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   // And develop
   for (std::size_t i = 0; i <= dev_time; i++) {
     if (i % cli_args.sample_frequency == 0) {
-      samples.push_back({i, phenotype.protein_states, phenotype.pigment_states});
+      samples.push_back({i, phenotype.json_verbose()});
     }
 
     phenotype.intracellular_dynamics(params);
