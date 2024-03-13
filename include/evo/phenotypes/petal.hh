@@ -50,10 +50,8 @@ class PetalPhenotype {
                             CellsConcentrations &k_proteins,
                             const Parameters &params);
   double get_gene_transcription(std::size_t gene_i, std::size_t n,
-                                std::size_t tfbs_offset,
-                                const Parameters &params) const;
-  double dmrna_dt(std::size_t gene_i, std::size_t n, std::size_t tfbs_offset,
-                  const Parameters &params) const;
+                                std::size_t tfbs_offset) const;
+  double dmrna_dt(std::size_t gene_i, std::size_t n, std::size_t tfbs_offset) const;
   double dprotein_dt(std::size_t protein_i, std::size_t n,
                      const Parameters &params) const;
   void pigment_dynamics(const Parameters &params);
