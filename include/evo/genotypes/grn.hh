@@ -36,7 +36,6 @@ class GRN {
 
   GRN() {}
   void from_genome(const LinearGenome &genome);
-  void prune_unused_vertices(const Parameters &params);
 
  private:
   std::unordered_map<std::size_t, std::size_t> vertex_in_degrees;

@@ -44,19 +44,11 @@ struct Parameters {
 
   // Integration
   double dt;
-  // We also save dt/24.0 to save FLOPs down the road in our Runge Kutta
-  // integration
-  double dt_over_24;
-  // Likewise, a constant part of the RK4 expression when the decay rate is
-  // constant
-  double dd_prod;
 
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
   std::size_t n_diff_gene_types;
   std::size_t n_signal_gene_types;
-  std::unordered_set<std::size_t> phenotype_gene_ids;
-  std::unordered_set<std::size_t> morphogen_gene_ids;
   std::size_t n_avg_initial_tfbs;
   double init_max_expr;
   double init_decay_rate;
@@ -135,17 +127,10 @@ inline Parameters::Parameters() {
 
   // Integration
   this->dt = 0.2;
-  this->dt_over_24 = this->dt / 24.0;
-  // Constant part of RK4 expression for calculating change in protein. See
-  // math.hh for more information
-  double dd = this->dt * this->protein_decay;
-  this->dd_prod = this->dt_over_24 * (dd * (dd * (dd - 4.0) + 12.0) - 24.0);
 
   this->n_gene_types = 12;
   this->n_diff_gene_types = 3;
   this->n_signal_gene_types = 3;
-  this->phenotype_gene_ids = {7, 8};
-  this->morphogen_gene_ids = {0};
   this->n_avg_initial_tfbs = 2;
   this->init_max_expr = 25.0;
   this->init_decay_rate = 0.2;
@@ -219,14 +204,10 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   constitutive_gene_type,
 
   dt,
-  dt_over_24,
-  dd_prod,
 
   n_gene_types,
   n_diff_gene_types,
   n_signal_gene_types,
-  phenotype_gene_ids,
-  morphogen_gene_ids,
   n_avg_initial_tfbs,
   init_max_expr,
   init_decay_rate,

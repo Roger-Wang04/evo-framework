@@ -32,8 +32,8 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                   std::vector<double>(params.n_dev_cells, 0.0)),
       protein_states(params.n_gene_types,
                      std::vector<double>(params.n_dev_cells, 0.0)),
-
       pigment_states(params.n_dev_cells, 0.0),
+
       k1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       k1_proteins(params.n_gene_types,
                   std::vector<double>(params.n_dev_cells, 0.0)),
