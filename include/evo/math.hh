@@ -17,7 +17,7 @@ double df_dt(double dig, double substr, double K_Hp);
 
 /**
  * @brief Hill function. If a Hill coefficient different than n = 1 is desired,
- * the inputs should be passed as x^n and k^n with the desired n.
+ * the arguments should be passed as x^n and k^n with the desired n.
  *
  * @param x Concentration
  * @param k Dissociation constant

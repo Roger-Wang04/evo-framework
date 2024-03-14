@@ -14,21 +14,16 @@ class PetalPhenotype {
   using Solver = Eigen::SparseLU<SparseMatrix>;
   using CellsConcentrations = std::vector<std::vector<double>>;
 
-  CellsConcentrations mrna_states_k;
-  CellsConcentrations protein_states_k;
-  std::vector<double> substrate_k;
-
-  CellsConcentrations mrna_states;
-  CellsConcentrations protein_states;
-
-  std::vector<double> antho_pigments;
-  std::vector<double> flavo_pigments;
-  std::vector<double> substrate;
-
   double fitness{-1.0};
   GRN grn;
   std::size_t morphology_id;
   Morphology morphology;
+
+  CellsConcentrations mrna_states;
+  CellsConcentrations protein_states;
+  std::vector<double> antho_pigments;
+  std::vector<double> flavo_pigments;
+  std::vector<double> substrate;
 
   std::vector<std::size_t> diffusing_gene_ids;
 
@@ -67,6 +62,10 @@ class PetalPhenotype {
 
  private:
   // For Runge-Kutta integration
+  CellsConcentrations mrna_states_k;
+  CellsConcentrations protein_states_k;
+  std::vector<double> substrate_k;
+
   CellsConcentrations k1_mrnas;
   CellsConcentrations k1_proteins;
   std::vector<double> k1_anthos;

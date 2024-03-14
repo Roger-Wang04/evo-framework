@@ -27,10 +27,7 @@ void PetalPhenotype::pre_run(const Parameters &) {}
 
 PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                                const Parameters &params, rng::RNG &rng)
-    : protein_states_k(params.n_gene_types + params.n_signal_gene_types,
-                       std::vector<double>(params.n_dev_cells, 0.0)),
-      substrate_k(params.n_dev_cells, 0.0),
-      mrna_states(genotype.n_genes,
+    : mrna_states(genotype.n_genes,
                   std::vector<double>(params.n_dev_cells, 0.0)),
       protein_states(params.n_gene_types,
                      std::vector<double>(params.n_dev_cells, 0.0)),
@@ -38,6 +35,9 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
       flavo_pigments(params.n_dev_cells, 0.0),
       substrate(params.n_dev_cells, params.init_substrate_conc),
 
+      protein_states_k(params.n_gene_types + params.n_signal_gene_types,
+                       std::vector<double>(params.n_dev_cells, 0.0)),
+      substrate_k(params.n_dev_cells, 0.0),
       k1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       k1_proteins(params.n_gene_types,
                   std::vector<double>(params.n_dev_cells, 0.0)),
@@ -287,12 +287,11 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     this->substrate_k[n] = substrate_mm(this->substrate[n], params);
   }
 
-  // Calculate k1 values, i.e. just the derivative at this point
+  // Calculate k1 values, i.e. just the derivatives at this point
   this->mrna_protein_rk_step(this->k1_mrnas, this->k1_proteins, params);
   this->pigment_rk_step(this->k1_anthos, this->k1_flavos, params);
 
-  // Calculate k2 values, i.e. the derivative at point x + dt/2*k1
-  // Prepare the state variables x + dt/2*k1 for the next (k2) step
+  // Calculate k2 values, i.e. the derivatives at point x + 2/3*dt*k1
   this->prepare_rk_state_variables(this->k1_mrnas, this->k1_proteins,
                                    this->k1_anthos, this->k1_flavos,
                                    TWO_THIRDS * params.dt, params);
@@ -396,7 +395,7 @@ void PetalPhenotype::prepare_rk_state_variables(
   }
 }
 
-inline void PetalPhenotype::mrna_protein_rk_step(
+void PetalPhenotype::mrna_protein_rk_step(
     CellsConcentrations &k_mrnas, CellsConcentrations &k_proteins,
     const Parameters &params) {
   std::size_t tfbs_offset = 0;
@@ -477,7 +476,7 @@ inline void PetalPhenotype::mrna_protein_rk_step(
   return transl - params.protein_decay * this->protein_states_k[gene_id][n];
 }
 
-inline void PetalPhenotype::pigment_rk_step(
+void PetalPhenotype::pigment_rk_step(
     std::vector<double> &k_anthos, std::vector<double> &k_flavos,
     const Parameters &params) {
   // Calculate k_n for anthocyanin and flavonol pigments
@@ -487,12 +486,11 @@ inline void PetalPhenotype::pigment_rk_step(
   }
 }
 
-[[nodiscard]] inline double substrate_mm(double S, const Parameters &params) {
+[[nodiscard]] double substrate_mm(double S, const Parameters &params) {
   return math::hill(S, params.KM_pigment) * params.k_pigment;
 }
 
-[[nodiscard]] inline double PetalPhenotype::da_dt(std::size_t n,
-                                                  double K_Hp4) const {
+[[nodiscard]] double PetalPhenotype::da_dt(std::size_t n, double K_Hp4) const {
   const double prig = this->protein_states_k[7][n];
   const double prig2 = prig * prig;
   const double prig4 = prig2 * prig2;
@@ -500,8 +498,7 @@ inline void PetalPhenotype::pigment_rk_step(
   return math::hill(prig4, K_Hp4) * this->substrate_k[n];
 }
 
-[[nodiscard]] inline double PetalPhenotype::df_dt(std::size_t n,
-                                                  double K_Hp4) const {
+[[nodiscard]] double PetalPhenotype::df_dt(std::size_t n, double K_Hp4) const {
   const double dig = this->protein_states_k[8][n];
   const double dig2 = dig * dig;
   const double dig4 = dig2 * dig2;
