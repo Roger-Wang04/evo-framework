@@ -535,7 +535,8 @@ std::size_t LinearGenome::mutate_tfbs_innovate(const Parameters &params,
   return tfbs_gene_id;
 }
 
-void LinearGenome::mutate_whole_genome_duplicate(const Parameters &params) {
+void LinearGenome::mutate_whole_genome_duplicate(
+    [[maybe_unused]] const Parameters &params) {
   // Need to explicitely copy the genome in order to insert it properly behind
   // the original copy
   std::vector<Gene> chromosome_copy = this->chromosome;

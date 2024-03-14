@@ -127,8 +127,9 @@ class Gene {
   }
 #endif
 
-  [[nodiscard]] static bool is_dimer(const std::size_t gene_id,
-                                     const Parameters &params) {
+  [[nodiscard]] static bool is_dimer(
+      [[maybe_unused]] const std::size_t gene_id,
+      [[maybe_unused]] const Parameters &params) {
 #ifndef USE_DIMERS
     return false;
 #else

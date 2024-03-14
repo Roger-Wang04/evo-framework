@@ -222,7 +222,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
 
   // returns a tuple of the fitness term from Mean Squared Error and the Factor
   // by which the fitness is multiplied to ensure correct cell composition
-  return {100.0 / (1 + 0.0001 * mse), cream_penalty * purple_penalty};
+  return {100.0 / (1 + 0.001 * mse), cream_penalty * purple_penalty};
 }
 
 void PetalPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
