@@ -5,11 +5,13 @@
 #include <unordered_set>
 #include <loguru.hpp>
 
-// Comment/uncomment these preprocessor lines to disable/enable dimers,
+// Comment/uncomment this preprocessor define to disable/enable dimers,
 // respectively
-// #ifndef USE_DIMERS
 // #define USE_DIMERS
-// #endif
+
+// Comment/uncomment this preprocessor define to disable/enable the
+// housekeeping gene, respectively
+#define USE_HOUSEKEEPING_GENE
 
 using json = nlohmann::json;
 
@@ -33,6 +35,9 @@ struct Parameters {
       dimer_reactions;
   std::unordered_set<std::size_t> dimer_gene_ids;
   std::size_t constitutive_gene_type;
+  double constitutive_gene_conc;
+  std::size_t housekeeping_gene_type;
+  double housekeeping_gene_initial_conc;
 
   std::size_t n_morphologies;
   std::string morphology_database;
@@ -105,20 +110,25 @@ inline Parameters::Parameters() {
   this->n_dev_cells = 320;
   this->diffusion_coeff = 5.0;
   this->protein_decay = 0.2;
-  this->k_pigment = 20.0;
+  this->k_pigment = 50.0;
   this->KM_pigment = 200.0;
   this->KHp4 = std::pow(200.0, 4);
   this->init_substrate_conc = 400.0;
   // NOTE: dimer reactions will only be enabled if USE_DIMERS is definied
   // (see top of this file, or pass as compilation flag)
   this->dimer_reactions = {
-    {9, 10, 11}  // Heterodimer reaction: 9 + 10 <-> 11
+    {9, 10, 7}  // Heterodimer reaction: 9 + 10 <-> 7
   };
   // Automatically track what gene ids are dimers
   for (const auto &[_a, _b, dimer_gene] : this->dimer_reactions) {
     this->dimer_gene_ids.insert(dimer_gene);
   }
   this->constitutive_gene_type = 0; // 0 is the morphogen gene
+  this->constitutive_gene_conc = 200.0;
+  // NOTE: housekeeping gene will only be enabled if USE_HOUSEKEEPING_GENE is
+  // defined (see top of file)
+  this->housekeeping_gene_type = 11;
+  this->housekeeping_gene_initial_conc = 200.0;
 
   this->n_morphologies = 1000;
   this->morphology_database = "./databases/petal_database_320_voronoi_n1000";
@@ -149,10 +159,6 @@ inline Parameters::Parameters() {
   this->min_gene_max_expr = 5.0;
   this->max_gene_decay = 0.9;
   this->min_gene_decay = 0.05;
-  // NOTE: Dimer association and dissociation parameters are very sensitive to
-  // numerical instability due to the stiffness of the dimer equations.
-  // With dt = 0.2, these min/max values are stable for most realistically
-  // achievable protein values.
   this->max_gene_dimer_assoc_dissoc = 0.01;
   this->min_gene_dimer_assoc_dissoc = 0.00001;
   this->max_tfbs_binding_aff = 100.0;
@@ -211,6 +217,9 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   dimer_reactions,
   dimer_gene_ids,
   constitutive_gene_type,
+  constitutive_gene_conc,
+  housekeeping_gene_type,
+  housekeeping_gene_initial_conc,
 
   dt,
 

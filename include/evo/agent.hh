@@ -4,7 +4,6 @@
 
 #include "evo/genotypes/linear_genome.hh"
 #include "evo/gpm.hh"
-#include "evo/phenotypes/cell_1d.hh"
 
 using json = nlohmann::json;
 

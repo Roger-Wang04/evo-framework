@@ -176,14 +176,14 @@ typedef std::tuple<MutationType, std::size_t> Mutation;
 class LinearGenome {
  public:
   std::vector<Gene> chromosome;
-  std::size_t n_genes;
-  std::size_t n_tfbs;
-  std::size_t length;
+  std::size_t n_genes{0};
+  std::size_t n_tfbs{0};
+  std::size_t length{0};
 
   std::map<std::size_t, std::size_t> gene_id_counts;
   std::vector<std::vector<Mutation>> tracked_mutations;
 
-  LinearGenome() : n_genes(0), n_tfbs(0), length(0) {};
+  LinearGenome() {};
   LinearGenome(std::vector<Gene> chromosome)
     : chromosome(chromosome), n_genes(chromosome.size()) {
     for (const auto &gene : this->chromosome) {

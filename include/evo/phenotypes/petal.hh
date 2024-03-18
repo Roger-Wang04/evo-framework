@@ -33,6 +33,7 @@ class PetalPhenotype {
                  rng::RNG &rng);
   static void pre_run(const Parameters &params);
   void determine_fitness(const Parameters &params);
+  void set_initial_gene_states(const Parameters &params);
   json json_verbose() const;
 
   void reset(const Genotype &genotype, const Parameters &params);
@@ -59,6 +60,7 @@ class PetalPhenotype {
     const Parameters &params);
   double da_dt(std::size_t n, double K_Hp4) const;
   double df_dt(std::size_t n, double K_Hp4) const;
+  double heterodimer_change(double a, double b, double ab, double k_eq) const;
 
  private:
   // For Runge-Kutta integration
@@ -88,6 +90,9 @@ class PetalPhenotype {
   std::vector<std::size_t> tfbs_types;
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
+#ifdef USE_DIMERS
+  std::unordered_map<std::size_t, std::pair<double, double>> dimer_ks;
+#endif
 
   void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);
   void get_diffusing_gene_ids(const Genotype &genotype,

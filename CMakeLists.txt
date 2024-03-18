@@ -16,8 +16,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(
-  "-gdwarf-4" "-Wall" "-Wpedantic" "-Wextra" "-march=native" "-fno-math-errno"
-  "-fno-trapping-math" "-DNDEBUG" "-g"
+  "-gdwarf-4" "-Wall" "-Wpedantic" "-Wextra"
+  "-march=native" "-fno-math-errno" "-fno-trapping-math" "-DNDEBUG" "-g"
   "$<$<CONFIG:DEBUG>:-Og;-g2;-ggdb>"
 )
 
@@ -49,9 +49,8 @@ set(EVO_LIB_SOURCES
   "${EVO_SRC_DIR}/genotypes/linear_genome.cc"
   "${EVO_SRC_DIR}/genotypes/grn.cc"
 
-  "${EVO_SRC_DIR}/phenotypes/morphology.cc"
   # Phenotypes
-  # "${EVO_SRC_DIR}/phenotypes/cell_1d.cc"
+  "${EVO_SRC_DIR}/phenotypes/morphology.cc"
 
   "${EVO_SRC_DIR}/phenotypes/petal.cc"
 )

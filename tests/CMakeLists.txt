@@ -20,6 +20,7 @@ target_compile_definitions(
   evo_lib_test
   PUBLIC
   USE_DIMERS # So we can run test cases which uses dimer code
+  USE_HOUSEKEEPING_GENE
   DO_NOT_KEEP_ONE_OF_EACH_GENE
 )
 
@@ -44,7 +45,9 @@ target_link_libraries(
   GTest::gtest_main evo_lib_test loguru::loguru
 )
 
-target_include_directories(test PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/tests")
+target_include_directories(test
+  PRIVATE
+  "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/tests")
 
 include(GoogleTest)
 gtest_discover_tests(test)

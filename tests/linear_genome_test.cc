@@ -847,11 +847,3 @@ TEST(LinearGenome, PruneApplyAndUndo) {
     }
   }
 }
-
-TEST(LinearGenome, Prune) {
-  Parameters params;
-  LinearGenome genome;
-  genome.init_random(params, RNG);
-
-  const auto genome_before = genome;
-}

@@ -82,7 +82,7 @@ void develop_analysis(int argc, char *argv[]) {
 
   Serializer run_dir_serializer = Serializer(*cli_args.run_dir);
 
-  auto [gen, agent] = find_agent_or_exit<Genotype, PetalPhenotype>(
+  auto [gen, agent] = find_agent_or_exit<Genotype, Phenotype>(
       run_dir_serializer, *cli_args.agent_id, cli_args.generation);
 
   LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
@@ -108,16 +108,18 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 
   auto &phenotype = agent.phenotype;
 
-  // (time, proteins, pigment) tuple saved at every timestep
-  std::vector<std::tuple<std::size_t, json>> samples;
-
   // Set up development requirements
   PetalPhenotype::Solver solver;
   phenotype.configure_solver(solver);
 
   Eigen::MatrixXd b(params.n_dev_cells, phenotype.diffusing_gene_ids.size());
 
+  // (time, phenotype) tuple saved at every timestep
+  std::vector<std::tuple<std::size_t, json>> samples;
+
   // And develop
+  phenotype.set_initial_gene_states(params);
+
   for (std::size_t i = 0; i <= dev_time; i++) {
     if (i % cli_args.sample_frequency == 0) {
       samples.push_back({i, phenotype.json_verbose()});

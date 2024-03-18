@@ -39,7 +39,13 @@ TEST(PetalPhenotype, ActivatingAndInhibitingExpressions) {
 
   // Genes which should have non-zero protein concentrations as they have an activating
   // path from the morphogen
-  std::vector<std::size_t> activated_gene_types = {0, 3, 11};
+  std::set<std::size_t> activated_gene_types = {
+    0,
+    3,
+    11,
+    params.constitutive_gene_type //  Housekeeping gene is also expected to have
+                                  //  non-zero protein concentration
+  };
 
   for (const auto g : activated_gene_types) {
     double protein_sum = std::reduce(petal.protein_states[g].begin(), petal.protein_states[g].end());
@@ -47,7 +53,7 @@ TEST(PetalPhenotype, ActivatingAndInhibitingExpressions) {
   }
 
   // Genes which should have zero protein concentrations
-  std::vector<std::size_t> nonactivated_gene_types = {1, 2, 4, 5, 6, 7, 8, 9, 10};
+  std::set<std::size_t> nonactivated_gene_types = {1, 2, 4, 5, 6, 7, 8, 9, 10};
 
   for (const auto g : nonactivated_gene_types) {
     double protein_sum = std::reduce(petal.protein_states[g].begin(), petal.protein_states[g].end());
@@ -108,7 +114,7 @@ TEST(PetalPhenotype, DiffusionMassBalance) {
   }
 }
 
-TEST(PetalPhenotype, SimpleGeneRegulationCorrect) {
+TEST(PetalPhenotype, SimpleGeneRegulationTimeseries) {
   rng::RNG RNG = rng::init_seeded_rng(11);
 
   Parameters params;
@@ -201,6 +207,137 @@ TEST(PetalPhenotype, SimpleGeneRegulationCorrect) {
       const double protein_10_delta =
         std::abs(expected_proteins_gene_10[t] - proteins_gene_10[t][n]);
       EXPECT_LT(protein_10_delta, 1e-12);
+    }
+  }
+}
+
+TEST(PetalPhenotype, DimerWithZeroMonomer) {
+  rng::RNG RNG = rng::init_seeded_rng(11);
+
+  Parameters params;
+  disable_dimers(params);
+
+  // Ensure the housekeeping gene isn't one of our test genes
+  params.housekeeping_gene_type = 0;
+
+  params.dimer_gene_ids = {7};
+  params.dimer_reactions = {{9, 10, 7}};  // 9 + 10 <-> 7
+
+  params.morphology_database = PROJECT_SOURCE_DIR "/tests/data";
+  params.n_morphologies = 1;
+  params.n_gene_types = 12;
+  params.n_dev_cells = 320;
+  //
+  // Create genome with only dimer gene
+  Gene dimer_gene = Gene(7, params);
+  dimer_gene.ks = {0.01, 0.001};
+  LinearGenome genome({dimer_gene});
+
+  PetalPhenotype::pre_run(params);
+
+  PetalPhenotype petal(genome, params, RNG);
+
+  // Set initial concentration of one of the monomers only
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    petal.protein_states[9][n] = 500.0;
+  }
+
+  // Then develop
+  petal.determine_fitness(params);
+
+  // As the other monomer's and the dimer's concentrations were zero, they should
+  // still be zero
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    EXPECT_EQ(petal.protein_states[10][n], 0.0);
+    EXPECT_EQ(petal.protein_states[7][n], 0.0);
+
+    // The present monomer should still be non-zero though
+    EXPECT_NE(petal.protein_states[9][n], 0.0);
+  }
+}
+
+TEST(PetalPhenotype, DimerNonZeroDimers) {
+  rng::RNG RNG = rng::init_seeded_rng(11);
+
+  Parameters params;
+  disable_dimers(params);
+
+  // Ensure the housekeeping gene isn't one of our test genes
+  params.housekeeping_gene_type = 0;
+
+  params.dimer_gene_ids = {7};
+  params.dimer_reactions = {{9, 10, 7}};  // 9 + 10 <-> 7
+
+  params.morphology_database = PROJECT_SOURCE_DIR "/tests/data";
+  params.n_morphologies = 1;
+  params.n_gene_types = 12;
+  params.n_dev_cells = 320;
+
+  // Create genome with only dimer gene
+  Gene dimer_gene = Gene(7, params);
+  dimer_gene.ks = {0.01, 0.001};
+  LinearGenome genome({dimer_gene});
+
+  PetalPhenotype::pre_run(params);
+
+  PetalPhenotype petal(genome, params, RNG);
+
+  // Set initial monomer concentrations
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    petal.protein_states[9][n] = 800.0;
+    petal.protein_states[10][n] = 800.0;
+  }
+
+  petal.determine_fitness(params);
+
+  // Ensure that monomers and dimers have non-zero concentrations
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    EXPECT_NE(petal.protein_states[9][n], 0.0);
+    EXPECT_NE(petal.protein_states[10][n], 0.0);
+    EXPECT_NE(petal.protein_states[7][n], 0.0);
+  }
+}
+
+TEST(PetalPhenotype, HousekeepingAndConstitutiveGene) {
+  rng::RNG RNG = rng::init_seeded_rng(11);
+
+  Parameters params;
+  disable_dimers(params);
+
+  constexpr std::size_t HOUSEKEEPING_ID = 11;
+  params.housekeeping_gene_type = HOUSEKEEPING_ID;
+
+  params.morphology_database = PROJECT_SOURCE_DIR "/tests/data";
+  params.n_morphologies = 1;
+  params.n_gene_types = 12;
+  params.n_dev_cells = 320;
+
+  // Fewer steps so we can measure the housekeeping proteins
+  params.n_dev_steps = 100;
+
+  // Create genome with housekeeping gene and no gene interactions
+  LinearGenome genome({
+    Gene(2, params),
+    Gene(5, params),
+    Gene(9, params),
+    Gene(10, params),
+    Gene(HOUSEKEEPING_ID, params)
+  });
+
+  PetalPhenotype::pre_run(params);
+
+  PetalPhenotype petal(genome, params, RNG);
+
+  petal.determine_fitness(params);
+
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
+      // Housekeeping protein should be the only one to have concentrations
+      if (gene_id == HOUSEKEEPING_ID) {
+        EXPECT_NE(petal.protein_states[gene_id][n], 0.0);
+      } else {
+        EXPECT_EQ(petal.protein_states[gene_id][n], 0.0);
+      }
     }
   }
 }
