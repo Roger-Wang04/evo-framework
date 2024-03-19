@@ -8,6 +8,10 @@
 #include "evo/gpm.hh"
 #include "evo/phenotypes/morphology.hh"
 
+// Comment/uncomment this preprocessor define to disable/enable pigments,
+// respectively
+// #define USE_PIGMENT
+
 class PetalPhenotype {
  public:
   using Genotype = LinearGenome;
@@ -21,9 +25,11 @@ class PetalPhenotype {
 
   CellsConcentrations mrna_states;
   CellsConcentrations protein_states;
+#ifdef USE_PIGMENT
   std::vector<double> antho_pigments;
   std::vector<double> flavo_pigments;
   std::vector<double> substrate;
+#endif
 
   std::vector<std::size_t> diffusing_gene_ids;
 
@@ -43,9 +49,8 @@ class PetalPhenotype {
                  const Solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
-  void prepare_rk_state_variables(
+  void prepare_rk_mrna_protein_states(
     const CellsConcentrations &mrna_ks, const CellsConcentrations &protein_ks,
-    const std::vector<double> &antho_ks, std::vector<double> &flavo_ks,
     double mult, const Parameters &params);
   void mrna_protein_rk_step(CellsConcentrations &k_mrnas,
                             CellsConcentrations &k_proteins,
@@ -55,27 +60,35 @@ class PetalPhenotype {
   double dmrna_dt(std::size_t gene_i, std::size_t n, std::size_t tfbs_offset) const;
   double dprotein_dt(std::size_t protein_i, std::size_t n,
                      const Parameters &params) const;
+#ifdef USE_PIGMENT
+  void prepare_rk_pigment_states(
+      const std::vector<double> &antho_ks, std::vector<double> &flavo_ks,
+      double mult, const Parameters &params);
   void pigment_rk_step(
     std::vector<double> &k_anthos, std::vector<double> &k_flavos,
     const Parameters &params);
-  double da_dt(std::size_t n, double K_Hp4) const;
-  double df_dt(std::size_t n, double K_Hp4) const;
-  double heterodimer_change(double a, double b, double ab, double k_eq) const;
+  double da_dt(std::size_t n, const Parameters &params) const;
+  double df_dt(std::size_t n, const Parameters &params) const;
+#endif
 
  private:
   // For Runge-Kutta integration
   CellsConcentrations mrna_states_k;
   CellsConcentrations protein_states_k;
-  std::vector<double> substrate_k;
 
   CellsConcentrations k1_mrnas;
   CellsConcentrations k1_proteins;
-  std::vector<double> k1_anthos;
-  std::vector<double> k1_flavos;
   CellsConcentrations k2_mrnas;
   CellsConcentrations k2_proteins;
+
+#ifdef USE_PIGMENT
+  std::vector<double> substrate_k;
+
+  std::vector<double> k1_anthos;
+  std::vector<double> k1_flavos;
   std::vector<double> k2_anthos;
   std::vector<double> k2_flavos;
+#endif
 
   std::unordered_map<int, std::tuple<double, double>> bullseye_targets;
 
@@ -92,6 +105,8 @@ class PetalPhenotype {
   std::vector<double> tfbs_binding_affinities2;
 #ifdef USE_DIMERS
   std::unordered_map<std::size_t, std::pair<double, double>> dimer_ks;
+
+  double heterodimer_change(double a, double b, double ab, double k_eq) const;
 #endif
 
   void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);

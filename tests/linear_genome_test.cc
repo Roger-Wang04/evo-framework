@@ -129,18 +129,21 @@ TEST(LinearGenome, MutationsBoundsCorrect) {
   Parameters params;
   disable_dimers(params);
 
-  const std::size_t N_MUTATIONS = 50000;
+  const std::size_t N_MUTATIONS = 50;
+  const std::size_t REPEATS = 1000;
 
-  LinearGenome genome;
-  genome.init_random(params, RNG);
+  for (std::size_t r = 0; r < REPEATS; r++) {
+    LinearGenome genome;
+    genome.init_random(params, RNG);
 
-  for (std::size_t i = 0; i < N_MUTATIONS; i++) {
-    genome.mutate(params, RNG);
+    for (std::size_t i = 0; i < N_MUTATIONS; i++) {
+      genome.mutate(params, RNG);
 
-    // Ensure that evolvable variables remain in the correct bounds and that the
-    // genome statistics get updated correctly
-    test_genome_statistics_correct(genome);
-    test_evolvable_bounds(genome, params);
+      // Ensure that evolvable variables remain in the correct bounds and that the
+      // genome statistics get updated correctly
+      test_genome_statistics_correct(genome);
+      test_evolvable_bounds(genome, params);
+    }
   }
 }
 

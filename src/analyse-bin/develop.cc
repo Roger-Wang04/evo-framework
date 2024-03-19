@@ -66,6 +66,11 @@ template <class G>
 void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
                    const DevelopCLIArgs &cli_args);
 
+template <class G>
+  requires gpm::EvolvableGenotype<G>
+void develop_agent(Agent<G, NoopPhenotype<G>> &, const Parameters &,
+                   const DevelopCLIArgs &) {}
+
 void develop_analysis(int argc, char *argv[]) {
   DevelopCLIArgs cli_args(argc, argv);
   int ok = cli_args.check_required_base_args();
@@ -89,11 +94,6 @@ void develop_analysis(int argc, char *argv[]) {
 
   Parameters params = load_parameters(run_dir_serializer, cli_args);
 
-  std::size_t morphology_id = agent.phenotype.morphology_id;
-
-  agent.phenotype.reset(agent.genotype, params);
-  agent.phenotype.set_morphology(morphology_id, params);
-
   develop_agent(agent, params, cli_args);
 }
 
@@ -105,6 +105,11 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   if (cli_args.dev_time) {
     dev_time = *cli_args.dev_time;
   }
+
+  std::size_t morphology_id = agent.phenotype.morphology_id;
+
+  agent.phenotype.reset(agent.genotype, params);
+  agent.phenotype.set_morphology(morphology_id, params);
 
   auto &phenotype = agent.phenotype;
 

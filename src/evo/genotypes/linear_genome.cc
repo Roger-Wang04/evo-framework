@@ -102,11 +102,12 @@ void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
 
   // Finally, do the TFBS innovation mutation
   const std::vector<std::tuple<double, MutationType>> tfbs_innov_mutation{
-    std::make_tuple(params.prob_tfbs_innovation * this->length,
+    std::make_tuple(params.prob_tfbs_innovation,
                     MutationType::TFBSInnovation)
   };
 
-  if (this->generate_mutation(tfbs_innov_mutation, rng)) {
+  if (!this->chromosome.empty() &&
+      this->generate_mutation(tfbs_innov_mutation, rng)) {
     auto tfbs_innovated_type = this->mutate_tfbs_innovate(params, rng);
     // TFBS innovation occurred, track its gene type
     mutation_tracker.push_back(

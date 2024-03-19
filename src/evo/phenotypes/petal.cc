@@ -11,6 +11,10 @@ Morphology get_morphology(std::size_t id, const Parameters &params);
 bool is_signalling_gene_type(std::size_t gene_type, const Parameters &params);
 double substrate_mm(double S, const Parameters &params);
 
+// Phenotype genes used in selection
+constexpr static std::size_t PRIG_GENE_TYPE = 7;
+constexpr static std::size_t DIG_GENE_TYPE = 8;
+
 /**
  * @brief Collection of all morphologies. Each morphology is read once from disk
  * and saved in this cache such that it can be loaded from memory the next time
@@ -31,23 +35,29 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                   std::vector<double>(params.n_dev_cells, 0.0)),
       protein_states(params.n_gene_types,
                      std::vector<double>(params.n_dev_cells, 0.0)),
+
+      protein_states_k(params.n_gene_types + params.n_signal_gene_types,
+                       std::vector<double>(params.n_dev_cells, 0.0)),
+      k1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
+      k1_proteins(params.n_gene_types,
+                  std::vector<double>(params.n_dev_cells, 0.0)),
+      k2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
+      k2_proteins(params.n_gene_types,
+                  std::vector<double>(params.n_dev_cells, 0.0))
+#ifdef USE_PIGMENT
+      ,
       antho_pigments(params.n_dev_cells, 0.0),
       flavo_pigments(params.n_dev_cells, 0.0),
       substrate(params.n_dev_cells, params.init_substrate_conc),
 
-      protein_states_k(params.n_gene_types + params.n_signal_gene_types,
-                       std::vector<double>(params.n_dev_cells, 0.0)),
       substrate_k(params.n_dev_cells, 0.0),
-      k1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      k1_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0)),
+
       k1_anthos(params.n_dev_cells, 0.0),
       k1_flavos(params.n_dev_cells, 0.0),
-      k2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      k2_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0)),
       k2_anthos(params.n_dev_cells, 0.0),
-      k2_flavos(params.n_dev_cells, 0.0) {
+      k2_flavos(params.n_dev_cells, 0.0)
+#endif
+{
   // Map linear genome to GRN
   this->grn.from_genome(genotype);
 
@@ -136,9 +146,11 @@ void PetalPhenotype::set_initial_gene_states(const Parameters &params) {
   json phenotype = *this;
 
   phenotype["protein_states"] = this->protein_states;
+#ifdef USE_PIGMENT
   phenotype["antho_pigments"] = this->antho_pigments;
   phenotype["flavo_pigments"] = this->flavo_pigments;
   phenotype["substrate"] = this->substrate;
+#endif
   phenotype["grn"] = this->grn;
 
   return phenotype;
@@ -151,30 +163,37 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
   const std::size_t n_gene_types = params.n_gene_types;
   const std::size_t n_signal_gene_types = params.n_signal_gene_types;
 
-  this->protein_states_k =
-      CellsConcentrations(params.n_gene_types + n_signal_gene_types,
-                          std::vector<double>(n_dev_cells, 0.0));
-  this->substrate_k = std::vector<double>(n_dev_cells, 0.0);
   this->mrna_states = CellsConcentrations(
       genotype_n_gene_types, std::vector<double>(n_dev_cells, 0.0));
   this->protein_states =
       CellsConcentrations(n_gene_types, std::vector<double>(n_dev_cells, 0.0));
-  this->antho_pigments = std::vector<double>(n_dev_cells, 0.0);
-  this->flavo_pigments = std::vector<double>(n_dev_cells, 0.0);
-  this->substrate = std::vector<double>(n_dev_cells, params.init_substrate_conc);
+
+  this->protein_states_k =
+      CellsConcentrations(params.n_gene_types + n_signal_gene_types,
+                          std::vector<double>(n_dev_cells, 0.0));
 
   this->k1_mrnas = CellsConcentrations(genotype_n_gene_types,
                                        std::vector<double>(n_dev_cells, 0.0));
   this->k1_proteins = CellsConcentrations(
       params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
-  this->k1_anthos = std::vector<double>(params.n_dev_cells, 0.0);
-  this->k1_flavos = std::vector<double>(params.n_dev_cells, 0.0);
   this->k2_mrnas = CellsConcentrations(genotype_n_gene_types,
                                        std::vector<double>(n_dev_cells, 0.0));
   this->k2_proteins = CellsConcentrations(
       params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+
+#ifdef USE_PIGMENT
+  this->antho_pigments = std::vector<double>(n_dev_cells, 0.0);
+  this->flavo_pigments = std::vector<double>(n_dev_cells, 0.0);
+  this->substrate =
+      std::vector<double>(n_dev_cells, params.init_substrate_conc);
+
+  this->substrate_k = std::vector<double>(n_dev_cells, 0.0);
+
+  this->k1_anthos = std::vector<double>(params.n_dev_cells, 0.0);
+  this->k1_flavos = std::vector<double>(params.n_dev_cells, 0.0);
   this->k2_anthos = std::vector<double>(n_dev_cells, 0.0);
   this->k2_flavos = std::vector<double>(n_dev_cells, 0.0);
+#endif
 
   // Map linear genome to GRN
   this->grn.from_genome(genotype);
@@ -213,17 +232,30 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   // Set the target percentage (as a fraction) of purple and cream cells
   const double purple_target = 0.15 * params.n_dev_cells;
   const double cream_target = 0.15 * params.n_dev_cells;
-  // Set what concentrations count as purple and cream
+  // Concentrations threshold to count a cell as purple or cream
   const double pigment_thresh = 100.0;
+  // The target concentration of purple and cream cells
+  const double expression_target = 200.0;
   // Set the counters
   std::size_t number_purple_cells = 0;
   std::size_t number_cream_cells = 0;
 
   // For all cells calculate how far away they are from targets
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+#ifdef USE_PIGMENT
+    // Select for pigment states when pigments are enabled
     const auto antho = this->antho_pigments[n];
     const auto flavo = this->flavo_pigments[n];
-    const auto &[antho_target, flavo_target] = this->bullseye_targets.at(n);
+#else
+    // Otherwise select for protein expression states
+    const auto antho = this->protein_states[PRIG_GENE_TYPE][n];
+    const auto flavo = this->protein_states[DIG_GENE_TYPE][n];
+#endif
+    const auto &[antho_intensity, flavo_intensity] =
+        this->bullseye_targets.at(n);
+
+    const double antho_target = antho_intensity * expression_target;
+    const double flavo_target = flavo_intensity * expression_target;
 
     // calculate the squared error
     const double diff_antho = (antho - antho_target);
@@ -316,20 +348,31 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   std::copy(this->protein_states.cbegin(), this->protein_states.cend(),
             this->protein_states_k.begin());
   this->cell_cell_signalling(params);
+#ifdef USE_PIGMENT
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     this->substrate_k[n] = substrate_mm(this->substrate[n], params);
   }
+#endif
 
   // Calculate k1 values, i.e. just the derivatives at this point
   this->mrna_protein_rk_step(this->k1_mrnas, this->k1_proteins, params);
+#ifdef USE_PIGMENT
   this->pigment_rk_step(this->k1_anthos, this->k1_flavos, params);
+#endif
 
-  // Calculate k2 values, i.e. the derivatives at point x + 2/3*dt*k1
-  this->prepare_rk_state_variables(this->k1_mrnas, this->k1_proteins,
-                                   this->k1_anthos, this->k1_flavos,
-                                   TWO_THIRDS * params.dt, params);
+  // Prepare state variables for sampling derivatives at point x + 2/3*dt*k1
+  this->prepare_rk_mrna_protein_states(this->k1_mrnas, this->k1_proteins,
+                                       TWO_THIRDS * params.dt, params);
+#ifdef USE_PIGMENT
+  this->prepare_rk_pigment_states(this->k1_anthos, this->k1_flavos,
+                                  TWO_THIRDS * params.dt, params);
+#endif
+
+  // Calculate k2 values
   this->mrna_protein_rk_step(this->k2_mrnas, this->k2_proteins, params);
+#ifdef USE_PIGMENT
   this->pigment_rk_step(this->k2_anthos, this->k2_flavos, params);
+#endif
 
   // Next, update the state variables. We use Ralston's second-order method,
   // which has a minimum local error bound
@@ -352,7 +395,8 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
       const auto &k2 = this->k2_mrnas[gene_i];
 
       for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-        this->mrna_states[gene_i][n] += params.dt * (0.25 * k1[n] + 0.75 * k2[n]);
+        this->mrna_states[gene_i][n] +=
+            params.dt * (0.25 * k1[n] + 0.75 * k2[n]);
       }
     }
 
@@ -375,6 +419,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     }
   }
 
+#ifdef USE_PIGMENT
   // Update pigment and substrate values
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     const double antho_dt =
@@ -387,6 +432,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     // dS/dt = -(da/dt + dF/dt)
     this->substrate[n] += -(antho_dt + flavo_dt);
   }
+#endif
 
 #ifdef USE_DIMERS
   for (const auto &[a, b, ab] : params.dimer_reactions) {
@@ -397,7 +443,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
       const double change = this->heterodimer_change(
-          proteins_a[n], proteins_b[n], proteins_ab[n], k_off/k_on);
+          proteins_a[n], proteins_b[n], proteins_ab[n], k_off / k_on);
       proteins_a[n] += change;
       proteins_b[n] += change;
       proteins_ab[n] -= change;
@@ -407,20 +453,17 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
 }
 
 /**
- * @brief This method prepares a copy of the current state's variables sampled
- * at various increments to approximate the next values using a Runge-Kutta
- * method.
+ * @brief This method prepares a copy of the current state's mRNA and protein
+ * variables sampled at various increments to approximate the next values using
+ * a Runge-Kutta method.
  *
  * @param mrna_ks k_ns of the mRNAs
  * @param protein_ks k_ns of the proteins
- * @param antho_ks k_ns of the anthocyanins
- * @param flavo_ks k_ns of the flavonols
  * @param mult Multiplier of the increment
  * @param params Parameters
  */
-void PetalPhenotype::prepare_rk_state_variables(
+void PetalPhenotype::prepare_rk_mrna_protein_states(
     const CellsConcentrations &mrna_ks, const CellsConcentrations &protein_ks,
-    const std::vector<double> &antho_ks, std::vector<double> &flavo_ks,
     double mult, const Parameters &params) {
   for (std::size_t gene_i = 0; gene_i < mrna_ks.size(); gene_i++) {
     // No mRNA for dimer genes
@@ -441,19 +484,11 @@ void PetalPhenotype::prepare_rk_state_variables(
 
   // We also need to recalculate signal states at this new increment
   this->cell_cell_signalling(params);
-
-  // And substrate
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    // dS/dt = -(da/dt + dF/dt)
-    const double inc = mult * -(antho_ks[n] + flavo_ks[n]);
-
-    this->substrate_k[n] = substrate_mm(this->substrate[n] + inc, params);
-  }
 }
 
-void PetalPhenotype::mrna_protein_rk_step(
-    CellsConcentrations &k_mrnas, CellsConcentrations &k_proteins,
-    const Parameters &params) {
+void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
+                                          CellsConcentrations &k_proteins,
+                                          const Parameters &params) {
   std::size_t tfbs_offset = 0;
 
   // Calculate k_n for genes
@@ -534,13 +569,35 @@ void PetalPhenotype::mrna_protein_rk_step(
   return transl - params.protein_decay * this->protein_states_k[gene_id][n];
 }
 
-void PetalPhenotype::pigment_rk_step(
-    std::vector<double> &k_anthos, std::vector<double> &k_flavos,
-    const Parameters &params) {
+#ifdef USE_PIGMENT
+/**
+ * @brief This method prepares a copy of the current state's pigment variables
+ * sampled at various increments to approximate the next values using a
+ * Runge-Kutta method.
+ *
+ * @param antho_ks k_ns of the anthocyanins
+ * @param flavo_ks k_ns of the flavonols
+ * @param mult Multiplier of the increment
+ * @param params Parameters
+ */
+void PetalPhenotype::prepare_rk_pigment_states(
+    const std::vector<double> &antho_ks, std::vector<double> &flavo_ks,
+    double mult, const Parameters &params) {
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    // dS/dt = -(da/dt + dF/dt)
+    const double inc = mult * -(antho_ks[n] + flavo_ks[n]);
+
+    this->substrate_k[n] = substrate_mm(this->substrate[n] + inc, params);
+  }
+}
+
+void PetalPhenotype::pigment_rk_step(std::vector<double> &k_anthos,
+                                     std::vector<double> &k_flavos,
+                                     const Parameters &params) {
   // Calculate k_n for anthocyanin and flavonol pigments
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    k_anthos[n] = this->da_dt(n, params.KHp4);
-    k_flavos[n] = this->df_dt(n, params.KHp4);
+    k_anthos[n] = this->da_dt(n, params);
+    k_flavos[n] = this->df_dt(n, params);
   }
 }
 
@@ -548,22 +605,26 @@ void PetalPhenotype::pigment_rk_step(
   return math::hill(S, params.KM_pigment) * params.k_pigment;
 }
 
-[[nodiscard]] double PetalPhenotype::da_dt(std::size_t n, double K_Hp4) const {
-  const double prig = this->protein_states_k[7][n];
+[[nodiscard]] double PetalPhenotype::da_dt(std::size_t n,
+                                           const Parameters &params) const {
+  const double prig = this->protein_states_k[PRIG_GENE_TYPE][n];
   const double prig2 = prig * prig;
   const double prig4 = prig2 * prig2;
 
-  return math::hill(prig4, K_Hp4) * this->substrate_k[n];
+  return math::hill(prig4, params.KHp4) * this->substrate_k[n];
 }
 
-[[nodiscard]] double PetalPhenotype::df_dt(std::size_t n, double K_Hp4) const {
-  const double dig = this->protein_states_k[8][n];
+[[nodiscard]] double PetalPhenotype::df_dt(std::size_t n,
+                                           const Parameters &params) const {
+  const double dig = this->protein_states_k[DIG_GENE_TYPE][n];
   const double dig2 = dig * dig;
   const double dig4 = dig2 * dig2;
 
-  return math::hill(dig4, K_Hp4) * this->substrate_k[n];
+  return math::hill(dig4, params.KHp4) * this->substrate_k[n];
 }
+#endif
 
+#ifdef USE_DIMERS
 /**
  * @brief Returns the change in concentration between [a]_eq and [a], i.e. the
  * change in concentration needed to reach the equilibrium value of [a] (and
@@ -576,12 +637,14 @@ void PetalPhenotype::pigment_rk_step(
  * @param k_eq k_off/k_on
  * @return Change to reach equilibrium
  */
-[[nodiscard]] double PetalPhenotype::heterodimer_change(
-    double a, double b, double ab, double k_eq) const {
+[[nodiscard]] double PetalPhenotype::heterodimer_change(double a, double b,
+                                                        double ab,
+                                                        double k_eq) const {
   const double x0 = a - b;
   const double x02 = x0 * x0;
-  double change = -0.5 * (a + b + k_eq -
-                          std::sqrt(x02 + k_eq * (2 * (a + b + 2 * ab) + k_eq)));
+  double change =
+      -0.5 *
+      (a + b + k_eq - std::sqrt(x02 + k_eq * (2 * (a + b + 2 * ab) + k_eq)));
 
   if (change < 0.0) {
     double min_conc = std::min(a, b);
@@ -596,6 +659,7 @@ void PetalPhenotype::pigment_rk_step(
 
   return change;
 }
+#endif
 
 /**
  * @brief Map the TFBS and genes in a linear genome to contiguous memory.
@@ -676,21 +740,17 @@ void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
     const auto &cell = this->morphology.cells[n];
     const double source_dist = (cell.x - h) * (cell.x - h) / (r_x * r_x) +
                                (cell.y - k) * (cell.y - k) / (r_y * r_y);
-    const double antho_intensity = (source_dist <= 1);
+    const double antho_intensity = (source_dist <= 1) ? 1.0 : 0.0;
     const double flavo_intensity = 1.0 - antho_intensity;
-    const double max_conc = 200.0;
 
-    this->bullseye_targets[n] = {
-      max_conc * antho_intensity,
-      max_conc * flavo_intensity
-    };
+    this->bullseye_targets[n] = {antho_intensity, flavo_intensity};
   }
 }
 
 std::tuple<double, double> PetalPhenotype::determine_ellipse(
     const Parameters &params) const {
   // Threshold above which we count the cell as purple
-  double antho_threshold = 100.0;
+  const double antho_threshold = 100.0;
 
   // Get the top-most, right-most and left-most purple cells' coordinates
   // The defaults have been set to have a minimal bullseye
@@ -702,12 +762,19 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
 
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     const auto &cell = this->morphology.cells[n];
+#ifdef USE_PIGMENT
+    // When using pigments, anthocyanin pigment concentrations determine the
+    // ellipse
     const auto p_antho = this->antho_pigments[n];
+#else
+    // When not using pigments, PRIG concentrations determine the ellipse
+    const auto p_antho = this->protein_states[PRIG_GENE_TYPE][n];
+#endif
 
     if (p_antho > antho_threshold) {
       // Check if top-most central purple cell (within central 20% of the petal
       // width, determined by 8 below)
-      if ((cell.y > top_cell_y) && std::abs(cell.x - 40) < 8) {
+      if ((cell.y > top_cell_y) && std::abs(cell.x - 40) < 8.0) {
         top_cell_y = cell.y;
       } else if (cell.y < top_cell_y) {  // Make sure the ellipse can be fitted
         if (cell.x < left_cell_x) {      // Check if left-most purple cell

@@ -108,11 +108,11 @@ inline Parameters::Parameters() {
   this->n_dev_steps = 700;
   this->fitness_n_dev_steps = 200;
   this->n_dev_cells = 320;
-  this->diffusion_coeff = 5.0;
+  this->diffusion_coeff = 1.0;
   this->protein_decay = 0.2;
   this->k_pigment = 50.0;
   this->KM_pigment = 200.0;
-  this->KHp4 = std::pow(200.0, 4);
+  this->KHp4 = std::pow(200.0, 4);  // 200^4
   this->init_substrate_conc = 400.0;
   // NOTE: dimer reactions will only be enabled if USE_DIMERS is definied
   // (see top of this file, or pass as compilation flag)
@@ -159,7 +159,7 @@ inline Parameters::Parameters() {
   this->min_gene_max_expr = 5.0;
   this->max_gene_decay = 0.9;
   this->min_gene_decay = 0.05;
-  this->max_gene_dimer_assoc_dissoc = 0.01;
+  this->max_gene_dimer_assoc_dissoc = 0.1;
   this->min_gene_dimer_assoc_dissoc = 0.00001;
   this->max_tfbs_binding_aff = 100.0;
   this->min_tfbs_binding_aff = 5.0;
