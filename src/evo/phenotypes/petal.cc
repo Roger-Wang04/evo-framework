@@ -96,7 +96,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
         this->determine_bullseye_targets(params);
       }
 
-      const auto [det_fitness, cell_comp_factor] =
+      const auto &[det_fitness, cell_comp_factor] =
           this->current_fitness(params);
       running_fitness += det_fitness * cell_comp_factor;
     }
@@ -120,9 +120,7 @@ void PetalPhenotype::set_initial_gene_states(const Parameters &params) {
 
     // Is the gene the constitutively expressed gene?
     if (gene_id == params.constitutive_gene_type) {
-      for (const auto n : this->constitutive_cells) {
-        this->mrna_states[gene_i][n] = params.constitutive_gene_conc;
-      }
+      this->set_constitutive_gene_states(gene_i, params);
     }
 
 #ifdef USE_HOUSEKEEPING_GENE
@@ -213,10 +211,12 @@ void PetalPhenotype::set_morphology(std::size_t id, const Parameters &params) {
   this->constitutive_cells.clear();
 
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    const bool is_constitutive_cell = this->morphology.cells[n].type == 1;
+    const bool is_constitutive_cell =
+        this->morphology.cells[n].is_constitutive == 1;
+    const double multiplier = this->morphology.cells[n].mult;
 
     if (is_constitutive_cell) {
-      this->constitutive_cells.insert(n);
+      this->constitutive_cells.push_back({n, multiplier});
     }
   }
 }
@@ -400,11 +400,9 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
       }
     }
 
-    // Set constitutively expressed gene mRNA variables
+    // Overwrite constitutively expressed gene mRNA variables
     if (gene_id == params.constitutive_gene_type) {
-      for (const auto n : this->constitutive_cells) {
-        this->mrna_states[gene_i][n] = params.constitutive_gene_conc;
-      }
+      this->set_constitutive_gene_states(gene_i, params);
     }
   }
 
@@ -450,6 +448,13 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     }
   }
 #endif
+}
+
+void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
+                                                  const Parameters &params) {
+  for (const auto &[n, mult] : this->constitutive_cells) {
+    this->mrna_states[gene_i][n] = mult * params.constitutive_gene_conc;
+  }
 }
 
 /**
@@ -731,7 +736,7 @@ void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
 
   // Finds the major and minor axis of the ellipse using top-most, left-most and
   // right-most purple cells
-  const auto [r_x, r_y] = this->determine_ellipse(params);
+  const auto &[r_x, r_y] = this->determine_ellipse(params);
 
   // For each cell calculate if it's inside the ellipse (purple) or outside
   // (cream) and calculate the target PRIG and DIG concentrations. Save the

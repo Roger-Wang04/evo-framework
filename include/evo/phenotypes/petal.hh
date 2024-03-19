@@ -49,24 +49,26 @@ class PetalPhenotype {
                  const Solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
-  void prepare_rk_mrna_protein_states(
-    const CellsConcentrations &mrna_ks, const CellsConcentrations &protein_ks,
-    double mult, const Parameters &params);
+  void set_constitutive_gene_states(std::size_t gene_i,
+                                    const Parameters &params);
+  void prepare_rk_mrna_protein_states(const CellsConcentrations &mrna_ks,
+                                      const CellsConcentrations &protein_ks,
+                                      double mult, const Parameters &params);
   void mrna_protein_rk_step(CellsConcentrations &k_mrnas,
                             CellsConcentrations &k_proteins,
                             const Parameters &params);
   double get_gene_transcription(std::size_t gene_i, std::size_t n,
                                 std::size_t tfbs_offset) const;
-  double dmrna_dt(std::size_t gene_i, std::size_t n, std::size_t tfbs_offset) const;
+  double dmrna_dt(std::size_t gene_i, std::size_t n,
+                  std::size_t tfbs_offset) const;
   double dprotein_dt(std::size_t protein_i, std::size_t n,
                      const Parameters &params) const;
 #ifdef USE_PIGMENT
-  void prepare_rk_pigment_states(
-      const std::vector<double> &antho_ks, std::vector<double> &flavo_ks,
-      double mult, const Parameters &params);
-  void pigment_rk_step(
-    std::vector<double> &k_anthos, std::vector<double> &k_flavos,
-    const Parameters &params);
+  void prepare_rk_pigment_states(const std::vector<double> &antho_ks,
+                                 std::vector<double> &flavo_ks, double mult,
+                                 const Parameters &params);
+  void pigment_rk_step(std::vector<double> &k_anthos,
+                       std::vector<double> &k_flavos, const Parameters &params);
   double da_dt(std::size_t n, const Parameters &params) const;
   double df_dt(std::size_t n, const Parameters &params) const;
 #endif
@@ -92,7 +94,7 @@ class PetalPhenotype {
 
   std::unordered_map<int, std::tuple<double, double>> bullseye_targets;
 
-  std::unordered_set<std::size_t> constitutive_cells;
+  std::vector<std::tuple<std::size_t, double>> constitutive_cells;
   std::vector<std::size_t> unique_gene_ids;
   std::unordered_map<std::size_t, std::vector<std::size_t>> gene_type_copy_idxs;
 

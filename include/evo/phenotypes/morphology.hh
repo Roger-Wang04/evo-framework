@@ -19,7 +19,8 @@ struct Cell {
   double area;
   double x;
   double y;
-  int type;
+  int is_constitutive;
+  double mult;
   std::vector<std::size_t> neighbour_ids;
   std::vector<double> neighbour_interactions;
   std::vector<std::tuple<double, double>> edges;
@@ -33,7 +34,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   area,
   x,
   y,
-  type,
+  is_constitutive,
+  mult,
   neighbour_ids,
   neighbour_interactions,
   edges

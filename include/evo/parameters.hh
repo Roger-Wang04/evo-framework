@@ -131,7 +131,7 @@ inline Parameters::Parameters() {
   this->housekeeping_gene_initial_conc = 200.0;
 
   this->n_morphologies = 1000;
-  this->morphology_database = "./databases/petal_database_320_voronoi_n1000";
+  this->morphology_database = "./databases/petal_database_320_voronoi_n1000_gradient";
 
   // Petal morphology params
   this->c_x = 40;
