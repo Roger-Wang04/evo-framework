@@ -1,4 +1,5 @@
 #include "analyse-bin/prune.hh"
+
 #include "analyse-bin/agent_analysis.hh"
 #include "analyse-bin/cli.hh"
 #include "evo-bin/cli.hh"
@@ -6,15 +7,16 @@
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
 #include "evo/phenotypes/petal.hh"
 
+void init_rngs(const PruneCLIArgs &cli_args);
 void print_help_prune(const char *program_name);
 
 PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "i:h";
   static struct option long_opts[] = {
-      {"prune-iters", required_argument, nullptr, 'i'},
-      {"help", no_argument, nullptr, 'h'},
-      BASE_LONG_OPTS,
-      {nullptr, no_argument, nullptr, 0},
+    {"fitness-frac", required_argument, nullptr, 'f'},
+    {"help", no_argument, nullptr, 'h'},
+    BASE_LONG_OPTS,
+    {nullptr, no_argument, nullptr, 0},
   };
 
   while (true) {
@@ -30,8 +32,8 @@ PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
     }
 
     switch (opt) {
-      case 'i':  // -i or --prune-iters
-        this->n_prune_iters = *parse_optional_integral<std::size_t>(optarg);
+      case 'f':  // -i or --prune-iters
+        this->fitness_frac = *parse_optional_integral<double>(optarg);
         break;
 
       case 'h':  // -h or --help
@@ -46,21 +48,21 @@ PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
 std::ostream &operator<<(std::ostream &out, const PruneCLIArgs &cli_args) {
   cli_args.print_base_args(out);
 
-  out << "prune_iters: " << cli_args.n_prune_iters << '\n';
+  out << "fitness_frac: " << cli_args.fitness_frac << '\n';
 
   return out;
 }
 
-std::size_t dfs_prune(Agent<Genotype, PetalPhenotype> &agent,
-                      const double original_fitness,
-                      const double fitness_thresh,
-                      std::vector<Genotype::Prune> &prunes,
-                      std::size_t best_length, std::vector<Genotype::Prune> &pv,
-                      const Parameters &params);
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
+void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
+                   const PruneCLIArgs &cli_args);
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
+double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
+                                   const Parameters &params);
 
 void prune_analysis(int argc, char *argv[]) {
-  static_assert(gpm::PrunableGenotype<Genotype>);
-
   PruneCLIArgs cli_args(argc, argv);
   int ok = cli_args.check_required_base_args();
   if (ok == -1) {
@@ -76,7 +78,7 @@ void prune_analysis(int argc, char *argv[]) {
 
   Serializer run_dir_serializer = Serializer(*cli_args.run_dir);
 
-  auto [gen, agent] = find_agent_or_exit<Genotype, PetalPhenotype>(
+  auto [gen, agent] = find_agent_or_exit<Genotype, Phenotype>(
       run_dir_serializer, *cli_args.agent_id, cli_args.generation);
 
   LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
@@ -84,83 +86,57 @@ void prune_analysis(int argc, char *argv[]) {
 
   Parameters params = load_parameters(run_dir_serializer, cli_args);
 
-  std::size_t morphology_id = agent.phenotype.morphology_id;
+  prune_agent(agent, params, cli_args);
+}
 
-  agent.phenotype.reset(agent.genotype, params);
-  agent.phenotype.set_morphology(morphology_id, params);
-  agent.phenotype.determine_fitness(params);
-
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
+void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
+                 const PruneCLIArgs &cli_args) {
   LOG_S(INFO) << "Original fitness: " << agent.phenotype.fitness;
   LOG_S(INFO) << "Original genotype length: " << agent.genotype.length;
 
-  // TODO: configure this fraction
-  const double fitness_thresh = agent.phenotype.fitness * 0.99;
-  LOG_S(INFO) << "Fitness prune threshold: " << fitness_thresh;
+  const double fitness_thresh = agent.phenotype.fitness * cli_args.fitness_frac;
+  LOG_S(INFO) << "Fitness prune threshold: " << fitness_thresh
+              << " (fitness frac: " << cli_args.fitness_frac << ")";
 
-  auto prunes = agent.genotype.get_all_prunes();
-  std::vector<Genotype::Prune> root_pv;
+  // Set up thread pool and RNGs
+  std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
+  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed);
 
-  std::size_t pruned_length =
-      dfs_prune(agent, agent.phenotype.fitness, fitness_thresh, prunes,
-                agent.genotype.length, root_pv, params);
+  while (true) {
+    auto prunes = agent.genotype.get_all_prunes();
 
-  std::cout << pruned_length;
+    BS::multi_future<double> futures = pool.submit_sequence(
+      std::size_t{0}, prunes.size(), [&](const std::size_t i) {
+        const auto &prune = prunes[i];
 
-  LOG_S(INFO) << "Genome before prunes: " << (json)agent.genotype;
+        auto pruned_agent = agent;  // Copy agent
+        pruned_agent.genotype.apply_prune(prune);  // Apply the prune
 
-  for (const auto &prune : root_pv) {
-    agent.genotype.apply_prune(prune);
+        return evaluate_avg_morphologies(pruned_agent, params);
+      }
+    );
+    std::vector<double> prune_fitnesses = futures.get();
   }
-
-  LOG_S(INFO) << "Genome after prunes: " << (json)agent.genotype;
 }
 
-std::size_t dfs_prune(Agent<Genotype, PetalPhenotype> &agent,
-                      const double original_fitness,
-                      const double fitness_thresh,
-                      std::vector<Genotype::Prune> &prunes,
-                      std::size_t best_length, std::vector<Genotype::Prune> &pv,
-                      const Parameters &params) {
-  std::size_t current_length = agent.genotype.length;
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
+double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
+                                   const Parameters &params) {
+  const std::size_t n_morphologies = 5;
+  double sum_fitness = 0.0;
 
-  if (agent.phenotype.fitness < fitness_thresh) {
-    // Fitness constrained not satisfied, this is the best we can do for this
-    // sub-tree
-    return current_length;
-  }
-
-  if (prunes.size() == 0) {
-    return current_length;
-  }
-
-  for (const auto &prune : prunes) {
-    std::vector<Genotype::Prune> node_pv;
-
-    agent.genotype.apply_prune(prune);
-
-    // Reset phenotype and re-determine fitness for pruned genome
-    agent.phenotype.reset(agent.genotype, params);
+  for (std::size_t r = 0; r < n_morphologies; r++) {
+    // This constructor assigns a random morphology
+    agent.phenotype = PetalPhenotype(agent.genotype, params, thread_rng);
     agent.phenotype.determine_fitness(params);
 
-    LOG_S(INFO) << agent.phenotype.fitness;
-
-    auto prunes = agent.genotype.get_all_prunes();
-    std::size_t genome_length =
-        dfs_prune(agent, original_fitness, fitness_thresh, prunes, best_length,
-                  node_pv, params);
-
-    if (genome_length < best_length) {
-      best_length = genome_length;
-
-      pv.clear();
-      pv.push_back(prune);
-      pv.insert(pv.end(), node_pv.begin(), node_pv.end());
-    }
-
-    agent.genotype.undo_prune(prune);
+    sum_fitness += agent.phenotype.fitness;
   }
 
-  return best_length;
+  return sum_fitness / (double)n_morphologies;
 }
 
 void print_help_prune(const char *program_name) {
@@ -168,8 +144,8 @@ void print_help_prune(const char *program_name) {
             << "\n"
                "\n"
                "Options:\n"
-               "  -i, --prune-iters <N_ITERS> [default: "
-            << DEFAULT_PRUNE_ITERS
+               "  -f, --fitness-frac <FRAC> [default: "
+            << DEFAULT_FITNESS_FRAC
             << "]\n"
                "  -h, --help   Print help\n"
             << BASE_OPTIONS_HELP;

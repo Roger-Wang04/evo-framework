@@ -37,6 +37,10 @@ bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
       this->output_dir = optarg;
       return true;
 
+    case 't':  // -t or --n-threads
+      this->n_threads = *parse_optional_integral<std::size_t>(optarg);
+      break;
+
     case 's':  // -s or --seed
       this->seed = parse_optional_integral<std::uint64_t>(optarg);
       return true;
@@ -96,5 +100,6 @@ void BaseCLIArgs::print_base_args(std::ostream &out) const {
   out << "output_dir: " << this->output_dir.value_or("none") << '\n';
   out << "run_dir: " << this->run_dir.value_or("none") << '\n';
   out << "clear_output_dir: " << this->clear_output_dir << '\n';
+  out << "n_threads: " << this->n_threads << '\n';
   out << "seed: " << this->rng_seed << '\n';
 }

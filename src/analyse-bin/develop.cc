@@ -62,12 +62,12 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
 }
 
 template <class G>
-  requires gpm::EvolvableGenotype<G>
+  requires gpm::GPM<G, PetalPhenotype>
 void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
                    const DevelopCLIArgs &cli_args);
 
 template <class G>
-  requires gpm::EvolvableGenotype<G>
+  requires gpm::GPM<G, NoopPhenotype<G>>
 void develop_agent(Agent<G, NoopPhenotype<G>> &, const Parameters &,
                    const DevelopCLIArgs &) {}
 
@@ -98,7 +98,7 @@ void develop_analysis(int argc, char *argv[]) {
 }
 
 template <class G>
-  requires gpm::EvolvableGenotype<G>
+  requires gpm::GPM<G, PetalPhenotype>
 void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
                    const DevelopCLIArgs &cli_args) {
   std::size_t dev_time = params.n_dev_steps;

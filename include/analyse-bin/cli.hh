@@ -6,9 +6,10 @@
 #include <string>
 #include <getopt.h>
 
+#include "evo-bin/cli.hh"
 #include "evo/serializer.hh"
 
-#define BASE_SHORT_OPTS_STR "a:R:g:o:Cp:P:s:"
+#define BASE_SHORT_OPTS_STR "a:R:g:o:Cp:P:t:s:"
 #define BASE_LONG_OPTS                                       \
   {"agent-id", required_argument, nullptr, 'a'},             \
   {"run-dir", required_argument, nullptr, 'R'},              \
@@ -17,6 +18,7 @@
   {"clear-output_dir", no_argument, nullptr, 'C'},           \
   {"parameter-file", required_argument, nullptr, 'p'},       \
   {"overwrite-parameters", required_argument, nullptr, 'P'}, \
+  {"n-threads", required_argument, nullptr, 't'},            \
   {"seed", required_argument, nullptr, 's'}
 #define BASE_OPTIONS_HELP                                                     \
   "  -a, --agent-id <AGENT_ID>\n"                                             \
@@ -27,6 +29,7 @@
   "to it\n"                                                                   \
   "  -p, --parameter-file <PARAMETER_FILE>\n"                                 \
   "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"                    \
+  "  -t, --n-threads <N_THREADS> [default: " << DEFAULT_N_THREADS << "]\n"    \
   "  -s, --seed <SEED>\n"
 
 namespace fs = std::filesystem;
@@ -41,6 +44,7 @@ class BaseCLIArgs {
   std::optional<std::string> parameter_file;
   std::optional<json> overwrite_parameters_json;
   std::optional<std::string> output_dir;
+  std::size_t n_threads{DEFAULT_N_THREADS};
   std::optional<std::size_t> seed;
 
   bool clear_output_dir = false;

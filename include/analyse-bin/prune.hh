@@ -4,11 +4,11 @@
 
 #include <cstddef>
 
-const std::size_t DEFAULT_PRUNE_ITERS = 500;
+const double DEFAULT_FITNESS_FRAC = 0.95;
 
 class PruneCLIArgs : public BaseCLIArgs {
  public:
-  std::size_t n_prune_iters{DEFAULT_PRUNE_ITERS};
+  double fitness_frac{DEFAULT_FITNESS_FRAC};
 
   PruneCLIArgs(int argc, char *argv[]);
 
