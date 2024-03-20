@@ -16,7 +16,7 @@ module load rhel8/default-icl
 # Print every command we run to stdout
 set -x
 
-cd "/home/so462/rds/hpc-work/evo_framework" || exit
+cd "/home/so462/rds/hpc-work/evo-framework" || exit
 
 ./build/evo \
   --n-generations=30000 \
