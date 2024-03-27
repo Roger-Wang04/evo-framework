@@ -4,7 +4,7 @@
 #include <set>
 #include <thirdparty/json.hpp>
 
-#include "evo/genotypes/grn.hh"
+#include "evo/genotypes/linear_genome.hh"
 #include "evo/gpm.hh"
 #include "evo/phenotypes/morphology.hh"
 
@@ -19,7 +19,6 @@ class PetalPhenotype {
   using CellsConcentrations = std::vector<std::vector<double>>;
 
   double fitness{-1.0};
-  GRN grn;
   std::size_t morphology_id;
   Morphology morphology;
 

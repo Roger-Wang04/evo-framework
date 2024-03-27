@@ -58,9 +58,6 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
       k2_flavos(params.n_dev_cells, 0.0)
 #endif
 {
-  // Map linear genome to GRN
-  this->grn.from_genome(genotype);
-
   // Map all genes and TFBSs to lists contiguous in memory
   this->map_genes_and_tfbs(genotype, params);
 
@@ -149,7 +146,6 @@ void PetalPhenotype::set_initial_gene_states(const Parameters &params) {
   phenotype["flavo_pigments"] = this->flavo_pigments;
   phenotype["substrate"] = this->substrate;
 #endif
-  phenotype["grn"] = this->grn;
 
   return phenotype;
 }
@@ -192,9 +188,6 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
   this->k2_anthos = std::vector<double>(n_dev_cells, 0.0);
   this->k2_flavos = std::vector<double>(n_dev_cells, 0.0);
 #endif
-
-  // Map linear genome to GRN
-  this->grn.from_genome(genotype);
 
   // Map all genes and TFBSs to lists contiguous in memory
   this->map_genes_and_tfbs(genotype, params);

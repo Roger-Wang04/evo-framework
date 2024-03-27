@@ -144,8 +144,10 @@ class Gene {
 inline void to_json(json &j, const Gene &gene) {
   j = json{
     {"id", gene.id},
-    {"max_expr", gene.max_expr},
-    {"decay_rate", gene.decay_rate},
+    // Rename max_expr key to save space
+    {"e", gene.max_expr},
+    // Rename decay_rate key to save space
+    {"d", gene.decay_rate},
     {"tfbss", gene.tfbss}
   };
 
@@ -158,8 +160,8 @@ inline void to_json(json &j, const Gene &gene) {
 
 inline void from_json(const json &j, Gene &gene) {
   j.at("id").get_to(gene.id);
-  j.at("max_expr").get_to(gene.max_expr);
-  j.at("decay_rate").get_to(gene.decay_rate);
+  j.at("e").get_to(gene.max_expr);
+  j.at("d").get_to(gene.decay_rate);
   j.at("tfbss").get_to(gene.tfbss);
 
 #ifdef USE_DIMERS
@@ -269,7 +271,7 @@ inline void to_json(json &j, const LinearGenome &genome) {
     {"n_genes", genome.n_genes},
     {"n_tfbs", genome.n_tfbs},
     {"length", genome.length},
-    {"tracked_mutations", genome.tracked_mutations}
+    {"mutations", genome.tracked_mutations}
   };
 }
 

@@ -124,7 +124,7 @@ inline Parameters::Parameters() {
     this->dimer_gene_ids.insert(dimer_gene);
   }
   this->constitutive_gene_type = 0; // 0 is the morphogen gene
-  this->constitutive_gene_conc = 400.0;
+  this->constitutive_gene_conc = 600.0;
   // NOTE: housekeeping gene will only be enabled if USE_HOUSEKEEPING_GENE is
   // defined (see top of file)
   this->housekeeping_gene_type = 11;

@@ -1,4 +1,6 @@
 import networkx as nx
+import pydot
+from copy import deepcopy
 from collections import defaultdict
 from .genome import DEFAULT_GENE_COLOR_MAP
 from matplotlib import colors
@@ -75,5 +77,67 @@ def grn_from_chromosome_compact(
                 edge_color = "green" if tfbs["weight"] == 1.0 else "red"
 
                 G.add_edge(tfbs["gene_id"], gene["id"], edge_color=edge_color, **tfbs)
+
+    return G
+
+def grn_to_graphviz(grn: nx.MultiDiGraph) -> pydot.core.Dot:
+    grn_clean = deepcopy(grn)
+
+    for node, data in grn_clean.nodes(data=True):
+        node_id = data["id"]
+
+        keys = list(data.keys())
+        for k in keys:
+            del grn_clean.nodes[node][k]
+
+        grn_clean.nodes[node]["id"] = str(node_id)
+
+    G = nx.nx_pydot.to_pydot(grn_clean)
+
+    for node in G.get_node_list():
+        gene_id = int(node.get("id"))
+
+        node.set("style", "filled")
+        node.set_shape("circle")
+        node.set_label(node.get("id"))
+        node.set("fixedsize", "true")
+        node.set("width", 0.6)
+        node.set("fontname", "Sans")
+        node.set("fontsize", 18)
+        node.set("fontcolor", "white")
+
+        if gene_id == 0:
+            node.set("color", "#E65C5C")
+            node.set("fillcolor", "#E65C5C")
+        elif gene_id == 7:
+            node.set("color", "#800080")
+            node.set("fillcolor", "#800080")
+        elif gene_id == 8:
+            node.set("color", "#FFE699")
+            node.set("fillcolor", "#FFE699")
+            node.set("fontcolor", "black")
+        else:
+            if 0 < gene_id <= 2:
+                # diffusing
+                node.set("color", "#045893")
+                node.set("fillcolor", "#045893")
+            elif 2 < gene_id <= 5:
+                # signal
+                node.set("color", "#DB6100")
+                node.set("fillcolor", "#DB6100")
+            else:
+                # immobile
+                node.set("color", "#318E2D")
+                node.set("fillcolor", '#318E2D')
+
+        for edge in G.get_edge_list():
+            edge.set("penwidth", 1.7)
+            edge.set("arrowsize", 1)
+
+            if edge.get("weight") == "-1.0":
+                edge.set("arrowhead", "tee")
+                edge.set("color", "#b01313")
+            else:
+                edge.set("color", "#2b8c23")
 
     return G

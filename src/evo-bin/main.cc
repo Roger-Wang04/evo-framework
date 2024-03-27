@@ -80,7 +80,7 @@ int main(int argc, char *argv[]) {
     if (t % s.params.freq_save_data == 0) {
       // Persist population
       const json population_json = s.population;
-      std::string pop_filename = "population_" + std::to_string(t) + ".json";
+      std::string pop_filename = "population_" + std::to_string(t) + ".cbor";
 
       s.serializer.persist_json_in_dir(pop_filename, population_json);
 

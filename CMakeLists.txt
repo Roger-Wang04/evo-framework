@@ -47,7 +47,6 @@ set(EVO_LIB_SOURCES
 
   # Genotypes
   "${EVO_SRC_DIR}/genotypes/linear_genome.cc"
-  "${EVO_SRC_DIR}/genotypes/grn.cc"
 
   # Phenotypes
   "${EVO_SRC_DIR}/phenotypes/morphology.cc"
