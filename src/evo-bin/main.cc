@@ -93,8 +93,6 @@ int main(int argc, char *argv[]) {
           "best_agent_" + std::to_string(t) + ".json";
       s.serializer.persist_json_in_dir(best_agent_filename, best_agent_json);
 
-      // TODO: population statistics (?)
-
       s.population.update_ancestry();
     }
 

@@ -59,6 +59,11 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
                    const PruneCLIArgs &cli_args);
 template <class G>
   requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
+double evaluate_single_morphology(Agent<G, PetalPhenotype> &agent,
+                                  const Parameters &params,
+                                  std::size_t morphology_id);
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
 double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
                                    const Parameters &params);
 
@@ -78,11 +83,8 @@ void prune_analysis(int argc, char *argv[]) {
 
   Serializer run_dir_serializer = Serializer(*cli_args.run_dir);
 
-  auto [gen, agent] = find_agent_or_exit<Genotype, Phenotype>(
-      run_dir_serializer, *cli_args.agent_id, cli_args.generation);
-
-  LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
-  LOG_S(INFO) << "Agent: " << ((json)agent).dump(1);
+  Agent<Genotype, PetalPhenotype> agent =
+      load_agent<Genotype, Phenotype>(run_dir_serializer, cli_args);
 
   Parameters params = load_parameters(run_dir_serializer, cli_args);
 
@@ -94,11 +96,13 @@ template <class G>
 void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
                  const PruneCLIArgs &cli_args) {
   LOG_S(INFO) << "Original fitness: " << agent.phenotype.fitness;
-  LOG_S(INFO) << "Original genotype length: " << agent.genotype.length;
+  const std::size_t genotype_size_before = agent.genotype.length;
 
   const double fitness_thresh = agent.phenotype.fitness * cli_args.fitness_frac;
   LOG_S(INFO) << "Fitness prune threshold: " << fitness_thresh
               << " (fitness frac: " << cli_args.fitness_frac << ")";
+
+  const std::size_t morphology_id = agent.phenotype.morphology_id;
 
   // Set up thread pool and RNGs
   std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
@@ -106,28 +110,75 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 
   while (true) {
     auto prunes = agent.genotype.get_all_prunes();
+    // std::shuffle(prunes.begin(), prunes.end(), thread_rng);
+
+    LOG_S(INFO) << prunes.size() << " possible prunes";
+
+    if (prunes.empty()) {
+      break;
+    }
 
     BS::multi_future<double> futures = pool.submit_sequence(
-      std::size_t{0}, prunes.size(), [&](const std::size_t i) {
+      std::size_t{0}, prunes.size(), [&](std::size_t i) {
         const auto &prune = prunes[i];
 
         auto pruned_agent = agent;  // Copy agent
         pruned_agent.genotype.apply_prune(prune);  // Apply the prune
 
-        return evaluate_avg_morphologies(pruned_agent, params);
+        // return evaluate_avg_morphologies(pruned_agent, params);
+        return evaluate_single_morphology(pruned_agent, params, morphology_id);
       }
     );
     std::vector<double> prune_fitnesses = futures.get();
+
+    // Apply the prune which keeps the maximum fitness
+    std::size_t max_fitness_idx = std::distance(
+        prune_fitnesses.begin(),
+        std::max_element(prune_fitnesses.begin(), prune_fitnesses.end()));
+
+    LOG_S(INFO) << "Max fitness prune: " << prune_fitnesses[max_fitness_idx];
+
+    const double max_fitness = prune_fitnesses[max_fitness_idx];
+    if (max_fitness < fitness_thresh) {
+      // If the prune which keeps maximum fitness is under the threshold, we are
+      // done with pruning, as no improvements can be made anymore without
+      // dipping below the fitness threshold
+      break;
+    }
+
+    agent.genotype.apply_prune(prunes[max_fitness_idx]);
+    agent.phenotype.fitness = max_fitness;
   }
+
+  LOG_S(INFO) << "Original genotype length: " << genotype_size_before;
+  LOG_S(INFO) << "Genotype length after pruning: " << agent.genotype.length;
+
+  // Save pruned agent to file
+  std::string pruned_filename =
+      "pruned_" + std::to_string(agent.id) + ".json";
+  cli_args.serializer.persist_json_in_dir(pruned_filename, agent);
+}
+
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
+double evaluate_single_morphology(Agent<G, PetalPhenotype> &agent,
+                                  const Parameters &params,
+                                  std::size_t morphology_id) {
+  agent.phenotype = PetalPhenotype(agent.genotype, params, thread_rng);
+  agent.phenotype.set_morphology(morphology_id, params);
+  agent.phenotype.determine_fitness(params);
+
+  return agent.phenotype.fitness;
 }
 
 template <class G>
   requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
 double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
-                                   const Parameters &params) {
-  const std::size_t n_morphologies = 5;
+                                 const Parameters &params) {
+  const std::size_t n_morphologies = 5;  // TODO: configure
   double sum_fitness = 0.0;
 
+  // Develop and calculate fitness for `n_morphologies` different morphologies
   for (std::size_t r = 0; r < n_morphologies; r++) {
     // This constructor assigns a random morphology
     agent.phenotype = PetalPhenotype(agent.genotype, params, thread_rng);

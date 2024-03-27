@@ -108,7 +108,7 @@ inline Parameters::Parameters() {
   this->n_dev_steps = 700;
   this->fitness_n_dev_steps = 200;
   this->n_dev_cells = 320;
-  this->diffusion_coeff = 1.0;
+  this->diffusion_coeff = 5.0;
   this->protein_decay = 0.2;
   this->k_pigment = 50.0;
   this->KM_pigment = 200.0;
@@ -124,14 +124,15 @@ inline Parameters::Parameters() {
     this->dimer_gene_ids.insert(dimer_gene);
   }
   this->constitutive_gene_type = 0; // 0 is the morphogen gene
-  this->constitutive_gene_conc = 200.0;
+  this->constitutive_gene_conc = 400.0;
   // NOTE: housekeeping gene will only be enabled if USE_HOUSEKEEPING_GENE is
   // defined (see top of file)
   this->housekeeping_gene_type = 11;
   this->housekeeping_gene_initial_conc = 200.0;
 
   this->n_morphologies = 1000;
-  this->morphology_database = "./databases/petal_database_320_voronoi_n1000_gradient";
+  this->morphology_database =
+      PROJECT_SOURCE_DIR "/databases/petal_database_320_voronoi_n1000_gradient";
 
   // Petal morphology params
   this->c_x = 40;

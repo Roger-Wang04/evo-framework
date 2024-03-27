@@ -3,8 +3,9 @@
 #include <filesystem>
 #include <fstream>
 
-void Serializer::persist_msgpack_in_dir(
-    fs::path file, const std::vector<std::uint8_t> &data) const {
+void Serializer::persist_cbor_in_dir(fs::path file, json data) const {
+  std::vector<std::uint8_t> v_cbor = json::to_bson(data);
+
   fs::path path(this->output_dir / file);
 
   std::ofstream out_file(path, std::ios::out | std::ios::binary);
@@ -15,7 +16,7 @@ void Serializer::persist_msgpack_in_dir(
 
   LOG_S(INFO) << "Persisting " << path;
 
-  out_file.write(reinterpret_cast<const char *>(data.data()), data.size());
+  out_file.write(reinterpret_cast<const char *>(v_cbor.data()), v_cbor.size());
 }
 
 void Serializer::persist_json_in_dir(fs::path file, json data,
@@ -39,7 +40,7 @@ void Serializer::persist_json(fs::path path, json data, bool pretty) const {
   out_file << data << '\n';
 }
 
-[[nodiscard]] json Serializer::load_json(fs::path path) const {
+[[nodiscard]] json Serializer::load_json(fs::path path) {
   if (!fs::exists(path)) {
     LOG_S(ERROR) << "Cannot find file " << path;
     exit(-1);

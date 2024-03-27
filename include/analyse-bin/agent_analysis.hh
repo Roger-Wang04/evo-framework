@@ -165,3 +165,26 @@ inline Parameters load_parameters(
 
   return params;
 }
+
+template <class G, class P>
+  requires gpm::GPM<G, P>
+inline Agent<G, P> load_agent(
+    const Serializer &serializer, const BaseCLIArgs &cli_args) {
+  if (auto agent_file = cli_args.agent_file) {
+    // Direct path to a JSON file with agent passed
+    json agent_json = Serializer::load_json(*agent_file);
+    auto agent = agent_json.template get<Agent<G, P>>();
+
+    LOG_S(INFO) << "Loaded agent " << agent.id << " from " << *agent_file;
+
+    return agent;
+  } else {
+    // Find agent in results directory
+    auto [gen, agent] = find_agent_or_exit<G, P>(
+        serializer, *cli_args.agent_id, cli_args.generation);
+
+    LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
+
+    return agent;
+  }
+}

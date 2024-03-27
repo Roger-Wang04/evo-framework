@@ -197,16 +197,15 @@ void LinearGenome::generate_mutate_gene_and_tfbs(const Gene &gene,
                       MutationType::GeneChangeDecayRate)
     };
 
-    bool allow_gene_deletion = true;
-#ifndef DO_NOT_KEEP_ONE_OF_EACH_GENE
+#ifdef DO_NOT_KEEP_ONE_OF_EACH_GENE
+    // If DO_NOT_KEEP_ONE_OF_EACH_GENE is set, we will always allow gene
+    // deletions, regardless of whether this gene is the last copy of its type.
+    const bool allow_gene_deletion = true;
+#else
     // If DO_NOT_KEEP_ONE_OF_EACH_GENE is not set, we need to check if the
     // gene to mutate is the only copy of that gene. If that is the case, we
     // can consider the gene deletion mutation, but otherwise not.
-    //
-    // If DO_NOT_KEEP_ONE_OF_EACH_GENE is set, this statement doesn't get
-    // compiled and we will always allow gene deletions, regardless of
-    // whether this gene is the last copy of its type.
-    allow_gene_deletion = !this->is_only_copy(gene.id);
+    const bool allow_gene_deletion = !this->is_only_copy(gene.id);
 #endif
 
     if (allow_gene_deletion) {

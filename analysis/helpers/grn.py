@@ -3,80 +3,77 @@ from collections import defaultdict
 from .genome import DEFAULT_GENE_COLOR_MAP
 from matplotlib import colors
 
-def create_grn(grn: dict, gene_color_map: list[(float, float, float)] = None) -> nx.DiGraph:
+def grn_from_chromosome(
+    chromosome: dict,
+    gene_color_map: list[(float, float, float)] = None) -> nx.MultiDiGraph:
     """Create a networkx DiGraph from a GRN.
 
     Args:
-        grn: GRN in dict style
+        chromosome: Chromosome dict
 
     Returns:
-        GRN as networkx DiGraph
+        GRN as networkx MultiDiGraph
     """
     if gene_color_map is None:
         gene_color_map = DEFAULT_GENE_COLOR_MAP
 
     G = nx.MultiDiGraph()
 
-    # First loop to add genes as nodes
-    for i, gene in enumerate(grn["vertices"]):
-        gene_id = gene["gene_id"]
-        color = colors.to_hex(gene_color_map[gene_id])
+    # Track indices of genes with the same gene type
+    gene_id_copies_idxs = defaultdict(list)
 
+    # Initially add all genes as nodes in the graph
+    for i, gene in enumerate(chromosome):
+        gene_id_copies_idxs[gene["id"]].append(i)
+
+        color = colors.to_hex(gene_color_map[gene["id"]])
         G.add_node(i, **gene, color=color)
 
-    # Second loop to add edges
-    for i, gene_edges in enumerate(grn["edges"]):
-        for edge in gene_edges:
-            edge_color = "green" if edge["weight"] == 1.0 else "red"
+    # Then add the edges
+    for i, gene in enumerate(chromosome):
+        for tfbs in gene["tfbss"]:
+            gene_copies = gene_id_copies_idxs.get(tfbs["gene_id"])
 
-            G.add_edge(
-                edge["vertex_from"]["label"],
-                i,
-                weight=edge["weight"],
-                binding_affinity=edge["binding_affinity"],
-                edge_color=edge_color
-            )
+            if gene_copies:
+                # Gene of TFBS is in genome, draw edges from all genes
+                edge_color = "green" if tfbs["weight"] == 1.0 else "red"
+
+                for gene_copy in gene_copies:
+                    G.add_edge(gene_copy, i, edge_color=edge_color, **tfbs)
 
     return G
 
-def create_compact_grn(grn: dict, gene_color_map: list[(float, float, float)] = None) -> nx.DiGraph:
-    """Create a compact networkx DiGraph from a GRN.
+def grn_from_chromosome_compact(
+    chromosome: dict,
+    gene_color_map: list[(float, float, float)] = None) -> nx.MultiDiGraph:
+    """Create a networkx DiGraph from a GRN.
 
     Args:
-        grn: GRN in dict style
+        chromosome: Chromosome dict
 
     Returns:
-        GRN as networkx DiGraph
+        Compact GRN as networkx MultiDiGraph
     """
     if gene_color_map is None:
         gene_color_map = DEFAULT_GENE_COLOR_MAP
 
     G = nx.MultiDiGraph()
 
-    idx_to_gene_map = defaultdict(int)
+    # Track indices of genes with the same gene type
+    gene_id_copies_idxs = defaultdict(list)
 
-    # First loop to add genes as nodes
-    for i, gene in enumerate(grn["vertices"]):
-        gene_id = gene["gene_id"]
-        idx_to_gene_map[i] = gene_id
-        color = colors.to_hex(gene_color_map[gene_id])
+    # Initially add all genes as nodes in the graph
+    for gene in chromosome:
+        color = colors.to_hex(gene_color_map[gene["id"]])
+        G.add_node(gene["id"], **gene, color=color)
 
-        G.add_node(gene_id, **gene, color=color)
+    # Then add the edges
+    for gene in chromosome:
+        for tfbs in gene["tfbss"]:
+            if G.has_node(tfbs["gene_id"]):
+                # Gene of TFBS is in genome, draw edges from all genes
+                edge_color = "green" if tfbs["weight"] == 1.0 else "red"
 
-    # Second loop to add edges
-    for i, gene_edges in enumerate(grn["edges"]):
-        for edge in gene_edges:
-            from_gene_id = edge["vertex_from"]["gene_id"]
-            to_gene_id = idx_to_gene_map[i]
-
-            edge_color = "green" if edge["weight"] == 1.0 else "red"
-
-            G.add_edge(
-                from_gene_id,
-                to_gene_id,
-                weight=edge["weight"],
-                binding_affinity=edge["binding_affinity"],
-                edge_color=edge_color
-            )
+                G.add_edge(tfbs["gene_id"], gene["id"], edge_color=edge_color, **tfbs)
 
     return G

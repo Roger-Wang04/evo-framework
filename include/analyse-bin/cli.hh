@@ -9,9 +9,13 @@
 #include "evo-bin/cli.hh"
 #include "evo/serializer.hh"
 
-#define BASE_SHORT_OPTS_STR "a:R:g:o:Cp:P:t:s:"
+const std::string DEFAULT_ANALYSIS_OUTPUT_DIR =
+    PROJECT_SOURCE_DIR "/analysis_output";
+
+#define BASE_SHORT_OPTS_STR "a:A:R:g:o:Cp:P:t:s:"
 #define BASE_LONG_OPTS                                       \
   {"agent-id", required_argument, nullptr, 'a'},             \
+  {"agent-file", required_argument, nullptr, 'A'},           \
   {"run-dir", required_argument, nullptr, 'R'},              \
   {"generation", required_argument, nullptr, 'g'},           \
   {"output-dir", required_argument, nullptr, 'o'},           \
@@ -22,6 +26,7 @@
   {"seed", required_argument, nullptr, 's'}
 #define BASE_OPTIONS_HELP                                                     \
   "  -a, --agent-id <AGENT_ID>\n"                                             \
+  "  -A, --agent-file <AGENT_FILE>\n"                                         \
   "  -R, --run-dir <RUN_DIR>\n"                                               \
   "  -g, --generation <GENERATION>\n"                                         \
   "  -o, --output-dir <OUTPUT_DIR>\n"                                         \
@@ -39,6 +44,7 @@ enum class AnalysisType { Develop, Prune, DeleteGene };
 class BaseCLIArgs {
  public:
   std::optional<std::int64_t> agent_id;
+  std::optional<std::string> agent_file;
   std::optional<std::string> run_dir;
   std::optional<std::size_t> generation;
   std::optional<std::string> parameter_file;

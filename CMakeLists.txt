@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
+set(CMAKE_CXX_COMPILER clang++)
+
 project(evo
   VERSION 1.0
   DESCRIPTION "An evolutionary simulation framework"
@@ -36,8 +38,6 @@ set(LOGURU_FILENAME_WIDTH 10)
 set(LOGURU_STACKTRACES 0)
 FetchContent_MakeAvailable(LoguruGitRepo)
 
-set(CMAKE_CXX_COMPILER clang++)
-
 # Main library
 set(EVO_SRC_DIR "${PROJECT_SOURCE_DIR}/src/evo")
 set(EVO_LIB_SOURCES
@@ -57,7 +57,11 @@ set(EVO_LIB_SOURCES
 add_library(evo_lib ${EVO_LIB_SOURCES})
 target_include_directories(evo_lib PRIVATE "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(evo_lib PRIVATE loguru::loguru)
-
+target_compile_definitions(
+  evo_lib
+  PUBLIC
+  PROJECT_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}\" # For loading databases
+)
 set_target_properties(evo_lib PROPERTIES UNITY_BUILD ON UNITY_BUILD_MODE BATCH)
 
 # Main simulation executable

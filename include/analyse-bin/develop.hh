@@ -8,6 +8,7 @@ class DevelopCLIArgs : public BaseCLIArgs {
  public:
   std::optional<std::size_t> dev_time;
   std::size_t sample_frequency{DEFAULT_SAMPLE_FREQUENCY};
+  std::optional<std::string> agent_file;
 
   DevelopCLIArgs(int argc, char *argv[]);
 

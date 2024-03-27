@@ -1,5 +1,7 @@
 set(CMAKE_CXX_COMPILER /usr/bin/c++)
 
+cmake_policy(VERSION 3.14...3.25)
+
 include(FetchContent)
 FetchContent_Declare(
   googletest
@@ -24,6 +26,12 @@ target_compile_definitions(
   DO_NOT_KEEP_ONE_OF_EACH_GENE
 )
 
+target_compile_definitions(
+  evo_lib_test
+  PUBLIC
+  PROJECT_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}\" # For loading databases
+)
+
 add_executable(
   test
   linear_genome_test.cc
@@ -32,12 +40,6 @@ add_executable(
   morphology_test.cc
   petal_test.cc
   math_test.cc
-)
-
-target_compile_definitions(
-  test
-  PUBLIC
-  PROJECT_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}\" # Needed to load test morphology
 )
 
 target_link_libraries(

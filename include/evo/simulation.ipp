@@ -14,6 +14,8 @@
  * @tparam P Phenotype
  * @param output_dir Output directory
  * @param run_name Run name
+ * @param parameter_file Optional path to parameter file
+ * @param overwrite_parameters_json Optional JSON patch of parameters to overwrite
  * @param n_threads Number of threads to use
  * @param seed RNG seed
  */
@@ -55,6 +57,8 @@ Simulation<G, P>::Simulation(
  * @tparam G Genotype
  * @tparam P Phenotype
  * @param recover_run_dir Path to saved run directory
+ * @param parameter_file Optional path to parameter file
+ * @param overwrite_parameters_json Optional JSON patch of parameters to overwrite
  * @param n_threads Number of threads to use
  * @param seed RNG seed
  */
@@ -93,8 +97,16 @@ Simulation<G, P>::Simulation(
   this->population = std::move(Population<G, P>(this->params, n_threads, seed));
   from_json(population_json, this->population);
 
-  this->generation_start = last_run_gen;
+  // Advance to next generation
+  this->population.update_ancestry();
+  this->population.selection(this->params);
+  this->population.mutate(this->params);
+  this->population.next_generation();
+
+  this->generation_start = last_run_gen + 1;
   this->generation_end = this->params.n_generations;
+
+  LOG_S(INFO) << "Continuing at generation " << this->generation_start;
 }
 
 template <class G, class P>

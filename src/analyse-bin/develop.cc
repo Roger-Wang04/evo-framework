@@ -35,7 +35,7 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
         this->dev_time = parse_optional_integral<std::size_t>(optarg);
         break;
 
-      case 'f':  // -f or --sample-frequency
+      case 'F':  // -F or --sample-frequency
         this->sample_frequency = *parse_optional_integral<std::size_t>(optarg);
         break;
 
@@ -87,10 +87,8 @@ void develop_analysis(int argc, char *argv[]) {
 
   Serializer run_dir_serializer = Serializer(*cli_args.run_dir);
 
-  auto [gen, agent] = find_agent_or_exit<Genotype, Phenotype>(
-      run_dir_serializer, *cli_args.agent_id, cli_args.generation);
-
-  LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
+  Agent<Genotype, PetalPhenotype> agent =
+      load_agent<Genotype, Phenotype>(run_dir_serializer, cli_args);
 
   Parameters params = load_parameters(run_dir_serializer, cli_args);
 

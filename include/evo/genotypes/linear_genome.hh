@@ -188,6 +188,7 @@ class LinearGenome {
     : chromosome(chromosome), n_genes(chromosome.size()) {
     for (const auto &gene : this->chromosome) {
       this->n_tfbs += gene.tfbss.size();
+      this->gene_id_counts[gene.id]++;
     }
 
     this->length = this->n_genes + this->n_tfbs;
@@ -262,12 +263,25 @@ class LinearGenome {
 };
 
 // LinearGenome serialization
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
-  LinearGenome,
+inline void to_json(json &j, const LinearGenome &genome) {
+  j = json{
+    {"chromosome", genome.chromosome},
+    {"n_genes", genome.n_genes},
+    {"n_tfbs", genome.n_tfbs},
+    {"length", genome.length},
+    {"tracked_mutations", genome.tracked_mutations}
+  };
+}
 
-  chromosome,
-  n_genes,
-  n_tfbs,
-  length,
-  tracked_mutations
-)
+inline void from_json(const json &j, LinearGenome &genome) {
+  j.at("chromosome").get_to(genome.chromosome);
+  j.at("n_genes").get_to(genome.n_genes);
+  j.at("n_tfbs").get_to(genome.n_tfbs);
+  j.at("length").get_to(genome.length);
+  // Tracked mutations should be empty and default-initialised
+
+  // Rebuild gene id counts map
+  for (const auto &gene : genome.chromosome) {
+    genome.gene_id_counts[gene.id]++;
+  }
+}

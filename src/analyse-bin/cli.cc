@@ -13,6 +13,10 @@ bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
       this->agent_id = parse_optional_integral<std::int64_t>(optarg);
       return true;
 
+    case 'A':  // -A or --agent-file
+      this->agent_file = optarg;
+      return true;
+
     case 'R':  // -R or --run-dir
       this->run_dir = optarg;
       return true;
@@ -39,7 +43,7 @@ bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
 
     case 't':  // -t or --n-threads
       this->n_threads = *parse_optional_integral<std::size_t>(optarg);
-      break;
+      return true;
 
     case 's':  // -s or --seed
       this->seed = parse_optional_integral<std::uint64_t>(optarg);
@@ -50,8 +54,15 @@ bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
 }
 
 int BaseCLIArgs::check_required_base_args() {
-  if (!this->agent_id) {
-    std::cerr << "Agent id (-a, --agent-id) argument is required\n";
+  if (!this->agent_id && !this->agent_file) {
+    std::cerr << "Agent id (-a, --agent-id) or agent file (-A, --agent-file)"
+                 " argument is required\n";
+    return -1;
+  }
+
+  if (this->agent_id && this->agent_file) {
+    std::cerr << "Only one of agent id (-a, --agent-id) and agent file"
+                 "(-A, --agent-file) argument is allowed at the same time\n";
     return -1;
   }
 
@@ -70,7 +81,7 @@ int BaseCLIArgs::check_required_base_args() {
   if (!this->output_dir) {
     // No output dir provided, generate one based on the run directory provided
     const auto run_name = this->run_dir_path.filename();
-    this->serializer = Serializer(fs::path("./analysis" / run_name));
+    this->serializer = Serializer(fs::path(DEFAULT_ANALYSIS_OUTPUT_DIR / run_name));
   } else {
     this->serializer = Serializer(fs::path(*this->output_dir));
   }
@@ -94,6 +105,7 @@ int BaseCLIArgs::check_required_base_args() {
 
 void BaseCLIArgs::print_base_args(std::ostream &out) const {
   out << "agent_id: " << this->agent_id.value_or(-1) << '\n';
+  out << "agent_file: " << this->agent_file.value_or("none") << '\n';
   out << "parameter_file: " << this->parameter_file.value_or("none") << '\n';
   out << "overwrite_parameters_json: "
       << this->overwrite_parameters_json.value_or("none") << '\n';
