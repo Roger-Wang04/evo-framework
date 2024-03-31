@@ -89,7 +89,7 @@ Simulation<G, P>::Simulation(
   LOG_S(INFO) << "Recovering from generation " << last_run_gen;
 
   std::string pop_file_name =
-      "population_" + std::to_string(last_run_gen) + ".json";
+      "population_" + std::to_string(last_run_gen) + ".cbor";
 
   json population_json =
       this->serializer.load_json(this->serializer.output_dir / pop_file_name);
@@ -144,7 +144,7 @@ template <class G, class P>
   requires gpm::GPM<G, P>
 std::size_t Simulation<G, P>::find_run_last_generation(
     const fs::path &run_dir) {
-  std::regex re("population_([0-9]+)\\.json");
+  std::regex re("population_([0-9]+)\\.cbor");
   int last_gen = 0;
 
   for (const auto &entry : fs::directory_iterator(run_dir)) {
