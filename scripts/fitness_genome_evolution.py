@@ -28,7 +28,7 @@ def plot_genome_evolution(run_path, gens=30000, step=500):
     data = []
 
     for gen in range(0, gens, step):
-        population = load_population_at_gen(run_path, gen)
+        population = load_population_at_gen(run_path, gen, load_cbor=True)
         lengths, n_genes, n_tfbs, fitness = get_population_length_dist(population)
 
         for i, _ in enumerate(lengths):
