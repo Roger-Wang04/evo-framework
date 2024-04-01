@@ -28,7 +28,7 @@ def plot_genome_evolution(run_path, gens=30000, step=500):
     data = []
 
     for gen in range(0, gens, step):
-        population = load_population_at_gen(run_path, gen, load_cbor=True)
+        population = load_population_at_gen(run_path, gen, cbor=True)
         lengths, n_genes, n_tfbs, fitness = get_population_length_dist(population)
 
         for i, _ in enumerate(lengths):
@@ -104,7 +104,7 @@ if __name__ == "__main__":
             run_path = Path(PROJECT_ROOT / f"results/{run_name}")
 
             run_params = load_run_params(run_path)
-            population = load_population_at_gen(run_path, gen, load_cbor=True)
+            population = load_population_at_gen(run_path, gen, cbor=True)
             best_agent = load_best_agent_at_gen(run_path, gen)
 
             print(f"Best agent fitness: {best_agent['phenotype']['fitness']} ({best_agent['id']})")
