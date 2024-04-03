@@ -341,3 +341,62 @@ TEST(PetalPhenotype, HousekeepingAndConstitutiveGene) {
     }
   }
 }
+
+TEST(PetalPhenotype, TFBSGeneIdMapping) {
+  rng::RNG RNG = rng::init_seeded_rng(11);
+
+  Parameters params;
+  disable_dimers(params);
+
+  constexpr std::size_t HOUSEKEEPING_ID = 11;
+  params.housekeeping_gene_type = HOUSEKEEPING_ID;
+
+  params.morphology_database = PROJECT_SOURCE_DIR "/tests/data";
+  params.n_morphologies = 1;
+  params.n_gene_types = 12;
+  params.n_signal_gene_types = 3;
+  params.n_dev_cells = 320;
+
+  // Create genome with housekeeping gene and no gene interactions
+  LinearGenome genome({
+    Gene(2, 80.0, 0.9, {
+      TFBS(3, 1.0, 100.0),
+      TFBS(4, 1.0, 100.0),
+      TFBS(5, 1.0, 100.0),
+      TFBS(2, 1.0, 100.0),
+      TFBS(9, 1.0, 100.0),
+      TFBS(10, 1.0, 100.0),
+    }),
+    Gene(3, params),  // signal gene
+    Gene(4, params),  // signal gene
+    Gene(2, 80.0, 0.9, {  // signal gene
+      TFBS(3, 1.0, 100.0),
+      TFBS(4, 1.0, 100.0)
+    }),
+    Gene(9, params),  // immobile gene
+    Gene(10, params)  // immobile gene
+  });
+
+  PetalPhenotype::pre_run(params);
+
+  PetalPhenotype petal(genome, params, RNG);
+
+  EXPECT_EQ(petal.tfbs_types.size(), 8);
+
+  // TFBS with signalling gene with id 3 should map to n_gene_types + 3 - n_diff_gene_types
+  EXPECT_EQ(petal.tfbs_types[0], params.n_gene_types + 3 - params.n_diff_gene_types);
+  // TFBS with signalling gene with id 4 should map to n_gene_types + 4 - n_diff_gene_types
+  EXPECT_EQ(petal.tfbs_types[1], params.n_gene_types + 4 - params.n_diff_gene_types);
+  // TFBS with signalling gene with id 5 should map to n_gene_types + 4 - n_diff_gene_types
+  EXPECT_EQ(petal.tfbs_types[2], params.n_gene_types + 5 - params.n_diff_gene_types);
+  // TFBS with diffusing gene with id 2 should map to 2
+  EXPECT_EQ(petal.tfbs_types[3], 2);
+  // TFBS with immobile gene with id 9 should map to 9
+  EXPECT_EQ(petal.tfbs_types[4], 9);
+  // TFBS with immobile gene with id 10 should map to 10
+  EXPECT_EQ(petal.tfbs_types[5], 10);
+  // TFBS with signalling gene with id 3 should map to n_gene_types + 3 - n_diff_gene_types
+  EXPECT_EQ(petal.tfbs_types[6], params.n_gene_types + 3 - params.n_diff_gene_types);
+  // TFBS with signalling gene with id 4 should map to n_gene_types + 4 - n_diff_gene_types
+  EXPECT_EQ(petal.tfbs_types[7], params.n_gene_types + 4 - params.n_diff_gene_types);
+}

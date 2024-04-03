@@ -72,7 +72,6 @@ class PetalPhenotype {
   double df_dt(std::size_t n, const Parameters &params) const;
 #endif
 
- private:
   // For Runge-Kutta integration
   CellsConcentrations mrna_states_k;
   CellsConcentrations protein_states_k;
