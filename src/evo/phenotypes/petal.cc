@@ -120,14 +120,14 @@ void PetalPhenotype::set_initial_gene_states(const Parameters &params) {
       this->set_constitutive_gene_states(gene_i, params);
     }
 
-#ifdef USE_HOUSEKEEPING_GENE
-    // Is the gene the housekeeping gene?
-    if (gene_id == params.housekeeping_gene_type) {
-      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-        this->mrna_states[gene_i][n] = params.housekeeping_gene_initial_conc;
+    if (params.use_housekeeping_gene) {
+      // Is the gene the housekeeping gene?
+      if (gene_id == params.housekeeping_gene_type) {
+        for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+          this->mrna_states[gene_i][n] = params.housekeeping_gene_initial_conc;
+        }
       }
     }
-#endif
   }
 }
 

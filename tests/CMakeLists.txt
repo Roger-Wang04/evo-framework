@@ -1,5 +1,3 @@
-set(CMAKE_CXX_COMPILER /usr/bin/c++)
-
 cmake_policy(VERSION 3.14...3.25)
 
 include(FetchContent)
@@ -22,7 +20,6 @@ target_compile_definitions(
   evo_lib_test
   PUBLIC
   USE_DIMERS # So we can run test cases which uses dimer code
-  USE_HOUSEKEEPING_GENE
   DO_NOT_KEEP_ONE_OF_EACH_GENE
 )
 

@@ -9,10 +9,6 @@
 // respectively
 // #define USE_DIMERS
 
-// Comment/uncomment this preprocessor define to disable/enable the
-// housekeeping gene, respectively
-#define USE_HOUSEKEEPING_GENE
-
 using json = nlohmann::json;
 
 struct Parameters {
@@ -36,6 +32,7 @@ struct Parameters {
   std::unordered_set<std::size_t> dimer_gene_ids;
   std::size_t constitutive_gene_type;
   double constitutive_gene_conc;
+  bool use_housekeeping_gene;
   std::size_t housekeeping_gene_type;
   double housekeeping_gene_initial_conc;
 
@@ -125,8 +122,7 @@ inline Parameters::Parameters() {
   }
   this->constitutive_gene_type = 0; // 0 is the morphogen gene
   this->constitutive_gene_conc = 600.0;
-  // NOTE: housekeeping gene will only be enabled if USE_HOUSEKEEPING_GENE is
-  // defined (see top of file)
+  this->use_housekeeping_gene = true;
   this->housekeeping_gene_type = 11;
   this->housekeeping_gene_initial_conc = 200.0;
 
@@ -219,6 +215,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   dimer_gene_ids,
   constitutive_gene_type,
   constitutive_gene_conc,
+  use_housekeeping_gene,
   housekeeping_gene_type,
   housekeeping_gene_initial_conc,
 
