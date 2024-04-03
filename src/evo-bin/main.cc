@@ -82,7 +82,7 @@ int main(int argc, char *argv[]) {
       const json population_json = s.population;
       std::string pop_filename = "population_" + std::to_string(t) + ".cbor";
 
-      s.serializer.persist_json_in_dir(pop_filename, population_json);
+      s.serializer.persist_cbor_in_dir(pop_filename, population_json);
 
       // Persist phenotype of best agent
       const auto &best_agent = s.population.agents[fitness_agg.max_idx];
