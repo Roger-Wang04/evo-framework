@@ -7,6 +7,7 @@
 
 #include "analyse-bin/prune.hh"
 #include "analyse-bin/develop.hh"
+#include "analyse-bin/mutation_neighbourhood.hh"
 
 /**
  * @brief Table used to map analysis type string passed from command line to
@@ -16,6 +17,7 @@ const std::map<std::string, AnalysisType> analysis_type_map = {
   {"develop", AnalysisType::Develop},
   {"prune", AnalysisType::Prune},
   {"delete_gene", AnalysisType::DeleteGene},
+  {"mutation_neighbourhood", AnalysisType::MutationNeighbourhood},
 };
 
 std::optional<AnalysisType> get_analysis_type(std::string analysis_type_str);
@@ -51,6 +53,9 @@ int main(int argc, char *argv[]) {
       break;
     case AnalysisType::DeleteGene:
       // delete_gene_analysis(argc, argv);
+      break;
+    case AnalysisType::MutationNeighbourhood:
+      mutation_neighbourhood_analysis(argc, argv);
       break;
   }
 

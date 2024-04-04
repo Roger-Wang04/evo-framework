@@ -10,6 +10,21 @@
 void init_rngs(const PruneCLIArgs &cli_args);
 void print_help_prune(const char *program_name);
 
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
+void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
+                   const PruneCLIArgs &cli_args);
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
+double evaluate_single_morphology(Agent<G, PetalPhenotype> &agent,
+                                  const Parameters &params,
+                                  std::size_t morphology_id);
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
+double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
+                                   const Parameters &params);
+
+
 PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "i:h";
   static struct option long_opts[] = {
@@ -52,20 +67,6 @@ std::ostream &operator<<(std::ostream &out, const PruneCLIArgs &cli_args) {
 
   return out;
 }
-
-template <class G>
-  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
-void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
-                   const PruneCLIArgs &cli_args);
-template <class G>
-  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
-double evaluate_single_morphology(Agent<G, PetalPhenotype> &agent,
-                                  const Parameters &params,
-                                  std::size_t morphology_id);
-template <class G>
-  requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
-double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
-                                   const Parameters &params);
 
 void prune_analysis(int argc, char *argv[]) {
   PruneCLIArgs cli_args(argc, argv);

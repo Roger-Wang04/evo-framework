@@ -26,8 +26,8 @@ std::optional<Agent<G, P>> find_agent_in_generation(
     Serializer run_dir_serializer, std::int64_t agent_id,
     std::size_t generation) {
   std::string pop_file_name =
-      "population_" + std::to_string(generation) + ".json";
-  json population_json = run_dir_serializer.load_json(
+      "population_" + std::to_string(generation) + ".cbor";
+  json population_json = Serializer::load_cbor(
       run_dir_serializer.output_dir / pop_file_name);
 
   Population<G, P> population;
@@ -59,7 +59,7 @@ std::optional<std::tuple<std::size_t, Agent<G, P>>> search_agent(
     fs::path run_dir, std::size_t agent_id) {
   std::vector<std::size_t> generations;
 
-  std::regex re("population_([0-9]+).json");
+  std::regex re("population_([0-9]+).cbor");
   std::smatch m;
 
   for (const auto &dir_entry : fs::directory_iterator{run_dir}) {
@@ -148,12 +148,12 @@ inline Parameters load_parameters(
     // Parse parameter file if given as CLI argument. This takes priority over
     // the parameters loaded when recovering a run
     LOG_S(INFO) << "Using custom parameters file " << *cli_args.parameter_file;
-    params_json = serializer.load_json(*cli_args.parameter_file);
+    params_json = Serializer::load_json(*cli_args.parameter_file);
   } else {
     // Load parameters from run dir
     LOG_S(INFO) << "Loading parameters from run dir " << serializer.output_dir;
     params_json =
-        serializer.load_json(serializer.output_dir / "parameters.json");
+        Serializer::load_json(serializer.output_dir / "parameters.json");
   }
 
   Parameters params = params_json.template get<Parameters>();

@@ -3,12 +3,13 @@ from .load_results import load_population_at_gen
 from pathlib import Path
 from typing import Dict
 
-def trace_ancestry(agent_id: int, gen: int, dir: str, step: int = 50) -> Dict[int, int]:
+def trace_ancestry(agent_id: int, gen: int, dir: str, step: int = 100,
+                   cbor: bool = True) -> Dict[int, int]:
     """Get the ancestor trace for the individual with `agent_id` in generation
     `gen` of the run in directory `dir`.
 
     Example:
-        >>> new_ancestry.trace_ancestry(10196, 100, "../results/run_1")
+        >>> trace_ancestry(10196, 100, "../results/run_1")
         {100: 10196, 50: 5196, 0: 147}
 
     Args:
@@ -28,7 +29,7 @@ def trace_ancestry(agent_id: int, gen: int, dir: str, step: int = 50) -> Dict[in
     gen = gen
 
     while ancestor_id != -1:
-        pop = load_population_at_gen(Path(dir), gen)
+        pop = load_population_at_gen(Path(dir), gen, cbor=cbor)
 
         ancestor = {}
 

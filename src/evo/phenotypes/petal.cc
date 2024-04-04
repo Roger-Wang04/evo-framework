@@ -864,6 +864,12 @@ void init_morphologies(const Parameters &params) {
     // Morphology id not in cache, load from disk once and save in memory cache
     fs::path morphology_path = fs::path(params.morphology_database) /
                                ("morphology_" + std::to_string(id) + ".json");
+
+    if (!fs::exists(morphology_path)) {
+      LOG_S(ERROR) << "Cannot find morphology file " << morphology_path;
+      exit(-1);
+    }
+
     const std::vector<double> diff_coeffs = {params.diffusion_coeff};
 
     std::scoped_lock lock{morphologies_write_lock};

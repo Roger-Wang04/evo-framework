@@ -230,9 +230,6 @@ class LinearGenome {
   void apply_prune(const Prune &prune);
   void undo_prune(const Prune &prune);
 
-  auto operator<=>(const LinearGenome &) const = default;
-
- private:
   void mutate_gene_max_expr(Gene &gene, const Parameters &params,
                             rng::RNG &rng);
   void mutate_gene_decay_rate(Gene &gene, const Parameters &params,
@@ -259,6 +256,9 @@ class LinearGenome {
   std::size_t mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
   bool is_only_copy(std::size_t gene_id) const;
 
+  auto operator<=>(const LinearGenome &) const = default;
+
+ private:
   void track_genome_mutations(
       std::vector<Mutation> &mutation_tracker,
       const std::vector<GeneMutations> &genome_mutations) const;

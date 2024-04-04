@@ -92,9 +92,9 @@ Simulation<G, P>::Simulation(
       "population_" + std::to_string(last_run_gen) + ".cbor";
 
   json population_json =
-      this->serializer.load_json(this->serializer.output_dir / pop_file_name);
+      this->serializer.load_cbor(this->serializer.output_dir / pop_file_name);
 
-  this->population = std::move(Population<G, P>(this->params, n_threads, seed));
+  this->population = Population<G, P>(this->params, n_threads, seed);
   from_json(population_json, this->population);
 
   // Advance to next generation

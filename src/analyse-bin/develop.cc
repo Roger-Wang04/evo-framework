@@ -8,6 +8,16 @@
 
 void print_help_develop(const char *program_name);
 
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype>
+void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
+                   const DevelopCLIArgs &cli_args);
+
+template <class G>
+  requires gpm::GPM<G, NoopPhenotype<G>>
+void develop_agent(Agent<G, NoopPhenotype<G>> &, const Parameters &,
+                   const DevelopCLIArgs &) {}
+
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "t:F:h";
   static struct option long_opts[] = {
@@ -60,16 +70,6 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
 
   return out;
 }
-
-template <class G>
-  requires gpm::GPM<G, PetalPhenotype>
-void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
-                   const DevelopCLIArgs &cli_args);
-
-template <class G>
-  requires gpm::GPM<G, NoopPhenotype<G>>
-void develop_agent(Agent<G, NoopPhenotype<G>> &, const Parameters &,
-                   const DevelopCLIArgs &) {}
 
 void develop_analysis(int argc, char *argv[]) {
   DevelopCLIArgs cli_args(argc, argv);
