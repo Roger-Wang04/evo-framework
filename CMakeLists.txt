@@ -17,12 +17,27 @@ set(CMAKE_CXX_STANDARD 20)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Configurable architecture for compiler optimisations, useful for compiling
+# on HPC clusters when the login nodes have a different architecture from the
+# run nodes.
+#
+# For Cambridge HPC (https://docs.hpc.cam.ac.uk/hpc/user-guide/performance-tips.html):
+
+# Partition        | Architecture keyword
+# ---------------------------------------
+# cclake           | cascadelake
+# icelake          | icelake-server
+# sapphire         | sapphirerapids
+# amphere          | znver3
+set(ARCH "native" CACHE STRING "Architecture to optimise for (-march)")
+
 add_compile_options(
   "-gdwarf-4" "-Wall" "-Wpedantic" "-Wextra"
-  "-march=native" "-fno-math-errno" "-fno-trapping-math" "-DNDEBUG" "-g"
+  "-march=${ARCH}" "-fno-math-errno" "-fno-trapping-math" "-DNDEBUG" "-g"
   "$<$<CONFIG:DEBUG>:-Og;-g2;-ggdb>"
 )
 
+MESSAGE(STATUS "Architecture type: " ${ARCH})
 MESSAGE(STATUS "Build type: " ${CMAKE_BUILD_TYPE})
 
 # External libraries
