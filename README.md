@@ -41,6 +41,20 @@ Other targets include `test` for building tests, and `analyse` for building the
 by default.  For more information on CMake flags and options, see
 [the CMake manual](https://cmake.org/cmake/help/latest/manual/cmake.1.html).
 
+### HPC
+If you're building on Cambridge HPC, you should ensure that you're compiling
+for the right architecture.
+- *icelake:* If you want to run on icelake nodes, either ensure
+that you're compiling the code on an icelake login node (i.e. `login-icelake.hpc.cam.ac.uk`),
+or pass the correct architecture when running `cmake` as follows:
+`cmake -B build -DARCH=icelake-server`.
+- *sapphire:* There are no sapphire login nodes yet (as far as I'm aware), so
+you should log in to either type of log in node and explicitely build with
+`cmake -B build -DARCH=sapphirerapids`.
+
+For more information on the Cambridge HPC partitions and the corresponding
+CPU architectures, see the [Cambridge HPC docs](https://docs.hpc.cam.ac.uk/hpc/user-guide/performance-tips.html).
+
 ## Run Tests
 *Note:* tests are only built when doing a debug build, if you wish to do a release
 build and also build the tests, run `cmake -B` with `-DBUILD_TEST=true`.
