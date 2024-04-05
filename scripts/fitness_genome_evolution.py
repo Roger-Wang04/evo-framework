@@ -1,5 +1,5 @@
 from helpers import \
-    load_best_agent_at_gen, load_population_at_gen, load_run_params,
+    load_best_agent_at_gen, load_population_at_gen, load_run_params, \
     get_last_generation
 from pathlib import Path
 import os
