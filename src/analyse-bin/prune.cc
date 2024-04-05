@@ -26,7 +26,7 @@ double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
 
 
 PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "i:h";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "f:h";
   static struct option long_opts[] = {
     {"fitness-frac", required_argument, nullptr, 'f'},
     {"help", no_argument, nullptr, 'h'},
@@ -47,7 +47,7 @@ PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
     }
 
     switch (opt) {
-      case 'f':  // -i or --prune-iters
+      case 'f':  // -f or --fitness-frac
         this->fitness_frac = *parse_optional_integral<double>(optarg);
         break;
 

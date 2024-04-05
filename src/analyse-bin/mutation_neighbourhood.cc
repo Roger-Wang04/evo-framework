@@ -16,8 +16,11 @@ void mutation_neighbourhood(Agent<G, PetalPhenotype> &agent,
                             const MutationNeighbourhoodCLI &cli_args);
 
 MutationNeighbourhoodCLI::MutationNeighbourhoodCLI(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "h";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "Ms:h";
   static struct option long_opts[] = {
+      {"fixed-morphology", no_argument, nullptr, 'M'},
+      {"mutation-samples", required_argument, nullptr, 'S'},
+      {"help", no_argument, nullptr, 'h'},
       BASE_LONG_OPTS,
       {nullptr, no_argument, nullptr, 0},
   };
@@ -34,14 +37,30 @@ MutationNeighbourhoodCLI::MutationNeighbourhoodCLI(int argc, char *argv[]) {
       continue;
     }
 
-    // switch (opt) {
-    // }
+    switch (opt) {
+      case 'M':  // -M or --fixed-morphology
+        this->fixed_morphology = true;
+        break;
+
+      case 'S':  // -S or --mutation-samples
+        this->mutation_samples = *parse_optional_integral<std::size_t>(optarg);
+        break;
+
+      case 'h':  // -h or --help
+      case '?':  // Unrecognized option
+      default:
+        print_help_mutation_neighbourhood(argv[0]);
+        break;
+    }
   }
 }
 
 std::ostream &operator<<(std::ostream &out,
                          const MutationNeighbourhoodCLI &cli_args) {
   cli_args.print_base_args(out);
+
+  out << "mutation_samples: " << cli_args.mutation_samples << '\n';
+  out << "fixed_morphology: " << cli_args.fixed_morphology << '\n';
 
   return out;
 }
@@ -81,17 +100,21 @@ void mutation_neighbourhood(Agent<G, PetalPhenotype> &agent,
 
   const std::size_t morphology_id = agent.phenotype.morphology_id;
 
-  const std::size_t n_mutation_samples = 1000;
-
   BS::multi_future<double> futures = pool.submit_sequence(
-      std::size_t{0}, n_mutation_samples, [&](std::size_t) {
+      std::size_t{0}, cli_args.mutation_samples, [&](std::size_t) {
         auto agent_copy = agent;  // Copy agent
 
         agent_copy.genotype.mutate(params, thread_rng);
 
         agent_copy.phenotype =
             PetalPhenotype(agent_copy.genotype, params, thread_rng);
-        agent_copy.phenotype.set_morphology(morphology_id, params);
+
+        if (cli_args.fixed_morphology) {
+          // Evaluate mutated genome on the same morphology as the given agent
+          // if the fixed morphology flag is given
+          agent_copy.phenotype.set_morphology(morphology_id, params);
+        }
+
         agent_copy.phenotype.determine_fitness(params);
 
         return agent_copy.phenotype.fitness;
@@ -100,13 +123,19 @@ void mutation_neighbourhood(Agent<G, PetalPhenotype> &agent,
   std::vector<double> mutation_fitnesses = futures.get();
 
   json result;
-  result["fitness"] = agent.phenotype.fitness;
+  result["agent"] = agent;
   result["mutation_fitnesses"] = mutation_fitnesses;
 
   // Save mutation fitness distribution to file
-  std::string develop_filename =
-      "mutation_neighbourhood_" + std::to_string(agent.id) + ".json";
-  cli_args.serializer.persist_json_in_dir(develop_filename, result);
+  std::string results_filename = [&]() {
+    if (cli_args.fixed_morphology) {
+      return "mutation_neighbourhood_fixed_" + std::to_string(agent.id) + ".json";
+    } else {
+      return "mutation_neighbourhood_" + std::to_string(agent.id) + ".json";
+    }
+  }();
+
+  cli_args.serializer.persist_json_in_dir(results_filename, result);
 }
 
 void print_help_mutation_neighbourhood(const char *program_name) {
@@ -114,6 +143,10 @@ void print_help_mutation_neighbourhood(const char *program_name) {
             << "\n"
                "\n"
                "Options:\n"
+               "  -M, --fixed-morphology\n"
+               "  -S, --mutation-samples <N_SAMPLES> [default: "
+            << DEFAULT_MUTATION_SAMPLES
+            << "]\n"
                "  -h, --help   Print help\n"
             << BASE_OPTIONS_HELP;
   exit(1);

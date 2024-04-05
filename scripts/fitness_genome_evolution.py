@@ -1,5 +1,6 @@
 from helpers import \
-    load_best_agent_at_gen, load_population_at_gen, load_run_params
+    load_best_agent_at_gen, load_population_at_gen, load_run_params,
+    get_last_generation
 from pathlib import Path
 import os
 import numpy as np
@@ -96,12 +97,14 @@ if __name__ == "__main__":
     for condition, condition_runs in runs.items():
         print(f"======== {condition} ========")
 
-        for run_name, gen in condition_runs:
+        for run_name, _ in condition_runs:
             figures_path = Path(PROJECT_ROOT / f"analysis_output/{run_name}/figures")
             figures_path.mkdir(parents=True, exist_ok=True)
 
             print(f"--- {run_name} ---")
             run_path = Path(PROJECT_ROOT / f"results/{run_name}")
+
+            gen = get_last_generation(run_path)
 
             run_params = load_run_params(run_path)
             population = load_population_at_gen(run_path, gen, cbor=True)

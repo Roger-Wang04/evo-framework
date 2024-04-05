@@ -35,7 +35,7 @@ bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
 
     case 'P':  // -P or --overwrite-parameters
       this->overwrite_parameters_json = json::parse(std::string(optarg));
-      break;
+      return true;
 
     case 'o':  // -o or --output-dir
       this->output_dir = optarg;
