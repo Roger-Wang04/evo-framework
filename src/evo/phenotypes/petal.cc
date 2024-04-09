@@ -221,7 +221,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
 
 [[nodiscard]] std::tuple<double, double> PetalPhenotype::current_fitness(
     const Parameters &params) const {
-  double mse = 0.0;
+  double mae = 0.0;
   // Set the target percentage (as a fraction) of purple and cream cells
   const double min_frac_purple_target = 0.15 * params.n_dev_cells;
   const double min_frac_cream_target = 0.15 * params.n_dev_cells;
@@ -254,7 +254,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
     const double diff_antho = std::abs(antho - antho_target);
     const double diff_flavo = std::abs(flavo - flavo_target);
 
-    mse += diff_antho * diff_antho + diff_flavo * diff_flavo;
+    mae += diff_antho + diff_flavo;
     // count purple (but not cream) cells
     if (antho > pigment_thresh && flavo < pigment_thresh) {
       number_purple_cells++;
@@ -264,7 +264,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
       number_cream_cells++;
     }
   }
-  mse /= 2.0 * params.n_dev_cells;
+  mae /= 2.0 * params.n_dev_cells;
 
   // Calculate the cell composition penalty
   double purple_penalty = (number_purple_cells < min_frac_purple_target)
@@ -283,7 +283,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   // which is a 5% deviation from the target concentration of 200)
   // return {100.0 / (1 + 0.0005 * mse), cream_penalty * purple_penalty};
 
-  double fitness = 100 * std::exp(-1e-4 * mse);
+  double fitness = 100 * std::exp(-3e-2 * mae);
 
   return {fitness, cream_penalty * purple_penalty};
 }
