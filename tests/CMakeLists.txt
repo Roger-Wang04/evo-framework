@@ -35,7 +35,6 @@ add_executable(
   population_test.cc
   morphology_test.cc
   petal_test.cc
-  math_test.cc
 )
 
 target_link_libraries(

@@ -19,9 +19,9 @@ void develop_agent(Agent<G, NoopPhenotype<G>> &, const Parameters &,
                    const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "t:F:h";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:h";
   static struct option long_opts[] = {
-    {"dev-time", required_argument, nullptr, 't'},
+    {"dev-time", required_argument, nullptr, 'T'},
     {"sample-frequency", required_argument, nullptr, 'F'},
     {"help", no_argument, nullptr, 'h'},
     BASE_LONG_OPTS,
@@ -41,7 +41,7 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
     }
 
     switch (opt) {
-      case 't':  // -t or --dev-time
+      case 'T':  // -T or --dev-time
         this->dev_time = parse_optional_integral<std::size_t>(optarg);
         break;
 
@@ -109,6 +109,13 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   agent.phenotype.reset(agent.genotype, params);
   agent.phenotype.set_morphology(morphology_id, params);
 
+  // Copy agent and determine its fitness before manually developing and saving
+  // protein states
+  auto agent_copy = agent;
+  agent_copy.phenotype.determine_fitness(params);
+
+  // Then develop the original agent manually. We don't bother with fitness as
+  // we we got that through calling `determine_fitness` on a copy of agent above
   auto &phenotype = agent.phenotype;
 
   // Set up development requirements
@@ -132,13 +139,26 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
     phenotype.diffusion(params, b, solver);
   }
 
+  // Copy fitness and bullseye_proportions over from copied agent that we
+  // called `determine_fitness` on. These variables get set in `determine_fitness`,
+  // and this way we avoid duplicating that code here at the cost of developing
+  // the agent twice.
+  phenotype.bullseye_proportions = agent_copy.phenotype.bullseye_proportions;
+  phenotype.fitness = agent_copy.phenotype.fitness;
+
   json result;
   result["agent"] = agent;
   result["samples"] = samples;
 
   // Save sampled time points to file
-  std::string develop_filename =
-      "development_" + std::to_string(agent.id) + ".json";
+  std::string develop_filename = [&]() {
+    if (cli_args.BaseCLIArgs::agent_file) {
+      fs::path agent_file_path(*cli_args.BaseCLIArgs::agent_file);
+      return "development_" + std::string(agent_file_path.stem()) + ".json";
+    } else {
+      return "development_" + std::to_string(agent.id) + ".json";
+    }
+  }();
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
 }
 
@@ -147,7 +167,7 @@ void print_help_develop(const char *program_name) {
             << "\n"
                "\n"
                "Options:\n"
-               "  -t, --dev-time <N_DEV_TIME_STEPS>\n"
+               "  -T, --dev-time <N_DEV_TIME_STEPS>\n"
                "  -F, --sample-frequency <SAMPLE_FREQUENCY> [default: "
             << DEFAULT_SAMPLE_FREQUENCY
             << "]\n"

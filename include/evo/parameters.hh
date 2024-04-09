@@ -162,19 +162,19 @@ inline Parameters::Parameters() {
   this->min_tfbs_binding_aff = 5.0;
 
   // Linear genome mutation parameters
-  this->prob_gene_duplication = 0.002 * 1.5;
-  this->prob_gene_deletion = 0.003 * 1.5;
-  this->prob_gene_max_expr_change = 0.0005 * 1.5;
-  this->prob_gene_decay_change = 0.0005 * 1.5;
-  this->prob_gene_dimer_association_change = 0.0005 * 1.5;
-  this->prob_gene_dimer_dissociation_change = 0.0005 * 1.5;
+  this->prob_gene_duplication = 0.002;
+  this->prob_gene_deletion = 0.003;
+  this->prob_gene_max_expr_change = 0.0005;
+  this->prob_gene_decay_change = 0.0005;
+  this->prob_gene_dimer_association_change = 0.0005;
+  this->prob_gene_dimer_dissociation_change = 0.0005;
   this->prob_whole_genome_duplication = 0.0;  // 0.0001
-  this->prob_tfbs_weight_rev = 0.0002 * 1.5;
-  this->prob_tfbs_duplication = 0.00055 * 1.5;  // 0.0005
-  this->prob_tfbs_deletion = 0.00075 * 1.5;
-  this->prob_tfbs_type_change = 0.0002 * 1.5;
-  this->prob_tfbs_binding_aff_change = 0.002 * 1.5;
-  this->prob_tfbs_innovation = 0.00008 * 1.5 * 80.0;
+  this->prob_tfbs_weight_rev = 0.0002;
+  this->prob_tfbs_duplication = 0.00055;  // 0.0005
+  this->prob_tfbs_deletion = 0.00075;
+  this->prob_tfbs_type_change = 0.0002;
+  this->prob_tfbs_binding_aff_change = 0.002;
+  this->prob_tfbs_innovation = 0.0001 * 80.0;
 
   // Mutation std
   this->std_gene_max_expr = 5.0;

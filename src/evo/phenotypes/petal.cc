@@ -221,10 +221,10 @@ void PetalPhenotype::configure_solver(Solver &solver) {
 
 [[nodiscard]] std::tuple<double, double> PetalPhenotype::current_fitness(
     const Parameters &params) const {
-  double mse = 0.0;
+  double mae = 0.0;
   // Set the target percentage (as a fraction) of purple and cream cells
-  const double purple_target = 0.15 * params.n_dev_cells;
-  const double cream_target = 0.15 * params.n_dev_cells;
+  const double min_frac_purple_target = 0.15 * params.n_dev_cells;
+  const double min_frac_cream_target = 0.15 * params.n_dev_cells;
   // Concentrations threshold to count a cell as purple or cream
   const double pigment_thresh = 100.0;
   // The target concentration of purple and cream cells
@@ -251,10 +251,10 @@ void PetalPhenotype::configure_solver(Solver &solver) {
     const double flavo_target = flavo_intensity * expression_target;
 
     // calculate the squared error
-    const double diff_antho = (antho - antho_target);
-    const double diff_flavo = (flavo - flavo_target);
+    const double diff_antho = std::abs(antho - antho_target);
+    const double diff_flavo = std::abs(flavo - flavo_target);
 
-    mse += diff_antho * diff_antho + diff_flavo * diff_flavo;
+    mae += diff_antho + diff_flavo;
     // count purple (but not cream) cells
     if (antho > pigment_thresh && flavo < pigment_thresh) {
       number_purple_cells++;
@@ -264,22 +264,26 @@ void PetalPhenotype::configure_solver(Solver &solver) {
       number_cream_cells++;
     }
   }
-  mse /= 2.0 * params.n_dev_cells;
+  mae /= 2.0 * params.n_dev_cells;
+
   // Calculate the cell composition penalty
-  double purple_penalty = (number_purple_cells < purple_target)
-                              ? 1 - ((number_purple_cells - purple_target) *
-                                     (number_purple_cells - purple_target) /
-                                     ((purple_target) * (purple_target) + 1))
+  double purple_penalty = (number_purple_cells < min_frac_purple_target)
+                              ? 1 - ((number_purple_cells - min_frac_purple_target) *
+                                     (number_purple_cells - min_frac_purple_target) /
+                                     ((min_frac_purple_target) * (min_frac_purple_target) + 1))
                               : 1;
-  double cream_penalty = (number_cream_cells < cream_target)
-                             ? 1 - ((number_cream_cells - cream_target) *
-                                    (number_cream_cells - cream_target) /
-                                    ((cream_target) * (cream_target) + 1))
+  double cream_penalty = (number_cream_cells < min_frac_cream_target)
+                             ? 1 - ((number_cream_cells - min_frac_cream_target) *
+                                    (number_cream_cells - min_frac_cream_target) /
+                                    ((min_frac_cream_target) * (min_frac_cream_target) + 1))
                              : 1;
 
-  // returns a tuple of the fitness term from Mean Squared Error and the Factor
-  // by which the fitness is multiplied to ensure correct cell composition
-  return {100.0 / (1 + 0.001 * mse), cream_penalty * purple_penalty};
+  // The coefficient 0.0005 is chosen such that a fitness of 95 is achieved for a
+  // MSE of 100 (i.e. an on average 10 concentration deviation from the target,
+  // which is a 5% deviation from the target concentration of 200)
+  // return {100.0 / (1 + 0.0005 * mse), cream_penalty * purple_penalty};
+
+  return {100.0 - 0.5 * mae, cream_penalty * purple_penalty};
 }
 
 void PetalPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
@@ -729,7 +733,8 @@ void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
 
   // Finds the major and minor axis of the ellipse using top-most, left-most and
   // right-most purple cells
-  const auto &[r_x, r_y] = this->determine_ellipse(params);
+  this->bullseye_proportions = this->determine_ellipse(params);
+  const auto &[r_x, r_y] = this->bullseye_proportions;
 
   // For each cell calculate if it's inside the ellipse (purple) or outside
   // (cream) and calculate the target PRIG and DIG concentrations. Save the

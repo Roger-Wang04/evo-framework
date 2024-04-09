@@ -64,13 +64,16 @@ def grn_from_chromosome_compact(
     # Track indices of genes with the same gene type
     gene_id_copies_idxs = defaultdict(list)
 
+    # Ensure the nodes are in consistent order by their gene id
+    sorted_chromosome = sorted(chromosome, key=lambda gene: gene["id"])
+
     # Initially add all genes as nodes in the graph
-    for gene in chromosome:
+    for gene in sorted_chromosome:
         color = colors.to_hex(gene_color_map[gene["id"]])
         G.add_node(gene["id"], **gene, color=color)
 
     # Then add the edges
-    for gene in chromosome:
+    for gene in sorted_chromosome:
         for tfbs in gene["tfbss"]:
             if G.has_node(tfbs["gene_id"]):
                 # Gene of TFBS is in genome, draw edges from all genes

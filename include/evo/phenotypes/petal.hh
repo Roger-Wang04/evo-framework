@@ -19,6 +19,7 @@ class PetalPhenotype {
   using CellsConcentrations = std::vector<std::vector<double>>;
 
   double fitness{-1.0};
+  std::tuple<double, double> bullseye_proportions{-1.0, -1.0};
   std::size_t morphology_id;
   Morphology morphology;
 
@@ -119,9 +120,21 @@ class PetalPhenotype {
   std::tuple<double, double> determine_ellipse(const Parameters &params) const;
 };
 
-// Serialization
+// PetalPhenotype serialization functions
 // NOTE: this is the non-verbose serialization of this phenotype that is stored
 // for every agent in the population, so the actual phenotype is not included
 // to save storage. Serialization through the `json_verbose` function is used to
 // save the actual phenotype data for only the best agent in a population.
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PetalPhenotype, fitness, morphology_id)
+inline void to_json(json &j, const PetalPhenotype &petal) {
+  j = json{
+    {"fitness", petal.fitness},
+    {"morphology_id", petal.morphology_id},
+    // Rename bullseye_proportions to save storage space
+    {"bp", petal.bullseye_proportions}
+  };
+}
+
+inline void from_json(const json &j, PetalPhenotype &petal) {
+  j.at("fitness").get_to(petal.fitness);
+  j.at("morphology_id").get_to(petal.morphology_id);
+}

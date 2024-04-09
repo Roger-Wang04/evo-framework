@@ -318,7 +318,7 @@ void LinearGenome::apply_mutations(const std::vector<GeneMutations> &mutations,
             this->mutate_tfbs_binding_aff_change(tfbs, params, rng);
             break;
           default:
-            // Gene mutations irrelevant for gene mutation field
+            // Gene mutations irrelevant for tfbs mutation field
             break;
         }
       }
@@ -623,7 +623,7 @@ void LinearGenome::track_genome_mutations(
   // branches earlier as these type of prunes are more likely to have
   // catastrophic effect on fitness.
   for (std::size_t gene_i = 0; gene_i < this->chromosome.size(); gene_i++) {
-    // So, first push the gene prunes.
+    // So, first push the gene prunes
     prunes.push_back(
       GenePrune{
         .gene_idx = gene_i,
@@ -633,7 +633,7 @@ void LinearGenome::track_genome_mutations(
   }
 
   for (std::size_t gene_i = 0; gene_i < this->chromosome.size(); gene_i++) {
-    // Then add the TFBS prunes are the end
+    // Then add the TFBS prunes at the end
     for (std::size_t tfbs_i = 0; tfbs_i < this->chromosome[gene_i].tfbss.size();
          tfbs_i++) {
       prunes.push_back(
