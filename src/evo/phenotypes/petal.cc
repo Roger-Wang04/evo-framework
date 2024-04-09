@@ -283,7 +283,9 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   // which is a 5% deviation from the target concentration of 200)
   // return {100.0 / (1 + 0.0005 * mse), cream_penalty * purple_penalty};
 
-  return {100.0 - 0.5 * mae, cream_penalty * purple_penalty};
+  double fitness = 100*std::exp(-0.2e-3 * mae * mae);
+
+  return {fitness, cream_penalty * purple_penalty};
 }
 
 void PetalPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
