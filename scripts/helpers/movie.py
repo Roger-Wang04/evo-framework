@@ -1,5 +1,6 @@
 import matplotlib as mpl
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.patches import Polygon
 import tempfile
 import os
@@ -35,15 +36,25 @@ def make_movie(development, cells, output_path, cmap=mpl.cm.magma, n_genes=12,
     for ax in axs.flat:
         ax.axis("off")
 
+    sample_frames = development["samples"][::every_frame]
+
+    max_protein_concs = []
+    for i in range(n_genes):
+        max_protein = 0.0
+        for _, sample in sample_frames:
+            max_protein = max(max_protein, np.max(sample["protein_states"][i]))
+
+        max_protein_concs.append(max_protein)
+
     with tempfile.TemporaryDirectory() as tmp_dir:
-        for t, sample in development["samples"][::every_frame]:
+        for t, sample in sample_frames:
             for i in range(n_genes):
                 ax = axs.flat[i]
 
                 protein_concs = sample["protein_states"][i]
 
                 p_min = 0
-                p_max = max(protein_concs)
+                p_max = max_protein_concs[i]
 
                 norm = mpl.colors.Normalize(vmin=p_min, vmax=p_max)
 

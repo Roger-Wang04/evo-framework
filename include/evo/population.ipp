@@ -41,7 +41,7 @@ Aggregate<double> Population<G, P>::evaluate_agents_parallel(
       agent.phenotype = P(agent.genotype, params, thread_rng);
       agent.phenotype.determine_fitness(params);
 
-      if (agent.phenotype.fitness < 1.0) [[unlikely]] {
+      if (agent.phenotype.fitness <= 0.0) [[unlikely]] {
         LOG_S(ERROR) << "got bad fitness " << agent.phenotype.fitness;
         exit(1);
       }

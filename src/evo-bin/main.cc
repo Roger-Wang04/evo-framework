@@ -71,7 +71,7 @@ int main(int argc, char *argv[]) {
 
     if (t % 5 == 0) {
       LOG_F(INFO,
-            "[Gen %lu] Fitness: Max: %.2f (%lu), Min: %.2f, Mean: %.2f ± %.2f "
+            "[Gen %lu] Fitness: Max: %.3g (%lu), Min: %.3g, Mean: %.3g ± %.3g "
             "| Time: %.2fs",
             t, fitness_agg.max, fitness_agg.max_idx, fitness_agg.min,
             fitness_agg.mean, fitness_agg.stddev, elapsed.count());

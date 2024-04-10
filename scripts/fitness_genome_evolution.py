@@ -76,22 +76,23 @@ def plot_genome_evolution(run_path, gens=30000, step=500):
 
 if __name__ == "__main__":
     runs = {
-        "Narrow": [
-            ("NarrowHousekeeping_0", 30_000), ("NarrowHousekeeping_1", 30_000),
-            ("NarrowHousekeeping_2", 30_000)
-        ],
-        "Wide": [
-            ("WideHousekeeping_0", 30_000), ("WideHousekeeping_1", 30_000),
-            ("WideHousekeeping_2", 30_000)
-        ],
+        # "Narrow": [
+        #     ("NarrowHousekeeping_0", 30_000), ("NarrowHousekeeping_1", 30_000),
+        #     ("NarrowHousekeeping_2", 30_000)
+        # ],
+        # "Wide": [
+        #     ("WideHousekeeping_0", 30_000), ("WideHousekeeping_1", 30_000),
+        #     ("WideHousekeeping_2", 30_000)
+        # ],
         "Symmetric": [
-            ("SymmetricHousekeeping_0", 30_000), ("SymmetricHousekeeping_1", 30_000),
-            ("SymmetricHousekeeping_2", 30_000)
+            # ("SymmetricHousekeeping_0", 30_000), ("SymmetricHousekeeping_1", 30_000),
+            # ("SymmetricHousekeeping_2", 30_000)
+            ("SymmetricHousekeepingAbsExpFit_1", 30_000)
         ],
-        "Gradient": [
-            ("GradientHousekeeping_0", 30_000), ("GradientHousekeeping_1", 30_000),
-            ("GradientHousekeeping_2", 30_000)
-        ]
+        # "Gradient": [
+        #     ("GradientHousekeeping_0", 30_000), ("GradientHousekeeping_1", 30_000),
+        #     ("GradientHousekeeping_2", 30_000)
+        # ]
     }
 
     for condition, condition_runs in runs.items():

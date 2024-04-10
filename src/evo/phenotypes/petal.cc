@@ -99,8 +99,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
     }
   }
 
-  this->fitness =
-      std::max(1.0, running_fitness / (double)params.fitness_n_dev_steps);
+  this->fitness = running_fitness / (double)params.fitness_n_dev_steps;
 }
 
 /**
