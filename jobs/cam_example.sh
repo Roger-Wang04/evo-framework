@@ -4,9 +4,9 @@
 #SBATCH -c 24
 #SBATCH --time=12:00:00
 #SBATCH --array=0-4
-#SBATCH -p icelake
+#SBATCH -p sapphire
 
-# Exit immediatly if a command exits with a non-zero exit status
+# Exit immediately if a command exits with a non-zero exit status
 set -e
 
 . /etc/profile.d/modules.sh
@@ -18,9 +18,31 @@ set -x
 
 cd "/home/so462/rds/hpc-work/evo-framework" || exit
 
-./build/evo \
-  --n-generations=30000 \
-  --n-threads="${SLURM_CPUS_PER_TASK}" \
-  --run-name="${SLURM_JOB_NAME}_${SLURM_ARRAY_TASK_ID}" \
-  --output-dir="./results"
-  #--recover-run=./results/${SLURM_JOB_NAME}_${SLURM_ARRAY_TASK_ID}
+n_gens=30000
+n_threads=$SLURM_CPUS_PER_TASK
+run_name="${SLURM_JOB_NAME}_${SLURM_ARRAY_TASK_ID}"
+overwrite_params=$(cat <<-END
+  {
+    "morphology_database": "./databases/petal_database_320_voronoi_n1000"
+  }
+END
+)
+
+if [[ $1 = "recover" ]]; then
+  # Recover run
+  echo "!!! Recovering"
+  ./build/evo \
+    --n-generations=$n_gens \
+    --n-threads="$n_threads" \
+    --overwrite-parameters="$overwrite_params" \
+    --recover-run="./results/$run_name"
+else
+  # Start new run
+  ./build/evo \
+    --n-generations=$n_gens \
+    --n-threads="$n_threads" \
+    --run-name="$run_name" \
+    --overwrite-parameters="$overwrite_params" \
+    --output-dir="./results"
+fi
+
