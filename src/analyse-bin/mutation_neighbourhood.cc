@@ -127,13 +127,11 @@ void mutation_neighbourhood(Agent<G, PetalPhenotype> &agent,
   result["mutation_fitnesses"] = mutation_fitnesses;
 
   // Save mutation fitness distribution to file
-  std::string results_filename = [&]() {
-    if (cli_args.fixed_morphology) {
-      return "mutation_neighbourhood_fixed_" + std::to_string(agent.id) + ".json";
-    } else {
-      return "mutation_neighbourhood_" + std::to_string(agent.id) + ".json";
-    }
-  }();
+  std::string results_filename_stem = cli_args.fixed_morphology
+                                          ? "mutation_neighbourhood_fixed"
+                                          : "mutation_neighbourhood";
+  std::string results_filename =
+      cli_args.generate_agent_filename_stem(results_filename_stem) + ".json";
 
   cli_args.serializer.persist_json_in_dir(results_filename, result);
 }

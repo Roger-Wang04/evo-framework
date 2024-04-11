@@ -4,8 +4,8 @@
 #include <loguru.hpp>
 #include <sstream>
 
-#include "evo/rng.hh"
 #include "evo-bin/cli.hh"
+#include "evo/rng.hh"
 
 bool BaseCLIArgs::parse_base_opt(int opt, const char *optarg) {
   switch (opt) {
@@ -81,7 +81,8 @@ int BaseCLIArgs::check_required_base_args() {
   if (!this->output_dir) {
     // No output dir provided, generate one based on the run directory provided
     const auto run_name = this->run_dir_path.filename();
-    this->serializer = Serializer(fs::path(DEFAULT_ANALYSIS_OUTPUT_DIR / run_name));
+    this->serializer =
+        Serializer(fs::path(DEFAULT_ANALYSIS_OUTPUT_DIR / run_name));
   } else {
     this->serializer = Serializer(fs::path(*this->output_dir));
   }
@@ -101,6 +102,16 @@ int BaseCLIArgs::check_required_base_args() {
   this->rng_seed = rng::get_user_seed_or_use_unix_time(this->seed);
 
   return 0;
+}
+
+std::string BaseCLIArgs::generate_agent_filename_stem(
+    const std::string filename_prefix) const {
+  if (this->agent_file) {
+    fs::path agent_file_path(*this->agent_file);
+    return filename_prefix + "_" + std::string(agent_file_path.stem());
+  } else {
+    return filename_prefix + "_" + std::to_string(*this->agent_id);
+  }
 }
 
 void BaseCLIArgs::print_base_args(std::ostream &out) const {

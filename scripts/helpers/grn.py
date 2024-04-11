@@ -24,15 +24,18 @@ def grn_from_chromosome(
     # Track indices of genes with the same gene type
     gene_id_copies_idxs = defaultdict(list)
 
+    # Ensure the nodes are in consistent order by their gene id
+    sorted_chromosome = sorted(chromosome, key=lambda gene: gene["id"])
+
     # Initially add all genes as nodes in the graph
-    for i, gene in enumerate(chromosome):
+    for i, gene in enumerate(sorted_chromosome):
         gene_id_copies_idxs[gene["id"]].append(i)
 
         color = colors.to_hex(gene_color_map[gene["id"]])
         G.add_node(i, **gene, color=color)
 
     # Then add the edges
-    for i, gene in enumerate(chromosome):
+    for i, gene in enumerate(sorted_chromosome):
         for tfbs in gene["tfbss"]:
             gene_copies = gene_id_copies_idxs.get(tfbs["gene_id"])
 
@@ -133,14 +136,50 @@ def grn_to_graphviz(grn: nx.MultiDiGraph) -> pydot.core.Dot:
                 node.set("color", "#318E2D")
                 node.set("fillcolor", '#318E2D')
 
-        for edge in G.get_edge_list():
-            edge.set("penwidth", 1.7)
-            edge.set("arrowsize", 1)
+    for edge in G.get_edge_list():
+        edge.set("penwidth", 1.7)
+        edge.set("arrowsize", 1)
 
-            if edge.get("weight") == "-1.0":
-                edge.set("arrowhead", "tee")
-                edge.set("color", "#b01313")
-            else:
-                edge.set("color", "#2b8c23")
+        if edge.get("weight") == "-1.0":
+            edge.set("arrowhead", "tee")
+            edge.set("color", "#b01313")
+        else:
+            edge.set("color", "#2b8c23")
 
     return G
+
+def highlight_conserved_graphviz(G, conserved_adj):
+    nonzeros = np.nonzero(conserved_adj)
+    nonzero_genes = set()
+    for dim_nz in nonzeros:
+        nonzero_genes.update(set(dim_nz))
+
+    nonzero_edges = list(zip(*nonzeros))
+
+    for node in G.get_node_list():
+        gene_id = int(node.get("id"))
+
+        if gene_id not in nonzero_genes:
+            node_color = node.get("fillcolor")
+
+            node.set("color", f"{node_color}40")
+            node.set("fillcolor", f"{node_color}40")
+
+    for edge in G.get_edge_list():
+        src = int(G.get_node(edge.get_source())[0].get("id"))
+        dest = int(G.get_node(edge.get_destination())[0].get("id"))
+        edge_idx = (src, dest)
+
+        if edge_idx not in nonzero_edges:
+            edge_color = edge.get("color")
+            edge_penwidth = edge.get("penwidth")
+
+            edge.set("color", f"{edge_color}40")
+            edge.set("penwidth", edge_penwidth / 2.0)
+
+    return G
+
+def adjacency_divergence(adj_A, adj_B):
+    nnzs = np.count_nonzero(adj_A) + np.count_nonzero(adj_B)
+
+    return np.count_nonzero(adj_A - adj_B) / nnzs

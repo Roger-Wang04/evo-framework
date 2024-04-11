@@ -34,7 +34,6 @@ if [[ $1 = "recover" ]]; then
   ./build/evo \
     --n-generations=$n_gens \
     --n-threads="$n_threads" \
-    --overwrite-parameters="$overwrite_params" \
     --recover-run="./results/$run_name"
 else
   # Start new run

@@ -756,9 +756,11 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
   // Threshold above which we count the cell as purple
   const double antho_threshold = 100.0;
 
+  const double min_bullseye_padding = 5.0;
+
   // Get the top-most, right-most and left-most purple cells' coordinates
   // The defaults have been set to have a minimal bullseye
-  double top_cell_y = 35.0;
+  double top_cell_y = 35.0 + min_bullseye_padding;
   double left_cell_x = 20.0;
   double right_cell_x = 60.0;
   double left_cell_y = 30.72;
@@ -798,7 +800,7 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
   const double k = params.e_y + params.e_r / 3.575;
 
   // get the r_y axis radius
-  const double r_y = top_cell_y - k;
+  const double r_y = top_cell_y - k - min_bullseye_padding;
   const double r_y2 = r_y * r_y;
 
   // calculate the ellipse fitted through right-most point
@@ -816,7 +818,7 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
 
   // calculate the r_x axis radius
   double r_x = (r_x_right + r_x_left) / 2;
-  double r_x2 = r_x * r_x;
+  const double r_x2 = r_x * r_x;
 
   // Check if the ellipse passes the edges of the petal
   // Coordinates taken by looking at the plotted petal

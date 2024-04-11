@@ -1,4 +1,5 @@
 #include "analyse-bin/develop.hh"
+
 #include "analyse-bin/agent_analysis.hh"
 #include "analyse-bin/cli.hh"
 #include "evo-bin/cli.hh"
@@ -12,17 +13,28 @@ template <class G>
   requires gpm::GPM<G, PetalPhenotype>
 void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
                    const DevelopCLIArgs &cli_args);
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype>
+void develop_agent_all_morphologies(Agent<G, PetalPhenotype> &agent,
+                                    const Parameters &params,
+                                    const DevelopCLIArgs &cli_args);
 
 template <class G>
   requires gpm::GPM<G, NoopPhenotype<G>>
 void develop_agent(Agent<G, NoopPhenotype<G>> &, const Parameters &,
                    const DevelopCLIArgs &) {}
+template <class G>
+  requires gpm::GPM<G, NoopPhenotype<G>>
+void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &,
+                                    const Parameters &,
+                                    const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:h";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:Mh";
   static struct option long_opts[] = {
     {"dev-time", required_argument, nullptr, 'T'},
     {"sample-frequency", required_argument, nullptr, 'F'},
+    {"all-morphologies", required_argument, nullptr, 'M'},
     {"help", no_argument, nullptr, 'h'},
     BASE_LONG_OPTS,
     {nullptr, no_argument, nullptr, 0},
@@ -49,6 +61,10 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
         this->sample_frequency = *parse_optional_integral<std::size_t>(optarg);
         break;
 
+      case 'M':  // -M or --all-morphologies
+        this->all_morphologies = true;
+        break;
+
       case 'h':  // -h or --help
       case '?':  // Unrecognized option
       default:
@@ -67,6 +83,7 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   out << '\n';
 
   out << "sample_frequency: " << cli_args.sample_frequency << '\n';
+  out << "all_morphologies: " << cli_args.all_morphologies << '\n';
 
   return out;
 }
@@ -92,7 +109,11 @@ void develop_analysis(int argc, char *argv[]) {
 
   Parameters params = load_parameters(run_dir_serializer, cli_args);
 
-  develop_agent(agent, params, cli_args);
+  if (cli_args.all_morphologies) {
+    develop_agent_all_morphologies(agent, params, cli_args);
+  } else {
+    develop_agent(agent, params, cli_args);
+  }
 }
 
 template <class G>
@@ -140,9 +161,9 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   }
 
   // Copy fitness and bullseye_proportions over from copied agent that we
-  // called `determine_fitness` on. These variables get set in `determine_fitness`,
-  // and this way we avoid duplicating that code here at the cost of developing
-  // the agent twice.
+  // called `determine_fitness` on. These variables get set in
+  // `determine_fitness`, and this way we avoid duplicating that code here at
+  // the cost of developing the agent twice.
   phenotype.bullseye_proportions = agent_copy.phenotype.bullseye_proportions;
   phenotype.fitness = agent_copy.phenotype.fitness;
 
@@ -151,14 +172,41 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   result["samples"] = samples;
 
   // Save sampled time points to file
-  std::string develop_filename = [&]() {
-    if (cli_args.BaseCLIArgs::agent_file) {
-      fs::path agent_file_path(*cli_args.BaseCLIArgs::agent_file);
-      return "development_" + std::string(agent_file_path.stem()) + ".json";
-    } else {
-      return "development_" + std::to_string(agent.id) + ".json";
-    }
-  }();
+  std::string develop_filename =
+      cli_args.generate_agent_filename_stem("development") + ".json";
+  cli_args.serializer.persist_json_in_dir(develop_filename, result);
+}
+
+template <class G>
+  requires gpm::GPM<G, PetalPhenotype>
+void develop_agent_all_morphologies(Agent<G, PetalPhenotype> &agent,
+                                    const Parameters &params,
+                                    const DevelopCLIArgs &cli_args) {
+  // Set up thread pool and RNGs
+  std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
+  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed);
+
+  BS::multi_future<double> futures = pool.submit_sequence(
+      std::size_t{0}, params.n_morphologies, [&](std::size_t morphology_id) {
+        auto agent_copy = agent;  // Copy agent
+
+        agent_copy.phenotype =
+            PetalPhenotype(agent_copy.genotype, params, thread_rng);
+        agent_copy.phenotype.set_morphology(morphology_id, params);
+        agent_copy.phenotype.determine_fitness(params);
+
+        return agent_copy.phenotype.fitness;
+      });
+
+  std::vector<double> morphologies_fitnesses = futures.get();
+
+  json result;
+  result["agent"] = agent;
+  result["morphologies_fitnesses"] = morphologies_fitnesses;
+
+  // Save morphologies fitnesses
+  std::string develop_filename =
+      cli_args.generate_agent_filename_stem("morphology_fitnesses") + ".json";
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
 }
 
@@ -171,6 +219,7 @@ void print_help_develop(const char *program_name) {
                "  -F, --sample-frequency <SAMPLE_FREQUENCY> [default: "
             << DEFAULT_SAMPLE_FREQUENCY
             << "]\n"
+               "  -M, --all-morphologies\n"
                "  -h, --help   Print help\n"
             << BASE_OPTIONS_HELP;
   exit(1);

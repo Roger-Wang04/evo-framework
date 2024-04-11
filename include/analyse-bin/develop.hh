@@ -8,6 +8,7 @@ class DevelopCLIArgs : public BaseCLIArgs {
  public:
   std::optional<std::size_t> dev_time;
   std::size_t sample_frequency{DEFAULT_SAMPLE_FREQUENCY};
+  bool all_morphologies{false};
   std::optional<std::string> agent_file;
 
   DevelopCLIArgs(int argc, char *argv[]);

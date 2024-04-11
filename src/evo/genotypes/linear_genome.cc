@@ -44,7 +44,7 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
   // Discrete uniform distribution with mean n_avg_initial_tfbs with a = 1 gives
   // b = 2*n_avg_initial_tfbs - 1. Used for determining the random initial
   // number of TFBSs for a gene
-  std::size_t max_tfbs = 2 * params.n_avg_initial_tfbs - 1;
+  const std::size_t max_tfbs = 2 * params.n_avg_initial_tfbs - 1;
   std::uniform_int_distribution<std::size_t> n_tfbs_dist(1, max_tfbs);
 
   for (const auto &gene_id : gene_ids_order) {

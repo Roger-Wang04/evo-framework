@@ -60,5 +60,6 @@ class BaseCLIArgs {
 
   bool parse_base_opt(int opt, const char *optarg);
   void print_base_args(std::ostream &out) const;
+  std::string generate_agent_filename_stem(const std::string filename_prefix) const;
   int check_required_base_args();
 };
