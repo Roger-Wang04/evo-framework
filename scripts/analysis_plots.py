@@ -1,0 +1,369 @@
+from helpers import \
+    load_best_agent_at_gen, load_population_at_gen, load_run_params, \
+    draw_genome, grn_from_chromosome, grn_from_chromosome_compact, \
+    grn_to_graphviz, load_json, make_movie, \
+    trace_ancestry, cell_pca, cell_cluster, get_last_generation, adjacency_divergence
+from pathlib import Path
+import os
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib as mpl
+import pandas as pd
+import seaborn as sns
+import subprocess
+from math import prod
+import networkx as nx
+
+
+CURRENT_DIR = Path(os.path.dirname(os.path.realpath(__file__)))
+PROJECT_ROOT = Path(CURRENT_DIR / "../").resolve()
+
+
+def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl.colormaps["magma"]):
+    fig, axs = plt.subplots(ncols=len(proteins_viz), nrows=1, figsize=(
+        5 * len(proteins_viz), 5), dpi=150)
+
+    for j, protein_viz in enumerate(proteins_viz):
+        ax = axs.flat[j]
+        max_protein = np.max(protein_states[:, protein_viz])
+        norm = mpl.colors.Normalize(vmin=0, vmax=max_protein)
+
+        for _, (cell, proteins) in enumerate(zip(cells, protein_states)):
+            linewidth = 0.3
+
+            ax.fill(*zip(*cell["edges"]), fc=cmap(norm(proteins[protein_viz])), ec="white",
+                    linewidth=linewidth, alpha=1, zorder=3)
+
+        ax.set_xlim(-5, 85)
+        ax.set_ylim(-5, 85)
+        ax.set_title(f"{protein_viz}")
+        ax.axis("off")
+
+    plt.tight_layout()
+    return fig, axs
+
+
+def pca_cluster_plot(protein_states, cells, noise=0.0):
+    proteins_df = pd.DataFrame(protein_states)
+    df_pca, _, _ = cell_pca(proteins_df, proteins_df)
+    label_colours = cell_cluster(df_pca, noise)[1]
+
+    fig, axs = plt.subplots(nrows=1, ncols=2, figsize=(6.2, 2.8), dpi=300)
+
+    ax = axs[0]
+
+    ax.set_xlabel(f"PC1")
+    ax.set_ylabel(f"PC2")
+    ax.grid(True, alpha=0.5)
+    ax.scatter(df_pca["PC1"], df_pca["PC2"],
+               color=label_colours, zorder=55, s=2)
+
+    ax_petal = axs.flat[1]
+
+    for i, cell in enumerate(cells):
+        linewidth = 0.1
+
+        ax_petal.fill(*zip(*cell["edges"]), fc=label_colours[i], ec="white",
+                      linewidth=linewidth, alpha=1, zorder=3)
+
+    ax_petal.set_xlim(-5, 85)
+    ax_petal.set_ylim(-5, 85)
+    ax_petal.axis("off")
+
+    return fig, axs
+
+
+def get_population_length_dist(pop):
+    lengths = []
+    n_genes = []
+    n_tfbs = []
+    fitness = []
+    for agent in pop["agents"]:
+        lengths.append(agent["genotype"]["length"])
+        n_genes.append(agent["genotype"]["n_genes"])
+        n_tfbs.append(agent["genotype"]["n_tfbs"])
+        fitness.append(agent["phenotype"]["fitness"])
+
+    return lengths, n_genes, n_tfbs, fitness
+
+
+def fitness_genome_evolution_plot(run_path, gens=30_000, step=1000):
+    data = []
+
+    for gen in range(0, gens, step):
+        population = load_population_at_gen(run_path, gen)
+        lengths, n_genes, n_tfbs, fitness = get_population_length_dist(
+            population)
+
+        for i, _ in enumerate(lengths):
+            data.append([gen, lengths[i], n_genes[i], n_tfbs[i], fitness[i]])
+
+    df = pd.DataFrame(
+        data, columns=["gen", "length", "n_genes", "n_tfbs", "fitness"])
+
+    fig, axs = plt.subplots(nrows=2, ncols=1, figsize=(7, 3*2), dpi=300)
+
+    # Genome evolution plot
+    ax = axs.flat[0]
+
+    sns.boxplot(data=df, x="gen", y="n_genes", ax=ax,
+                fliersize=1.0, flierprops={"marker": "o", "markeredgecolor": "b", "linestyle": 'none', "alpha": 0.5},
+                color="blue", boxprops=dict(alpha=0.75))
+    sns.boxplot(data=df, x="gen", y="n_tfbs", ax=ax,
+                fliersize=1.0, flierprops={"marker": "o", "markeredgecolor": "r", "linestyle": 'none', "alpha": 0.5},
+                color="red", boxprops=dict(alpha=0.75))
+
+    ax.set_xlabel("generation")
+    ax.set_ylabel("length")
+    ax.tick_params(axis='x', labelrotation=45)
+    ax.grid(alpha=0.5)
+
+    for label in ax.xaxis.get_ticklabels()[::2]:
+        label.set_visible(False)
+
+    # Fitness evolution plot
+    ax = axs.flat[1]
+
+    sns.boxplot(data=df, x="gen", y="fitness", ax=ax,
+                fliersize=1.0, flierprops={"marker": "o", "markeredgecolor": "black", "linestyle": 'none', "alpha": 0.9},
+                color="white", boxprops=dict(alpha=0.75))
+
+    ax.set_xlabel("generation")
+    ax.set_ylabel("fitness")
+    ax.tick_params(axis='x', labelrotation=45)
+    ax.grid(alpha=0.5)
+
+    for label in ax.xaxis.get_ticklabels()[::2]:
+        label.set_visible(False)
+
+    plt.tight_layout()
+
+    return fig, axs
+
+
+def development_timeseries_plot(development, n_genes=12, sample_freq=5):
+    mean_timeseries = {i: [] for i in range(n_genes)}
+    std_timeseries = {i: [] for i in range(n_genes)}
+
+    for (_, pheno) in development["samples"]:
+        for i, proteins in enumerate(pheno["protein_states"]):
+            avg_cell_protein = np.mean(proteins)
+            std_cell_protein = np.std(proteins)/np.sqrt(len(proteins))
+
+            mean_timeseries[i].append(avg_cell_protein)
+            std_timeseries[i].append(std_cell_protein)
+
+    ts = [x * sample_freq for x in range(0, len(development["samples"]))]
+
+    n_cols = n_genes // 2
+    fig, axs = plt.subplots(figsize=(5 * n_cols, 5 * 2), ncols=n_cols, nrows=2, dpi=150)
+
+    for i, ax in enumerate(axs.flat):
+        ax.errorbar(ts, mean_timeseries[i], yerr=std_timeseries[i],
+                    errorevery=3, capsize=2)
+        ax.grid(alpha=0.5)
+
+    plt.tight_layout()
+
+    return fig, axs
+
+
+def conserved_interactions_plot(gens, n_conserved, ancestry, ancestor_agents):
+    fig, ax = plt.subplots(dpi=300)
+
+    ax.plot(gens, n_conserved, marker='o')
+    ax.set_ylim(0, 1.05 * max(n_conserved))
+
+    plt.grid(alpha=0.5)
+
+    ax.set_ylabel("Number of conserved interactions", color="tab:blue")
+
+    ax2 = ax.twinx()
+
+    ancestry_gens = list(reversed(ancestry.keys()))
+    gen_fitnesses = list(map(lambda agent: agent["phenotype"]["fitness"], ancestor_agents))
+
+    ax2.plot(ancestry_gens, gen_fitnesses, marker="o", ms=4, linewidth=1.4,
+             linestyle="--", color="tab:orange")
+
+    ax2.set_ylabel("Fitness", color="tab:orange")
+
+    ax.set_xlabel("Generation")
+
+    return fig, ax
+
+
+def interaction_divergence_plot(ancestor_agents, ancestry):
+    founding_grn = grn_from_chromosome_compact(ancestor_agents[0]["genotype"]["chromosome"])
+    founding_adj = np.abs(nx.to_numpy_array(founding_grn, multigraph_weight=prod))
+
+    divergences = []
+
+    for agent in ancestor_agents:
+        grn = grn_from_chromosome_compact(agent["genotype"]["chromosome"])
+        adj = np.abs(nx.to_numpy_array(grn, multigraph_weight=prod))
+
+        divergence = adjacency_divergence(founding_adj, adj)
+        divergences.append(divergence)
+
+    fig, ax = plt.subplots(figsize=(5, 3.5), dpi=300)
+
+    plt.plot(list(reversed(ancestry.keys())), divergences, linewidth=1.2)
+    plt.xlabel("Generation")
+    plt.ylabel("Interaction Divergence")
+
+    plt.grid(alpha=0.5)
+
+    return fig, ax
+
+
+def get_conserved_ancestry(ancestor_agents, ancestry, step=20):
+    samples_range = range(step, len(ancestor_agents), step)
+
+    gens = []
+    conserved_As = []
+    n_conserved = []
+
+    for i in samples_range:
+        gens.append(list(reversed(ancestry.keys()))[i])
+
+        A = np.ones((12, 12))
+
+        for agent in ancestor_agents[i - step:i]:
+            grn = grn_from_chromosome_compact(agent["genotype"]["chromosome"])
+            adj = np.abs(nx.to_numpy_array(grn, multigraph_weight=prod))
+
+            A = np.multiply(A, adj)
+
+        conserved_As.append(A)
+        n_conserved.append(np.count_nonzero(A))
+
+    return gens, conserved_As, n_conserved
+
+
+def make_plots(run_name):
+    figures_path = Path(PROJECT_ROOT / f"analysis_output/{run_name}/figures")
+    figures_path.mkdir(parents=True, exist_ok=True)
+
+    print(f"--- {run_name} ---")
+    run_path = Path(PROJECT_ROOT / f"results/{run_name}")
+
+    gen = get_last_generation(run_path)
+
+    run_params = load_run_params(run_path)
+    best_agent = load_best_agent_at_gen(run_path, gen)
+    database_path = PROJECT_ROOT / Path(run_params["morphology_database"])
+
+    print(
+        f"Best agent fitness: {best_agent['phenotype']['fitness']} ({best_agent['id']})")
+
+    print("PRUNING")
+    cmd = [
+        f"{PROJECT_ROOT}/build/analyse",
+        "prune",
+        "-a", str(best_agent["id"]),
+        "-g", str(gen),
+        "-R", run_path,
+        "-t", "12",
+        "-P", f'{{"morphology_database": "{database_path}"}}'
+    ]
+    print(f"Running {cmd}")
+    subprocess.run(cmd, check=True)
+
+    print("DEVELOPING PRUNED")
+    cmd = [
+        f"{PROJECT_ROOT}/build/analyse",
+        "develop",
+        "-A", PROJECT_ROOT / "analysis_output" / run_name / f"pruned_{best_agent['id']}.json",
+        "-R", run_path,
+        "-P", f'{{"morphology_database": "{database_path}"}}'
+    ]
+    print(f"Running {cmd}")
+    subprocess.run(cmd, check=True)
+
+    print("Development and evolution plots...")
+    # Visualise unpruned GRN
+    grn = grn_from_chromosome(best_agent["genotype"]["chromosome"])
+    G = grn_to_graphviz(grn)
+    G.write_pdf(figures_path / f"network_full_{best_agent['id']}.pdf")
+
+    # Pruned grn
+    best_agent_pruned = load_json(
+        PROJECT_ROOT / f"analysis_output" / run_name / f"pruned_{best_agent['id']}.json")
+    grn = grn_from_chromosome(best_agent_pruned["genotype"]["chromosome"])
+    G = grn_to_graphviz(grn)
+    G.write_pdf(figures_path / f"network_pruned_{best_agent['id']}.pdf")
+
+    # Visualize 2D phenotype
+    protein_states = np.array(best_agent["phenotype"]["protein_states"]).T
+    morphology_id = best_agent["phenotype"]["morphology_id"]
+    cells = load_json(
+        PROJECT_ROOT / run_params['morphology_database'] / f"morphology_{morphology_id}.json")
+
+    visualize_proteins_plot(protein_states, cells)
+    plt.savefig(figures_path / f"proteins_{best_agent['id']}.png", dpi=300)
+
+    # Visualize PCA and clusters
+    pca_cluster_plot(protein_states, cells)
+    plt.savefig(figures_path / f"pca_cluster_{best_agent['id']}.png", dpi=300)
+
+    # Visualize development timeseries
+    development = load_json(
+        PROJECT_ROOT / "analysis_output" / run_name / f"development_pruned_{best_agent['id']}.json")
+    development_timeseries_plot(development)
+    plt.savefig(figures_path / f"development_timeseries_{best_agent['id']}.png", dpi=300)
+
+    # Plot fitness/genome evolution
+    fitness_genome_evolution_plot(run_path, gens=gen, step=500)
+    plt.savefig(figures_path / "genome_evolution.png", dpi=300)
+
+    print("Tracing ancestry...")
+    ancestry = trace_ancestry(best_agent["id"], gen, run_path)
+
+    # Load ancestor agents into memory
+    ancestor_agents = []
+    for anc_gen, agent_id in reversed(ancestry.items()):
+        pop_gen = load_population_at_gen(run_path, anc_gen)
+
+        agent = next(
+            filter(lambda agent: agent["id"] == agent_id, pop_gen["agents"]))
+        ancestor_agents.append(agent)
+
+    gens, conserved_As, n_conserved = get_conserved_ancestry(
+        ancestor_agents, ancestry)
+
+    # Conserved interactions plot
+    conserved_interactions_plot(gens, n_conserved, ancestry, ancestor_agents)
+    plt.savefig(figures_path / f"genome_evolution.png", dpi=300)
+
+    # Interaction divergence plot
+    interaction_divergence_plot(ancestor_agents, ancestry)
+    plt.savefig(figures_path / "interaction_divergence.png", dpi=300)
+
+
+if __name__ == "__main__":
+    runs = {
+        # "Narrow": [
+        #     ("NarrowHousekeeping_0", 30_000), ("NarrowHousekeeping_1", 30_000),
+        #     ("NarrowHousekeeping_2", 30_000)
+        # ],
+        # "Wide": [
+        #     ("WideHousekeeping_0", 30_000), ("WideHousekeeping_1", 30_000),
+        #     ("WideHousekeeping_2", 30_000)
+        # ],
+        "Symmetric": [
+            # ("SymmetricHousekeeping_0", 30_000), ("SymmetricHousekeeping_1", 30_000),
+            # ("SymmetricHousekeeping_2", 30_000)
+            ("SymmetricHousekeepingAbsExpFit_1", 30_000)
+        ],
+        # "Gradient": [
+        #     ("GradientHousekeeping_0", 30_000), ("GradientHousekeeping_1", 30_000),
+        #     ("GradientHousekeeping_2", 30_000)
+        # ]
+    }
+
+    for condition, condition_runs in runs.items():
+        print(f"======== {condition} ========")
+
+        for run_name, _ in condition_runs:
+            make_plots(run_name)

@@ -1,9 +1,8 @@
-import pandas as pd
 from .load_results import load_population_at_gen
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Union
 
-def trace_ancestry(agent_id: int, gen: int, dir: str, step: int = 100,
+def trace_ancestry(agent_id: int, gen: int, dir: Union[str, Path], step: int = 100,
                    cbor: bool = True) -> Dict[int, int]:
     """Get the ancestor trace for the individual with `agent_id` in generation
     `gen` of the run in directory `dir`.

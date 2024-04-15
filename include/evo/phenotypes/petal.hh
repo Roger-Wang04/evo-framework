@@ -137,4 +137,7 @@ inline void to_json(json &j, const PetalPhenotype &petal) {
 inline void from_json(const json &j, PetalPhenotype &petal) {
   j.at("fitness").get_to(petal.fitness);
   j.at("morphology_id").get_to(petal.morphology_id);
+  // `bullseye_proportions` gets recalculated and overwritten during development,
+  // but deserializing this is useful for analysis
+  j.at("bp").get_to(petal.bullseye_proportions);
 }

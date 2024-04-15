@@ -1,4 +1,5 @@
 import networkx as nx
+import numpy as np
 import pydot
 from copy import deepcopy
 from collections import defaultdict

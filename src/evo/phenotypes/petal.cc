@@ -800,7 +800,8 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
   const double k = params.e_y + params.e_r / 3.575;
 
   // get the r_y axis radius
-  const double r_y = top_cell_y - k - min_bullseye_padding;
+  const double max_bullseye_height = 78.24 - 3.0*min_bullseye_padding;
+  const double r_y = std::min(top_cell_y - k, max_bullseye_height);
   const double r_y2 = r_y * r_y;
 
   // calculate the ellipse fitted through right-most point
