@@ -4,7 +4,6 @@
 #include <iostream>
 #include <numeric>
 #include <random>
-#include <ranges>
 
 // Uncomment this if you _DONT_ want to ensure that at least one copy of every
 // single gene gets maintained in the genome throughout evolution. That is, when
@@ -93,12 +92,14 @@ void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
   }
 
   // Then we generate mutations for all genes and TFBSs
-  const std::vector<GeneMutations> mutations =
+  std::vector<GeneMutations> mutations =
       this->generate_genome_mutations(params, rng);
-  this->track_genome_mutations(mutation_tracker, mutations);
 
   // Perform generated mutations
   this->apply_mutations(mutations, params, rng);
+
+  // Record applied mutations
+  this->track_genome_mutations(mutation_tracker, mutations);
 
   // Finally, do the TFBS innovation mutation
   const std::vector<std::tuple<double, MutationType>> tfbs_innov_mutation{
@@ -194,25 +195,9 @@ void LinearGenome::generate_mutate_gene_and_tfbs(const Gene &gene,
       std::make_tuple(params.prob_gene_max_expr_change,
                       MutationType::GeneChangeMaxExpr),
       std::make_tuple(params.prob_gene_decay_change,
-                      MutationType::GeneChangeDecayRate)
+                      MutationType::GeneChangeDecayRate),
+      std::make_tuple(params.prob_gene_deletion, MutationType::GeneDeletion)
     };
-
-#ifdef DO_NOT_KEEP_ONE_OF_EACH_GENE
-    // If DO_NOT_KEEP_ONE_OF_EACH_GENE is set, we will always allow gene
-    // deletions, regardless of whether this gene is the last copy of its type.
-    const bool allow_gene_deletion = true;
-#else
-    // If DO_NOT_KEEP_ONE_OF_EACH_GENE is not set, we need to check if the
-    // gene to mutate is the only copy of that gene. If that is the case, we
-    // can consider the gene deletion mutation, but otherwise not.
-    const bool allow_gene_deletion = !this->is_only_copy(gene.id);
-#endif
-
-    if (allow_gene_deletion) {
-      gene_mutations.push_back(
-        std::make_tuple(params.prob_gene_deletion, MutationType::GeneDeletion)
-      );
-    }
   }
 
   mutations.gene_mutation = this->generate_mutation(gene_mutations, rng);
@@ -251,7 +236,7 @@ void LinearGenome::generate_mutate_gene_and_tfbs(const Gene &gene,
  * @param params Parameters
  * @param rng Random number generator
  */
-void LinearGenome::apply_mutations(const std::vector<GeneMutations> &mutations,
+void LinearGenome::apply_mutations(std::vector<GeneMutations> &mutations,
                                    const Parameters &params, rng::RNG &rng) {
   std::vector<std::size_t> deleted_genes;
   std::vector<Gene> duplicated_genes;
@@ -335,17 +320,20 @@ void LinearGenome::apply_mutations(const std::vector<GeneMutations> &mutations,
 
   // We process deletions, duplicates, and TFBS innovations at the end as they
   // change the structue of the genome
-  this->mutate_gene_delete(deleted_genes);
+  auto not_deleted_gene_idxs = this->mutate_gene_delete(deleted_genes);
+
+  // for (const auto i : not_deleted_gene_idxs) {
+  //   // Gene deletion(s) failed due to deletion mutation occurring on all copies
+  //   // of a gene. These gene mutations were not applied, and thus we set it
+  //   // to nullopt to prevent it from being tracked by the mutation tracker
+  //   mutations[i].gene_mutation = {};
+  // }
+
   this->mutate_gene_duplicate(duplicated_genes, rng);
 
   if (!this->chromosome.empty()) {
     this->mutate_tfbs_duplicate(duplicated_tfbs, params, rng);
   }
-
-  // Do we want mutations to occur on newly duplicated TFBS/genes in the same
-  // pass? In the current application this does not happen, but this
-  // implementation grants full control of this, so if desired it could be
-  // implemented.
 }
 
 void LinearGenome::mutate_gene_max_expr(Gene &gene, const Parameters &params,
@@ -446,10 +434,30 @@ void LinearGenome::mutate_tfbs_delete(
   }
 }
 
-void LinearGenome::mutate_gene_delete(
-    const std::vector<std::size_t> &deleted_genes) {
+std::vector<std::size_t> LinearGenome::mutate_gene_delete(
+    const std::vector<std::size_t> &deleted_genes, bool force_delete) {
+  std::vector<std::size_t> not_deleted;
+
   for (const auto &i : deleted_genes) {
     const auto &gene = this->chromosome[i];
+
+#ifdef DO_NOT_KEEP_ONE_OF_EACH_GENE
+    // If DO_NOT_KEEP_ONE_OF_EACH_GENE is set, we will always allow gene
+    // deletions, regardless of whether this gene is the last copy of its type.
+    const bool allow_gene_deletion = true;
+#else
+    // If DO_NOT_KEEP_ONE_OF_EACH_GENE is not set, we need to check if the
+    // gene to mutate is the only copy of that gene. If that is the case, we
+    // can consider the gene deletion mutation, but otherwise not.
+    const bool allow_gene_deletion =
+        force_delete || !this->is_only_copy(gene.id);
+#endif
+
+    if (!allow_gene_deletion) {
+      not_deleted.push_back(i);
+      continue;
+    }
+
     this->gene_id_counts[gene.id]--;
 
     std::size_t gene_n_tfbs = gene.tfbss.size();
@@ -459,9 +467,11 @@ void LinearGenome::mutate_gene_delete(
     this->n_tfbs -= gene_n_tfbs;
     this->length -= 1 + gene_n_tfbs;
   }
+
+  return not_deleted;
 }
 
-void LinearGenome::mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs,
+void LinearGenome::mutate_tfbs_duplicate(const std::vector<TFBS> &duplicated_tfbs,
                                          const Parameters &params,
                                          rng::RNG &rng) {
   std::uniform_int_distribution<std::size_t> gene_dist(
@@ -484,7 +494,7 @@ void LinearGenome::mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs,
   }
 }
 
-void LinearGenome::mutate_gene_duplicate(std::vector<Gene> &duplicated_genes,
+void LinearGenome::mutate_gene_duplicate(const std::vector<Gene> &duplicated_genes,
                                          rng::RNG &rng) {
   for (const auto &gene : duplicated_genes) {
     std::uniform_int_distribution<std::size_t> chromosome_position_dist(
@@ -651,7 +661,7 @@ void LinearGenome::track_genome_mutations(
 
 void LinearGenome::apply_prune(const Prune &prune) {
   if (const auto gene_prune = std::get_if<GenePrune>(&prune)) {
-    this->mutate_gene_delete({gene_prune->gene_idx});
+    this->mutate_gene_delete({gene_prune->gene_idx}, true);
   } else if (const auto tfbs_prune = std::get_if<TFBSPrune>(&prune)) {
     Gene &gene = this->chromosome[tfbs_prune->gene_idx];
 

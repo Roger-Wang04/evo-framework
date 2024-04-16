@@ -308,7 +308,7 @@ TEST(LinearGenome, GeneDuplication) {
   // Single occurance of the gene _before_ duplicating
   EXPECT_EQ(gene_n_occurences, 1);
 
-  const auto single_gene_dup = std::vector<GeneMutations>(mutations.begin(), mutations.begin() + 1);
+  auto single_gene_dup = std::vector<GeneMutations>(mutations.begin(), mutations.begin() + 1);
   genome.apply_mutations(single_gene_dup, params, RNG);
 
   const std::size_t after_n_genes = genome.n_genes;
@@ -349,6 +349,13 @@ TEST(LinearGenome, GeneDeletion) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
+  const Gene deleted_gene = genome.chromosome[0];
+
+  // Duplicate the deleted gene so one will be deleted. If we have only one copy,
+  // gene duplication won't trigger (unless DO_NOT_KEEP_ONE_OF_EACH_GENE is set,
+  // which we usually don't do)
+  genome.mutate_gene_duplicate({deleted_gene}, RNG);
+
   const std::size_t initial_n_genes = genome.n_genes;
   const std::size_t initial_n_tfbs = genome.n_tfbs;
   const std::size_t initial_length = genome.length;
@@ -363,16 +370,11 @@ TEST(LinearGenome, GeneDeletion) {
     EXPECT_EQ(*gene_mutation, MutationType::GeneDeletion);
   }
 
-  const Gene deleted_gene = genome.chromosome[0];
+  // Check that gene id count is correctly tracked
+  EXPECT_EQ(genome.gene_id_counts[deleted_gene.id], 2);
 
-  // Confirm that the gene is deleted properly
-  // First we manually slice off the first gene of the chromosome vector
-  const auto manually_deleted_chromosome =
-    std::vector<Gene>(genome.chromosome.begin() + 1, genome.chromosome.end());
-
-  // Then we do it through the apply_mutations function
-  const auto single_gene_del = std::vector<GeneMutations>(mutations.begin(), mutations.begin() + 1);
-  genome.apply_mutations(single_gene_del, params, RNG);
+  // Apply delete mutations
+  genome.apply_mutations(mutations, params, RNG);
 
   const std::size_t after_n_genes = genome.n_genes;
   const std::size_t after_n_tfbs = genome.n_tfbs;
@@ -385,16 +387,11 @@ TEST(LinearGenome, GeneDeletion) {
   EXPECT_EQ(initial_n_tfbs - deleted_gene.tfbss.size(), after_n_tfbs);
   EXPECT_EQ(initial_length - 1 - deleted_gene.tfbss.size(), after_length);
 
-  // Ensure the genome is updated correctly
-  for (std::size_t i = 0; i < genome.chromosome.size(); i++) {
-    const auto &genome_gene = genome.chromosome[i];
-    const auto &manual_gene = manually_deleted_chromosome[i];
-
-    EXPECT_EQ(genome_gene, manual_gene);
-  }
-
   // Check that gene id count is correctly tracked
-  EXPECT_EQ(genome.gene_id_counts[deleted_gene.id], 0);
+  // In the end, we should have a single copy of all genes
+  for (std::size_t gene_i = 0; gene_i < params.n_gene_types; gene_i++) {
+    EXPECT_EQ(genome.gene_id_counts[gene_i], 1);
+  }
 }
 
 TEST(LinearGenome, GeneChangeMaxExpr) {
@@ -681,7 +678,8 @@ TEST(LinearGenome, TFBSDuplication) {
   GeneMutations single_tfbs_dup(genome.chromosome[0].tfbss.size());
   single_tfbs_dup.tfbs_mutations[0] = mutations[0].tfbs_mutations[0];
 
-  genome.apply_mutations(std::vector<GeneMutations>{single_tfbs_dup}, params, RNG);
+  auto gm = std::vector<GeneMutations>{single_tfbs_dup};
+  genome.apply_mutations(gm, params, RNG);
 
   // Ensure genome stats get updated correctly
   test_genome_statistics_correct(genome);

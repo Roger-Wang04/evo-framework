@@ -20,7 +20,6 @@ target_compile_definitions(
   evo_lib_test
   PUBLIC
   USE_DIMERS # So we can run test cases which uses dimer code
-  DO_NOT_KEEP_ONE_OF_EACH_GENE
 )
 
 target_compile_definitions(

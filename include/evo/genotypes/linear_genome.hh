@@ -210,7 +210,7 @@ class LinearGenome {
   std::optional<MutationType> generate_mutation(
       const std::vector<std::tuple<double, MutationType>> &mutations,
       rng::RNG &rng) const;
-  void apply_mutations(const std::vector<GeneMutations> &mutations,
+  void apply_mutations(std::vector<GeneMutations> &mutations,
                        const Parameters &params, rng::RNG &rng);
 
   // Prune types and functions
@@ -247,10 +247,11 @@ class LinearGenome {
                                       rng::RNG &rng);
   void mutate_tfbs_delete(Gene &gene,
                           const std::vector<std::size_t> &deleted_tfbs);
-  void mutate_gene_delete(const std::vector<std::size_t> &deleted_genes);
-  void mutate_tfbs_duplicate(std::vector<TFBS> &duplicated_tfbs,
+  std::vector<std::size_t> mutate_gene_delete(
+      const std::vector<std::size_t> &deleted_genes, bool force_delete = false);
+  void mutate_tfbs_duplicate(const std::vector<TFBS> &duplicated_tfbs,
                              const Parameters &params, rng::RNG &rng);
-  void mutate_gene_duplicate(std::vector<Gene> &duplicated_genes,
+  void mutate_gene_duplicate(const std::vector<Gene> &duplicated_genes,
                              rng::RNG &rng);
   void mutate_whole_genome_duplicate(const Parameters &params);
   std::size_t mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
