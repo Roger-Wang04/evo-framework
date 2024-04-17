@@ -92,14 +92,14 @@ void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
   }
 
   // Then we generate mutations for all genes and TFBSs
-  std::vector<GeneMutations> mutations =
+  const std::vector<GeneMutations> mutations =
       this->generate_genome_mutations(params, rng);
-
-  // Perform generated mutations
-  this->apply_mutations(mutations, params, rng);
 
   // Record applied mutations
   this->track_genome_mutations(mutation_tracker, mutations);
+
+  // Perform generated mutations
+  this->apply_mutations(mutations, params, rng);
 
   // Finally, do the TFBS innovation mutation
   const std::vector<std::tuple<double, MutationType>> tfbs_innov_mutation{
@@ -236,7 +236,7 @@ void LinearGenome::generate_mutate_gene_and_tfbs(const Gene &gene,
  * @param params Parameters
  * @param rng Random number generator
  */
-void LinearGenome::apply_mutations(std::vector<GeneMutations> &mutations,
+void LinearGenome::apply_mutations(const std::vector<GeneMutations> &mutations,
                                    const Parameters &params, rng::RNG &rng) {
   std::vector<std::size_t> deleted_genes;
   std::vector<Gene> duplicated_genes;
@@ -320,15 +320,7 @@ void LinearGenome::apply_mutations(std::vector<GeneMutations> &mutations,
 
   // We process deletions, duplicates, and TFBS innovations at the end as they
   // change the structue of the genome
-  auto not_deleted_gene_idxs = this->mutate_gene_delete(deleted_genes);
-
-  // for (const auto i : not_deleted_gene_idxs) {
-  //   // Gene deletion(s) failed due to deletion mutation occurring on all copies
-  //   // of a gene. These gene mutations were not applied, and thus we set it
-  //   // to nullopt to prevent it from being tracked by the mutation tracker
-  //   mutations[i].gene_mutation = {};
-  // }
-
+  this->mutate_gene_delete(deleted_genes);
   this->mutate_gene_duplicate(duplicated_genes, rng);
 
   if (!this->chromosome.empty()) {
@@ -434,10 +426,8 @@ void LinearGenome::mutate_tfbs_delete(
   }
 }
 
-std::vector<std::size_t> LinearGenome::mutate_gene_delete(
+void LinearGenome::mutate_gene_delete(
     const std::vector<std::size_t> &deleted_genes, bool force_delete) {
-  std::vector<std::size_t> not_deleted;
-
   for (const auto &i : deleted_genes) {
     const auto &gene = this->chromosome[i];
 
@@ -454,7 +444,6 @@ std::vector<std::size_t> LinearGenome::mutate_gene_delete(
 #endif
 
     if (!allow_gene_deletion) {
-      not_deleted.push_back(i);
       continue;
     }
 
@@ -467,8 +456,6 @@ std::vector<std::size_t> LinearGenome::mutate_gene_delete(
     this->n_tfbs -= gene_n_tfbs;
     this->length -= 1 + gene_n_tfbs;
   }
-
-  return not_deleted;
 }
 
 void LinearGenome::mutate_tfbs_duplicate(const std::vector<TFBS> &duplicated_tfbs,
@@ -606,18 +593,17 @@ void LinearGenome::track_genome_mutations(
     const GeneMutations &gene_mutations = genome_mutations[i];
     const Gene &gene = this->chromosome[i];
 
-    if (gene_mutations.gene_mutation) {
+    if (auto gene_mut = gene_mutations.gene_mutation) {
       // Gene mutation occurred, track which mutation and the type of the gene
-      mutation_tracker.emplace_back(*gene_mutations.gene_mutation, gene.id);
+      mutation_tracker.emplace_back(*gene_mut, gene.id);
     }
 
     for (std::size_t j = 0; j < gene_mutations.tfbs_mutations.size(); j++) {
-      if (gene_mutations.tfbs_mutations[j]) {
+      if (auto tfbs_mut = gene_mutations.tfbs_mutations[j]) {
         const TFBS &tfbs = gene.tfbss[j];
         // TFBS mutation occurred, track which mutation and the gene type of the
         // TFBS
-        mutation_tracker.emplace_back(
-            *gene_mutations.tfbs_mutations[j], tfbs.gene_id);
+        mutation_tracker.emplace_back(*tfbs_mut, tfbs.gene_id);
       }
     }
   }
