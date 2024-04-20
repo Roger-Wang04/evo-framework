@@ -58,7 +58,7 @@ set(EVO_SRC_DIR "${PROJECT_SOURCE_DIR}/src/evo")
 set(EVO_LIB_SOURCES
   "${EVO_SRC_DIR}/rng.cc"
   "${EVO_SRC_DIR}/serializer.cc"
-  "${EVO_SRC_DIR}/population.cc"
+  "${EVO_SRC_DIR}/thread_pool.cc"
 
   # Genotypes
   "${EVO_SRC_DIR}/genotypes/linear_genome.cc"

@@ -420,7 +420,7 @@ TEST(PetalPhenotype, WienerProcessRNGs) {
     auto rands1 = Vec4d(simd_rng.dnext4());
     auto rands2 = Vec4d(simd_rng.dnext4());
 
-    generate_wiener_random4(&rands1, &rands2, EXPECTED_STDEV);
+    generate_wiener_random4(rands1, rands2, EXPECTED_STDEV);
 
     mean_sum += rands1[0] + rands1[1] + rands1[2] + rands1[3] +
         rands2[0] + rands2[1] + rands2[2] + rands2[3];
