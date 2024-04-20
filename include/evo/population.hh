@@ -28,6 +28,4 @@ class Population {
   void update_ancestry();
 };
 
-void init_thread_pool_and_rngs(std::size_t n_threads, std::size_t seed);
-
 #include "population.ipp"

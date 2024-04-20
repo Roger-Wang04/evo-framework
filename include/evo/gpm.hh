@@ -68,6 +68,15 @@ concept Phenotype =
     { P::pre_run(params) } -> std::same_as<void>;
 
     /**
+     * @brief Function that will be called before the evolutionary loop
+     * starts in each thread.
+     * If not applicable, implement as empty function.
+     *
+     * @param params Parameters
+     */
+    { P::pre_run_thread(params) } -> std::same_as<void>;
+
+    /**
      * @brief The constructor of the phenotype class should map the genotype to
      * its phenotype. This is called during evaluation before determining the
      * fitness.
@@ -84,7 +93,7 @@ concept Phenotype =
      *
      * @param params Parameters
      */
-    { phenotype.determine_fitness(params) } -> std::same_as<void>;
+    { phenotype.determine_fitness(params, rng) } -> std::same_as<void>;
 
     /**
      * @brief JSON data that will be persisted for only the best agent of the

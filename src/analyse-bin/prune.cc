@@ -89,6 +89,10 @@ void prune_analysis(int argc, char *argv[]) {
 
   Parameters params = load_parameters(run_dir_serializer, cli_args);
 
+  // Set up thread pool and RNGs
+  std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
+  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
+
   prune_agent(agent, params, cli_args);
 }
 
@@ -104,10 +108,6 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
               << " (fitness frac: " << cli_args.fitness_frac << ")";
 
   const std::size_t morphology_id = agent.phenotype.morphology_id;
-
-  // Set up thread pool and RNGs
-  std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
-  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed);
 
   while (true) {
     auto prunes = agent.genotype.get_all_prunes();
@@ -167,7 +167,7 @@ double evaluate_single_morphology(Agent<G, PetalPhenotype> &agent,
                                   std::size_t morphology_id) {
   agent.phenotype = PetalPhenotype(agent.genotype, params, thread_rng);
   agent.phenotype.set_morphology(morphology_id, params);
-  agent.phenotype.determine_fitness(params);
+  agent.phenotype.determine_fitness(params, thread_rng);
 
   return agent.phenotype.fitness;
 }
@@ -183,7 +183,7 @@ double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
   for (std::size_t r = 0; r < n_morphologies; r++) {
     // This constructor assigns a random morphology
     agent.phenotype = PetalPhenotype(agent.genotype, params, thread_rng);
-    agent.phenotype.determine_fitness(params);
+    agent.phenotype.determine_fitness(params, thread_rng);
 
     sum_fitness += agent.phenotype.fitness;
   }

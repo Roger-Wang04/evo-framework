@@ -2,9 +2,13 @@
 
 #include <loguru.hpp>
 #include <mutex>
+#include <thread>
 
 #include "evo/math.hh"
 #include "evo/parameters.hh"
+#include "evo/rng.hh"
+#include "evo/thread_pool.hh"
+#include "thirdparty/Xoshiro256PlusPlusSIMD.h"
 
 void init_morphologies(const Parameters &params);
 Morphology get_morphology(std::size_t id, const Parameters &params);
@@ -27,7 +31,25 @@ static std::unordered_map<std::size_t, Morphology> morphologies;
  */
 static std::mutex morphologies_write_lock;
 
-void PetalPhenotype::pre_run(const Parameters &) {}
+#ifdef USE_STOCHASTIC_DIFF
+typedef SEFUtility::RNG::Xoshiro256PlusPlus<SIMDInstructionSet::AVX2>
+    Xoshiro256PlusPlusAVX2;
+
+static thread_local Xoshiro256PlusPlusAVX2 simd_rng(0);
+static double sqrt_dt;
+
+static thread_local std::normal_distribution<double> wiener_process;
+#endif
+
+void PetalPhenotype::pre_run(const Parameters &params) {
+  sqrt_dt = std::sqrt(params.dt);
+}
+
+void PetalPhenotype::pre_run_thread([[maybe_unused]] const Parameters &params) {
+#ifdef USE_STOCHASTIC_DIFF
+  wiener_process = std::normal_distribution<double>(0.0, std::sqrt(params.dt));
+#endif
+}
 
 PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                                const Parameters &params, rng::RNG &rng)
@@ -57,6 +79,20 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
       k2_anthos(params.n_dev_cells, 0.0),
       k2_flavos(params.n_dev_cells, 0.0)
 #endif
+#ifdef USE_STOCHASTIC_DIFF
+      ,
+      G1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
+      G1_proteins(params.n_gene_types,
+                  std::vector<double>(params.n_dev_cells, 0.0)),
+      G2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
+      G2_proteins(params.n_gene_types,
+                  std::vector<double>(params.n_dev_cells, 0.0)),
+      Ws_mrna(std::vector<std::vector<double>>(
+          genotype.n_genes, std::vector<double>(params.n_dev_cells * 2, 0.0))),
+      Ws_protein(std::vector<std::vector<double>>(
+          params.n_gene_types,
+          std::vector<double>(params.n_dev_cells * 2, 0.0)))
+#endif
 {
   // Map all genes and TFBSs to lists contiguous in memory
   this->map_genes_and_tfbs(genotype, params);
@@ -71,7 +107,8 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
   this->set_morphology(rand_idx, params);
 }
 
-void PetalPhenotype::determine_fitness(const Parameters &params) {
+void PetalPhenotype::determine_fitness(const Parameters &params,
+                                       [[maybe_unused]] rng::RNG &rng) {
   this->set_initial_gene_states(params);
 
   Solver solver;
@@ -82,10 +119,16 @@ void PetalPhenotype::determine_fitness(const Parameters &params) {
   double running_fitness = 0.0;
 
   for (std::size_t i = 0; i < params.n_dev_steps; i++) {
+#ifdef USE_STOCHASTIC_DIFF
+    this->intracellular_dynamics_stoch(params, rng);
+#else
     this->intracellular_dynamics(params);
+#endif
+
     this->diffusion(params, b, solver);
 
-    // calculate the diff and fitness
+    // Sample fitness between time points params.n_dev_steps -
+    // params.fitness_n_dev_steps, and params.n_dev_steps
     if (i > params.n_dev_steps - params.fitness_n_dev_steps) {
       // If it's the first step in which we calculate fitness, calculate the
       // morphology target
@@ -188,6 +231,17 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
   this->k2_flavos = std::vector<double>(n_dev_cells, 0.0);
 #endif
 
+#ifdef USE_STOCHASTIC_DIFF
+  this->G1_mrnas = CellsConcentrations(genotype_n_gene_types,
+                                       std::vector<double>(n_dev_cells, 0.0));
+  this->G1_proteins = CellsConcentrations(
+      params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+  this->G2_mrnas = CellsConcentrations(genotype_n_gene_types,
+                                       std::vector<double>(n_dev_cells, 0.0));
+  this->G2_proteins = CellsConcentrations(
+      params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+#endif
+
   // Map all genes and TFBSs to lists contiguous in memory
   this->map_genes_and_tfbs(genotype, params);
 
@@ -266,20 +320,22 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   mae /= 2.0 * params.n_dev_cells;
 
   // Calculate the cell composition penalty
-  double purple_penalty = (number_purple_cells < min_frac_purple_target)
-                              ? 1 - ((number_purple_cells - min_frac_purple_target) *
-                                     (number_purple_cells - min_frac_purple_target) /
-                                     ((min_frac_purple_target) * (min_frac_purple_target) + 1))
-                              : 1;
-  double cream_penalty = (number_cream_cells < min_frac_cream_target)
-                             ? 1 - ((number_cream_cells - min_frac_cream_target) *
-                                    (number_cream_cells - min_frac_cream_target) /
-                                    ((min_frac_cream_target) * (min_frac_cream_target) + 1))
-                             : 1;
+  double purple_penalty =
+      (number_purple_cells < min_frac_purple_target)
+          ? 1 - ((number_purple_cells - min_frac_purple_target) *
+                 (number_purple_cells - min_frac_purple_target) /
+                 ((min_frac_purple_target) * (min_frac_purple_target) + 1))
+          : 1;
+  double cream_penalty =
+      (number_cream_cells < min_frac_cream_target)
+          ? 1 - ((number_cream_cells - min_frac_cream_target) *
+                 (number_cream_cells - min_frac_cream_target) /
+                 ((min_frac_cream_target) * (min_frac_cream_target) + 1))
+          : 1;
 
-  // The coefficient 0.0005 is chosen such that a fitness of 95 is achieved for a
-  // MSE of 100 (i.e. an on average 10 concentration deviation from the target,
-  // which is a 5% deviation from the target concentration of 200)
+  // The coefficient 0.0005 is chosen such that a fitness of 95 is achieved for
+  // a MSE of 100 (i.e. an on average 10 concentration deviation from the
+  // target, which is a 5% deviation from the target concentration of 200)
   // return {100.0 / (1 + 0.0005 * mse), cream_penalty * purple_penalty};
 
   double fitness = 100 * std::exp(-2e-2 * mae);
@@ -336,6 +392,10 @@ void PetalPhenotype::cell_cell_signalling(const Parameters &params) {
 }
 
 constexpr static double TWO_THIRDS = 2.0 / 3.0;
+
+// ----------------------------------------------
+// Deterministic intracellular dynamic functions
+// ----------------------------------------------
 
 void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   // Integrate the system of mRNA, protein, and pigment equations
@@ -416,43 +476,12 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   }
 
 #ifdef USE_PIGMENT
-  // Update pigment and substrate values
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    const double antho_dt =
-        params.dt * (0.25 * k1_anthos[n] + 0.75 * k2_anthos[n]);
-    const double flavo_dt =
-        params.dt * (0.25 * k1_flavos[n] + 0.75 * k2_flavos[n]);
-
-    this->antho_pigments[n] += antho_dt;
-    this->flavo_pigments[n] += flavo_dt;
-    // dS/dt = -(da/dt + dF/dt)
-    this->substrate[n] += -(antho_dt + flavo_dt);
-  }
+  this->update_pigment_states(params);
 #endif
 
 #ifdef USE_DIMERS
-  for (const auto &[a, b, ab] : params.dimer_reactions) {
-    const auto &[k_on, k_off] = this->dimer_ks[ab];
-    auto &proteins_a = this->protein_states[a];
-    auto &proteins_b = this->protein_states[b];
-    auto &proteins_ab = this->protein_states[ab];
-
-    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      const double change = this->heterodimer_change(
-          proteins_a[n], proteins_b[n], proteins_ab[n], k_off / k_on);
-      proteins_a[n] += change;
-      proteins_b[n] += change;
-      proteins_ab[n] -= change;
-    }
-  }
+  this->update_dimer_states(params);
 #endif
-}
-
-void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
-                                                  const Parameters &params) {
-  for (const auto &[n, mult] : this->constitutive_cells) {
-    this->mrna_states[gene_i][n] = mult * params.constitutive_gene_conc;
-  }
 }
 
 /**
@@ -515,13 +544,301 @@ void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
   }
 }
 
-[[nodiscard]] double PetalPhenotype::dmrna_dt(std::size_t gene_i, std::size_t n,
-                                              std::size_t tfbs_offset) const {
-  const double enhancer = this->get_gene_transcription(gene_i, n, tfbs_offset);
+// ----------------------------------------------
+// Stochastic intracellular dynamic functions
+// ----------------------------------------------
+//
+
+constexpr double TWO_PI = 2.0 * M_PI;
+
+/**
+ * @brief Use the Box–Muller transform to generate 4 normally distributed
+ * random numbers from 4 uniformally (0, 1) distributed random numbers.
+ *
+ * @param rands SIMD register of uniform random numbers in (0, 1)
+ * @param std Standard deviation of normal distribution (mean = 0 is assumed)
+ * @return Array of 4 random numbers normally distributed with mean 0 and
+ * standard deviation `std`
+ */
+std::array<double, 4> generate_wiener_random4(__m256d rands, double std) {
+  // First two samples
+  const double u1 = rands[0];
+  const double u2 = rands[1];
+
+  const double mag1 = std * std::sqrt(-2.0 * std::log(u1));
+  const double m0 = TWO_PI * u2;
+  const double z0 = mag1 * std::cos(m0);  // mu is zero for the wiener process
+  const double z1 = mag1 * std::sin(m0);
+
+  // Other two samples
+  const double u3 = rands[2];
+  const double u4 = rands[3];
+
+  const double mag2 = std * std::sqrt(-2.0 * std::log(u3));
+  const double m1 = TWO_PI * u4;
+  const double z2 = mag2 * std::cos(m1);
+  const double z3 = mag2 * std::sin(m1);
+
+  return {z0, z1, z2, z3};
+}
+
+
+#ifdef USE_STOCHASTIC_DIFF
+void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
+                                                  rng::RNG &rng) {
+  // Integrate the system of mRNA, protein, and pigment stochastic equations
+
+  // Prepare state variables for k1. For k1, the state variables are just the
+  // values at this time step.
+  this->mrna_states_k = this->mrna_states;
+  std::copy(this->protein_states.cbegin(), this->protein_states.cend(),
+            this->protein_states_k.begin());
+  this->cell_cell_signalling(params);
+#ifdef USE_PIGMENT
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    this->substrate_k[n] = substrate_mm(this->substrate[n], params);
+  }
+#endif
+
+  this->generate_intracellular_random_numbers(params, rng);
+
+  // Calculate k1 values, i.e. just the derivatives at this point
+  this->mrna_protein_rk_step_stoch(this->k1_mrnas, this->k1_proteins,
+                                   this->G1_mrnas, this->G1_proteins, params);
+#ifdef USE_PIGMENT
+  this->pigment_rk_step(this->k1_anthos, this->k1_flavos, params);
+#endif
+
+  // Prepare state variables for sampling derivatives at point x + 2/3*dt*k1
+  this->prepare_rk_mrna_protein_states_stoch(this->k1_mrnas, this->k1_proteins,
+                                             this->G1_mrnas, this->G1_proteins,
+                                             TWO_THIRDS, params);
+#ifdef USE_PIGMENT
+  this->prepare_rk_pigment_states(this->k1_anthos, this->k1_flavos,
+                                  TWO_THIRDS * params.dt, params);
+#endif
+
+  // Calculate k2 values
+  this->mrna_protein_rk_step_stoch(this->k2_mrnas, this->k2_proteins,
+                                   this->G1_mrnas, this->G1_proteins, params);
+#ifdef USE_PIGMENT
+  this->pigment_rk_step(this->k2_anthos, this->k2_flavos, params);
+#endif
+
+  // We use the same Ralston's second-order method for the SDEs as we do for
+  // the ODEs. This gives us a method of strong order 1.
+  //
+  // Note that there are some extra terms to take care of for stochastic
+  // integration. We use a second-order Runge Kutta method described in Gard's
+  // "Introduction to stochastic differential equations" (section 7.3). This
+  // method converges to the solution of the Stratonovich of our SDE. If wished,
+  // however, it can be converted such that it converges to the Ito solution
+  // instead by implementing f as f - 0.5*(∂g/∂x)g(x). In our model, this
+  // correspond to adding some terms to the deterministic part of the SDEs.
+
+  // Update mRNA values
+  for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
+    const std::size_t gene_id = this->gene_types[gene_i];
+
+    // No mRNA for dimer genes
+    if (!Gene::is_dimer(gene_id, params)) {
+      const auto &k1 = this->k1_mrnas[gene_i];
+      const auto &k2 = this->k2_mrnas[gene_i];
+      const auto &G1 = this->G1_mrnas[gene_i];
+      const auto &G2 = this->G2_mrnas[gene_i];
+
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        this->mrna_states[gene_i][n] =
+            std::abs(this->mrna_states[gene_i][n] +
+                     params.dt * (0.25 * k1[n] + 0.75 * k2[n]) +
+                     (0.25 * G1[n] + 0.75 * G2[n]));
+      }
+    }
+
+    // Overwrite constitutively expressed gene mRNA variables
+    if (gene_id == params.constitutive_gene_type) {
+      this->set_constitutive_gene_states(gene_i, params);
+    }
+  }
+
+  // Update protein values
+  for (const auto gene_id : this->unique_gene_ids) {
+    const auto &k1 = this->k1_proteins[gene_id];
+    const auto &k2 = this->k2_proteins[gene_id];
+    const auto &G1 = this->G1_proteins[gene_id];
+    const auto &G2 = this->G2_proteins[gene_id];
+
+    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      this->protein_states[gene_id][n] =
+          std::abs(this->protein_states[gene_id][n] +
+                   params.dt * (0.25 * k1[n] + 0.75 * k2[n]) +
+                   (0.25 * G1[n] + 0.75 * G2[n]));
+    }
+  }
+
+#ifdef USE_PIGMENT
+  this->update_pigment_states(params);
+#endif
+
+#ifdef USE_DIMERS
+  this->update_dimer_states(params);
+#endif
+}
+
+void PetalPhenotype::generate_intracellular_random_numbers(
+    const Parameters &params, rng::RNG &rng) {
+  // Create random numbers for all mRNA and protein equations. We need two
+  // random numbers per mRNA and protein equation
+
+  // mRNA random numbers
+  for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
+    // for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 4; n++, rn += 4) {
+    //   const auto four_unif_rands = __m256d(simd_rng.dnext4());
+    //   const auto [z0, z1, z2, z3] =
+    //       generate_wiener_random4(four_unif_rands, sqrt_dt);
+    //   this->Ws_mrna[gene_i][rn] = z0;
+    //   this->Ws_mrna[gene_i][rn + 1] = z1;
+    //   this->Ws_mrna[gene_i][rn + 2] = z2;
+    //   this->Ws_mrna[gene_i][rn + 3] = z3;
+    // }
+    for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
+      this->Ws_mrna[gene_i][n] = wiener_process(rng);
+    }
+  }
+
+  // Protein random numbers
+  for (const auto gene_id : this->unique_gene_ids) {
+    for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
+      this->Ws_mrna[gene_id][n] = wiener_process(rng);
+    }
+    // for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 4; n++, rn += 4) {
+    //   const auto four_unif_rands = __m256d(simd_rng.dnext4());
+    //   const auto [z0, z1, z2, z3] =
+    //       generate_wiener_random4(four_unif_rands, sqrt_dt);
+    //   this->Ws_protein[gene_id][rn] = z0;
+    //   this->Ws_protein[gene_id][rn + 1] = z1;
+    //   this->Ws_protein[gene_id][rn + 2] = z2;
+    //   this->Ws_protein[gene_id][rn + 3] = z3;
+    // }
+  }
+}
+
+/**
+ * @brief This method prepares a copy of the current state's mRNA and protein
+ * variables sampled at various increments to approximate the next values using
+ * a stochastic Runge-Kutta method.
+ *
+ * @param mrna_ks k_ns of the mRNAs
+ * @param protein_ks k_ns of the proteins
+ * @param mrna_Gs G_ns (stochastic part) of the mRNAs
+ * @param protein_Gs G_ns (stochastic part) of the proteins
+ * @param mult Multiplier of the increment
+ * @param params Parameters
+ */
+void PetalPhenotype::prepare_rk_mrna_protein_states_stoch(
+    const CellsConcentrations &mrna_ks, const CellsConcentrations &protein_ks,
+    const CellsConcentrations &mrna_Gs, const CellsConcentrations &protein_Gs,
+    double mult, const Parameters &params) {
+  for (std::size_t gene_i = 0; gene_i < mrna_ks.size(); gene_i++) {
+    // No mRNA for dimer genes
+    if (!Gene::is_dimer(this->gene_types[gene_i], params)) {
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        this->mrna_states_k[gene_i][n] =
+            this->mrna_states[gene_i][n] +
+            mult * (mrna_ks[gene_i][n] * params.dt + mrna_Gs[gene_i][n]);
+      }
+    }
+  }
+
+  for (const auto gene_id : this->unique_gene_ids) {
+    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      this->protein_states_k[gene_id][n] =
+          this->protein_states[gene_id][n] +
+          mult * (protein_ks[gene_id][n] * params.dt + protein_Gs[gene_id][n]);
+    }
+  }
+
+  // We also need to recalculate signal states at this new increment
+  this->cell_cell_signalling(params);
+}
+
+void PetalPhenotype::mrna_protein_rk_step_stoch(CellsConcentrations &k_mrnas,
+                                                CellsConcentrations &k_proteins,
+                                                CellsConcentrations &G_mrnas,
+                                                CellsConcentrations &G_proteins,
+                                                const Parameters &params) {
+  std::size_t tfbs_offset = 0;
+
+  // Calculate k_n for genes
+  for (std::size_t gene_i = 0; gene_i < k_mrnas.size(); gene_i++) {
+    // No mRNA for dimer genes
+    if (!Gene::is_dimer(this->gene_types[gene_i], params)) {
+      for (std::size_t n = 0, rn = 0; n < params.n_dev_cells; n++, rn += 2) {
+        double enhancer = this->dmrna_dt_enhancer(gene_i, n, tfbs_offset);
+        double decay = this->dmrna_dt_decay(gene_i, n);
+
+        k_mrnas[gene_i][n] = enhancer - decay;
+
+        double W1 = this->Ws_mrna[gene_i][rn];
+        double W2 = this->Ws_mrna[gene_i][rn + 1];
+
+        G_mrnas[gene_i][n] = this->dmrna_dt_stoch_G(enhancer, decay, W1, W2);
+      }
+    }
+
+    const std::size_t gene_n_tfbs = this->genes_n_tfbs[gene_i];
+    tfbs_offset += gene_n_tfbs;
+  }
+
+  // Calculate k_n for proteins
+  for (const auto gene_id : this->unique_gene_ids) {
+    for (std::size_t n = 0, rn = 0; n < params.n_dev_cells; n++, rn += 2) {
+      double transl = this->dprotein_dt_translation(gene_id, n);
+      double decay = this->dprotein_dt_decay(gene_id, n, params);
+
+      k_proteins[gene_id][n] = transl - decay;
+
+      double W1 = this->Ws_protein[gene_id][rn];
+      double W2 = this->Ws_protein[gene_id][rn + 1];
+
+      G_proteins[gene_id][n] = this->dprotein_dt_stoch_G(transl, decay, W1, W2);
+    }
+  }
+}
+#endif
+
+void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
+                                                  const Parameters &params) {
+  for (const auto &[n, mult] : this->constitutive_cells) {
+    this->mrna_states[gene_i][n] = mult * params.constitutive_gene_conc;
+  }
+}
+
+[[nodiscard]] inline double PetalPhenotype::dmrna_dt_enhancer(
+    std::size_t gene_i, std::size_t n, std::size_t tfbs_offset) const {
+  return this->get_gene_transcription(gene_i, n, tfbs_offset);
+}
+
+[[nodiscard]] inline double PetalPhenotype::dmrna_dt_decay(
+    std::size_t gene_i, std::size_t n) const {
   const double gene_decay = this->genes_decay_rates[gene_i];
   const double mrna_i = this->mrna_states_k[gene_i][n];
+  return gene_decay * mrna_i;
+}
 
-  return enhancer - gene_decay * mrna_i;
+#ifdef USE_STOCHASTIC_DIFF
+[[nodiscard]] inline double PetalPhenotype::dmrna_dt_stoch_G(double enhancer,
+                                                             double decay,
+                                                             double W1,
+                                                             double W2) const {
+  return W1 * std::sqrt(std::abs(enhancer)) - W2 * std::sqrt(std::abs(decay));
+}
+#endif
+
+[[nodiscard]] double PetalPhenotype::dmrna_dt(std::size_t gene_i, std::size_t n,
+                                              std::size_t tfbs_offset) const {
+  return this->dmrna_dt_enhancer(gene_i, n, tfbs_offset) -
+         this->dmrna_dt_decay(gene_i, n);
 }
 
 [[nodiscard]] double PetalPhenotype::get_gene_transcription(
@@ -560,8 +877,8 @@ void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
   }
 }
 
-[[nodiscard]] inline double PetalPhenotype::dprotein_dt(
-    std::size_t gene_id, std::size_t n, const Parameters &params) const {
+[[nodiscard]] double PetalPhenotype::dprotein_dt_translation(
+    std::size_t gene_id, std::size_t n) const {
   const auto &gene_copies = this->gene_type_copy_idxs.at(gene_id);
 
   double transl = 0.0;
@@ -569,10 +886,43 @@ void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
     transl += this->mrna_states_k[gene_i][n];
   }
 
-  return transl - params.protein_decay * this->protein_states_k[gene_id][n];
+  return transl;
+}
+
+[[nodiscard]] double PetalPhenotype::dprotein_dt_decay(
+    std::size_t gene_id, std::size_t n, const Parameters &params) const {
+  return params.protein_decay * this->protein_states_k[gene_id][n];
+}
+
+#ifdef USE_STOCHASTIC_DIFF
+[[nodiscard]] inline double PetalPhenotype::dprotein_dt_stoch_G(
+    double transl, double decay, double W1, double W2) const {
+  return W1 * std::sqrt(std::abs(transl)) - W2 * std::sqrt(std::abs(decay));
+}
+#endif
+
+[[nodiscard]] double PetalPhenotype::dprotein_dt(
+    std::size_t gene_id, std::size_t n, const Parameters &params) const {
+  return this->dprotein_dt_translation(gene_id, n) -
+         this->dprotein_dt_decay(gene_id, n, params);
 }
 
 #ifdef USE_PIGMENT
+void PetalPhenotype::update_pigment_states(const Parameters &params) {
+  // Update pigment and substrate values
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    const double antho_dt =
+        params.dt * (0.25 * this->k1_anthos[n] + 0.75 * this->k2_anthos[n]);
+    const double flavo_dt =
+        params.dt * (0.25 * this->k1_flavos[n] + 0.75 * this->k2_flavos[n]);
+
+    this->antho_pigments[n] += antho_dt;
+    this->flavo_pigments[n] += flavo_dt;
+    // dS/dt = -(da/dt + dF/dt)
+    this->substrate[n] += -(antho_dt + flavo_dt);
+  }
+}
+
 /**
  * @brief This method prepares a copy of the current state's pigment variables
  * sampled at various increments to approximate the next values using a
@@ -628,6 +978,24 @@ void PetalPhenotype::pigment_rk_step(std::vector<double> &k_anthos,
 #endif
 
 #ifdef USE_DIMERS
+void PetalPhenotype::update_dimer_states(const Parameters &params) {
+  // Update pigment and substrate values
+  for (const auto &[a, b, ab] : params.dimer_reactions) {
+    const auto &[k_on, k_off] = this->dimer_ks[ab];
+    auto &proteins_a = this->protein_states[a];
+    auto &proteins_b = this->protein_states[b];
+    auto &proteins_ab = this->protein_states[ab];
+
+    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      const double change = this->heterodimer_change(
+          proteins_a[n], proteins_b[n], proteins_ab[n], k_off / k_on);
+      proteins_a[n] += change;
+      proteins_b[n] += change;
+      proteins_ab[n] -= change;
+    }
+  }
+}
+
 /**
  * @brief Returns the change in concentration between [a]_eq and [a], i.e. the
  * change in concentration needed to reach the equilibrium value of [a] (and
@@ -800,7 +1168,7 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
   const double k = params.e_y + params.e_r / 3.575;
 
   // get the r_y axis radius
-  const double max_bullseye_height = 78.24 - 3.0*min_bullseye_padding;
+  const double max_bullseye_height = 78.24 - 3.0 * min_bullseye_padding;
   const double r_y = std::min(top_cell_y - k, max_bullseye_height);
   const double r_y2 = r_y * r_y;
 

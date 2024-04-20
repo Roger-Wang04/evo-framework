@@ -14,7 +14,8 @@ public:
 
   NoopPhenotype(const G &, const Parameters &, rng::RNG &) {}
   static void pre_run(const Parameters &) {}
-  void determine_fitness(const Parameters &) {}
+  static void pre_run_thread(const Parameters &) {}
+  void determine_fitness(const Parameters &, rng::RNG &) {}
   json json_verbose() const { return json{}; }
 
   double fitness{1};

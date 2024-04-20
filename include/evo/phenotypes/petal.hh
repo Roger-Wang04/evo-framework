@@ -8,9 +8,19 @@
 #include "evo/gpm.hh"
 #include "evo/phenotypes/morphology.hh"
 
+// Comment/uncomment this preprocessor define to disable/enable dimers,
+// respectively
+// #define USE_DIMERS
+
 // Comment/uncomment this preprocessor define to disable/enable pigments,
 // respectively
 // #define USE_PIGMENT
+
+// Comment/uncomment this preprocessor define to disable/enable stochastic
+// gene expression, respectively
+#define USE_STOCHASTIC_DIFF
+
+std::array<double, 4> generate_wiener_random4(__m256d rands, double std);
 
 class PetalPhenotype {
  public:
@@ -38,7 +48,8 @@ class PetalPhenotype {
   PetalPhenotype(const Genotype &genotype, const Parameters &params,
                  rng::RNG &rng);
   static void pre_run(const Parameters &params);
-  void determine_fitness(const Parameters &params);
+  static void pre_run_thread(const Parameters &params);
+  void determine_fitness(const Parameters &params, rng::RNG &rng);
   void set_initial_gene_states(const Parameters &params);
   json json_verbose() const;
 
@@ -49,21 +60,83 @@ class PetalPhenotype {
                  const Solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
-  void set_constitutive_gene_states(std::size_t gene_i,
-                                    const Parameters &params);
   void prepare_rk_mrna_protein_states(const CellsConcentrations &mrna_ks,
                                       const CellsConcentrations &protein_ks,
                                       double mult, const Parameters &params);
   void mrna_protein_rk_step(CellsConcentrations &k_mrnas,
                             CellsConcentrations &k_proteins,
                             const Parameters &params);
+#ifdef USE_STOCHASTIC_DIFF
+  void intracellular_dynamics_stoch(const Parameters &params,
+                                    rng::RNG &rng);
+  void generate_intracellular_random_numbers(const Parameters &params,
+                                             rng::RNG &rng);
+  void prepare_rk_mrna_protein_states_stoch(
+      const CellsConcentrations &mrna_ks, const CellsConcentrations &protein_ks,
+      const CellsConcentrations &mrna_Gs, const CellsConcentrations &protein_Gs,
+      double mult, const Parameters &params);
+  void mrna_protein_rk_step_stoch(
+      CellsConcentrations &k_mrnas, CellsConcentrations &k_proteins,
+      CellsConcentrations &mrna_Gs, CellsConcentrations &protein_Gs,
+      const Parameters &params);
+
+  // Stochastic part of the mRNA differential equation
+  double dmrna_dt_stoch_G(double enhancer, double decay, double W1,
+                          double W2) const;
+  // Stochastic part of the protein differential equation
+  double dprotein_dt_stoch_G(double enhancer, double decay, double W1,
+                             double W2) const;
+#endif
+  void set_constitutive_gene_states(std::size_t gene_i,
+                                    const Parameters &params);
   double get_gene_transcription(std::size_t gene_i, std::size_t n,
                                 std::size_t tfbs_offset) const;
+
+  // mRNA differential equation
+  double dmrna_dt_enhancer(std::size_t gene_i, std::size_t n,
+                           std::size_t tfbs_offset) const;
+  double dmrna_dt_decay(std::size_t gene_i, std::size_t n) const;
   double dmrna_dt(std::size_t gene_i, std::size_t n,
                   std::size_t tfbs_offset) const;
+
+  // Protein differential equation
+  double dprotein_dt_translation(std::size_t gene_id, std::size_t n) const;
+  double dprotein_dt_decay(std::size_t gene_id, std::size_t n,
+                           const Parameters &params) const;
   double dprotein_dt(std::size_t protein_i, std::size_t n,
                      const Parameters &params) const;
+
+  // Runge-Kutta integration variables
+  // mRNA and protein values at various sampled value
+  CellsConcentrations mrna_states_k;
+  CellsConcentrations protein_states_k;
+
+  // mRNA and protein slopes at beginnin (k1) and midpoint (k2) of interval
+  CellsConcentrations k1_mrnas;
+  CellsConcentrations k1_proteins;
+  CellsConcentrations k2_mrnas;
+  CellsConcentrations k2_proteins;
+
+#ifdef USE_STOCHASTIC_DIFF
+  CellsConcentrations G1_mrnas;
+  CellsConcentrations G1_proteins;
+  CellsConcentrations G2_mrnas;
+  CellsConcentrations G2_proteins;
+
+  // Random numbers
+  std::vector<std::vector<double>> Ws_mrna;
+  std::vector<std::vector<double>> Ws_protein;
+#endif
+
 #ifdef USE_PIGMENT
+  std::vector<double> substrate_k;
+
+  std::vector<double> k1_anthos;
+  std::vector<double> k1_flavos;
+  std::vector<double> k2_anthos;
+  std::vector<double> k2_flavos;
+
+  void update_pigment_states(const Parameters &params);
   void prepare_rk_pigment_states(const std::vector<double> &antho_ks,
                                  std::vector<double> &flavo_ks, double mult,
                                  const Parameters &params);
@@ -73,22 +146,11 @@ class PetalPhenotype {
   double df_dt(std::size_t n, const Parameters &params) const;
 #endif
 
-  // For Runge-Kutta integration
-  CellsConcentrations mrna_states_k;
-  CellsConcentrations protein_states_k;
+#ifdef USE_DIMERS
+  std::unordered_map<std::size_t, std::pair<double, double>> dimer_ks;
 
-  CellsConcentrations k1_mrnas;
-  CellsConcentrations k1_proteins;
-  CellsConcentrations k2_mrnas;
-  CellsConcentrations k2_proteins;
-
-#ifdef USE_PIGMENT
-  std::vector<double> substrate_k;
-
-  std::vector<double> k1_anthos;
-  std::vector<double> k1_flavos;
-  std::vector<double> k2_anthos;
-  std::vector<double> k2_flavos;
+  void update_dimer_states(const Parameters &params);
+  double heterodimer_change(double a, double b, double ab, double k_eq) const;
 #endif
 
   std::unordered_map<int, std::tuple<double, double>> bullseye_targets;
@@ -104,11 +166,6 @@ class PetalPhenotype {
   std::vector<std::size_t> tfbs_types;
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
-#ifdef USE_DIMERS
-  std::unordered_map<std::size_t, std::pair<double, double>> dimer_ks;
-
-  double heterodimer_change(double a, double b, double ab, double k_eq) const;
-#endif
 
   void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);
   void get_diffusing_gene_ids(const Genotype &genotype,
@@ -137,7 +194,7 @@ inline void to_json(json &j, const PetalPhenotype &petal) {
 inline void from_json(const json &j, PetalPhenotype &petal) {
   j.at("fitness").get_to(petal.fitness);
   j.at("morphology_id").get_to(petal.morphology_id);
-  // `bullseye_proportions` gets recalculated and overwritten during development,
-  // but deserializing this is useful for analysis
+  // `bullseye_proportions` gets recalculated and overwritten during
+  // development, but deserializing this is useful for analysis
   j.at("bp").get_to(petal.bullseye_proportions);
 }

@@ -86,6 +86,10 @@ void mutation_neighbourhood_analysis(int argc, char *argv[]) {
 
   Parameters params = load_parameters(run_dir_serializer, cli_args);
 
+  // Set up thread pool and RNGs
+  std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
+  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
+
   mutation_neighbourhood(agent, params, cli_args);
 }
 
@@ -94,10 +98,6 @@ template <class G>
 void mutation_neighbourhood(Agent<G, PetalPhenotype> &agent,
                             const Parameters &params,
                             const MutationNeighbourhoodCLI &cli_args) {
-  // Set up thread pool and RNGs
-  std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
-  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed);
-
   const std::size_t morphology_id = agent.phenotype.morphology_id;
 
   BS::multi_future<double> futures = pool.submit_sequence(
@@ -115,7 +115,7 @@ void mutation_neighbourhood(Agent<G, PetalPhenotype> &agent,
           agent_copy.phenotype.set_morphology(morphology_id, params);
         }
 
-        agent_copy.phenotype.determine_fitness(params);
+        agent_copy.phenotype.determine_fitness(params, thread_rng);
 
         return agent_copy.phenotype.fitness;
       });

@@ -5,10 +5,6 @@
 #include <unordered_set>
 #include <loguru.hpp>
 
-// Comment/uncomment this preprocessor define to disable/enable dimers,
-// respectively
-// #define USE_DIMERS
-
 using json = nlohmann::json;
 
 struct Parameters {

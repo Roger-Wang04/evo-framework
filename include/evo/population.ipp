@@ -6,10 +6,7 @@
 #include "evo/gpm.hh"
 #include "evo/population.hh"
 #include "evo/rng.hh"
-
-extern thread_local rng::RNG thread_rng;
-
-extern BS::thread_pool pool;
+#include "evo/thread_pool.hh"
 
 template <class G, class P>
   requires gpm::GPM<G, P>
@@ -19,7 +16,7 @@ Population<G, P>::Population(const Parameters &params, std::size_t n_threads,
   this->agents.reserve(params.pop_size);
   this->new_agents.reserve(params.pop_size);
 
-  init_thread_pool_and_rngs(n_threads, seed);
+  init_thread_pool_and_rngs(n_threads, seed, params);
 }
 
 template <class G, class P>
@@ -39,7 +36,7 @@ Aggregate<double> Population<G, P>::evaluate_agents_parallel(
       Agent<G, P> &agent = this->agents[i];
 
       agent.phenotype = P(agent.genotype, params, thread_rng);
-      agent.phenotype.determine_fitness(params);
+      agent.phenotype.determine_fitness(params, thread_rng);
 
       if (agent.phenotype.fitness <= 0.0) [[unlikely]] {
         LOG_S(ERROR) << "got bad fitness " << agent.phenotype.fitness;

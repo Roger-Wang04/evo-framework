@@ -1,5 +1,6 @@
 #include "evo/phenotypes/petal.hh"
 #include "test_utils.hh"
+#include "thirdparty/Xoshiro256PlusPlusSIMD.h"
 
 #include <gtest/gtest.h>
 
@@ -35,7 +36,7 @@ TEST(PetalPhenotype, ActivatingAndInhibitingExpressions) {
 
   PetalPhenotype petal(genome, params, RNG);
 
-  petal.determine_fitness(params);
+  petal.determine_fitness(params, RNG);
 
   // Genes which should have non-zero protein concentrations as they have an activating
   // path from the morphogen
@@ -243,7 +244,7 @@ TEST(PetalPhenotype, DimerWithZeroMonomer) {
   }
 
   // Then develop
-  petal.determine_fitness(params);
+  petal.determine_fitness(params, RNG);
 
   // As the other monomer's and the dimer's concentrations were zero, they should
   // still be zero
@@ -288,7 +289,7 @@ TEST(PetalPhenotype, DimerNonZeroDimers) {
     petal.protein_states[10][n] = 800.0;
   }
 
-  petal.determine_fitness(params);
+  petal.determine_fitness(params, RNG);
 
   // Ensure that monomers and dimers have non-zero concentrations
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
@@ -328,7 +329,7 @@ TEST(PetalPhenotype, HousekeepingAndConstitutiveGene) {
 
   PetalPhenotype petal(genome, params, RNG);
 
-  petal.determine_fitness(params);
+  petal.determine_fitness(params, RNG);
 
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
@@ -399,4 +400,37 @@ TEST(PetalPhenotype, TFBSGeneIdMapping) {
   EXPECT_EQ(petal.tfbs_types[6], params.n_gene_types + 3 - params.n_diff_gene_types);
   // TFBS with signalling gene with id 4 should map to n_gene_types + 4 - n_diff_gene_types
   EXPECT_EQ(petal.tfbs_types[7], params.n_gene_types + 4 - params.n_diff_gene_types);
+}
+
+TEST(PetalPhenotype, WienerProcessRNGs) {
+  typedef SEFUtility::RNG::Xoshiro256PlusPlus<SIMDInstructionSet::AVX2>
+      Xoshiro256PlusPlusAVX2;
+
+  Xoshiro256PlusPlusAVX2 simd_rng(50);
+
+  constexpr double EXPECTED_MEAN = 0.0;
+  constexpr double EXPECTED_STDEV = 1.0;
+
+  constexpr std::size_t N_RANDOMS = 2 << 24;  // 2^24
+
+  double mean_sum = 0.0;
+  double mean2_sum = 0.0;
+
+  for (std::size_t n = 0; n < N_RANDOMS / 4; n++) {
+    const auto four_unif_rands = __m256d(simd_rng.dnext4());
+    const auto [z0, z1, z2, z3] =
+        generate_wiener_random4(four_unif_rands, EXPECTED_STDEV);
+
+    mean_sum += z0 + z1 + z2 + z3;
+    mean2_sum += z0*z0 + z1*z1 + z2*z2 + z3*z3;
+  }
+
+  double mean = mean_sum / (double)N_RANDOMS;
+  double stdev = std::sqrt(mean2_sum / ((double)N_RANDOMS - 1) - mean * mean);
+
+  double delta_mean = std::abs(mean - EXPECTED_MEAN);
+  double delta_stdev = std::abs(stdev - EXPECTED_STDEV);
+
+  ASSERT_LT(delta_mean, 5e-4);
+  ASSERT_LT(delta_stdev, 5e-4);
 }
