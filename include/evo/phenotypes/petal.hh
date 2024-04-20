@@ -7,6 +7,8 @@
 #include "evo/genotypes/linear_genome.hh"
 #include "evo/gpm.hh"
 #include "evo/phenotypes/morphology.hh"
+#include "thirdparty/vectorclass/vectormath_exp.h"
+#include "thirdparty/vectorclass/vectormath_trig.h"
 
 // Comment/uncomment this preprocessor define to disable/enable dimers,
 // respectively
@@ -198,3 +200,30 @@ inline void from_json(const json &j, PetalPhenotype &petal) {
   // development, but deserializing this is useful for analysis
   j.at("bp").get_to(petal.bullseye_proportions);
 }
+
+constexpr double TWO_PI = 2.0 * M_PI;
+
+const Vec4d twopi = _mm256_set1_pd(TWO_PI);
+const Vec4d one = _mm256_set1_pd(1.0);
+const Vec4d minustwo = _mm256_set1_pd(-2.0);
+/**
+ * @brief Use the Box–Muller transform to generate 4 normally distributed
+ * random numbers from 4 uniformally (0, 1) distributed random numbers.
+ *
+ * @param rands SIMD register of uniform random numbers in (0, 1)
+ * @param std Standard deviation of normal distribution (mean = 0 is assumed)
+ * @return Array of 4 random numbers normally distributed with mean 0 and
+ * standard deviation `std`
+ */
+inline void generate_wiener_random4(
+  Vec4d *rands1, Vec4d *rands2, double std) {
+  const Vec4d radius = std * sqrt(minustwo * log(*rands1));
+  const Vec4d theta = twopi * *rands2;
+  const Vec4d costheta = cos(theta);
+  const Vec4d sintheta = sin(theta);
+
+  *rands1 = radius * costheta;
+  *rands2 = radius * sintheta;
+}
+
+

@@ -549,40 +549,6 @@ void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
 // ----------------------------------------------
 //
 
-constexpr double TWO_PI = 2.0 * M_PI;
-
-/**
- * @brief Use the Box–Muller transform to generate 4 normally distributed
- * random numbers from 4 uniformally (0, 1) distributed random numbers.
- *
- * @param rands SIMD register of uniform random numbers in (0, 1)
- * @param std Standard deviation of normal distribution (mean = 0 is assumed)
- * @return Array of 4 random numbers normally distributed with mean 0 and
- * standard deviation `std`
- */
-std::array<double, 4> generate_wiener_random4(__m256d rands, double std) {
-  // First two samples
-  const double u1 = rands[0];
-  const double u2 = rands[1];
-
-  const double mag1 = std * std::sqrt(-2.0 * std::log(u1));
-  const double m0 = TWO_PI * u2;
-  const double z0 = mag1 * std::cos(m0);  // mu is zero for the wiener process
-  const double z1 = mag1 * std::sin(m0);
-
-  // Other two samples
-  const double u3 = rands[2];
-  const double u4 = rands[3];
-
-  const double mag2 = std * std::sqrt(-2.0 * std::log(u3));
-  const double m1 = TWO_PI * u4;
-  const double z2 = mag2 * std::cos(m1);
-  const double z3 = mag2 * std::sin(m1);
-
-  return {z0, z1, z2, z3};
-}
-
-
 #ifdef USE_STOCHASTIC_DIFF
 void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
                                                   rng::RNG &rng) {
@@ -686,39 +652,56 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
 }
 
 void PetalPhenotype::generate_intracellular_random_numbers(
-    const Parameters &params, rng::RNG &rng) {
+    const Parameters &params, rng::RNG &) {
   // Create random numbers for all mRNA and protein equations. We need two
   // random numbers per mRNA and protein equation
 
   // mRNA random numbers
   for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
-    // for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 4; n++, rn += 4) {
-    //   const auto four_unif_rands = __m256d(simd_rng.dnext4());
-    //   const auto [z0, z1, z2, z3] =
-    //       generate_wiener_random4(four_unif_rands, sqrt_dt);
-    //   this->Ws_mrna[gene_i][rn] = z0;
-    //   this->Ws_mrna[gene_i][rn + 1] = z1;
-    //   this->Ws_mrna[gene_i][rn + 2] = z2;
-    //   this->Ws_mrna[gene_i][rn + 3] = z3;
-    // }
-    for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
-      this->Ws_mrna[gene_i][n] = wiener_process(rng);
+    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8; n++, rn += 8) {
+      auto rands1 = Vec4d(simd_rng.dnext4());
+      auto rands2 = Vec4d(simd_rng.dnext4());
+
+      generate_wiener_random4(&rands1, &rands2, sqrt_dt);
+      this->Ws_mrna[gene_i][rn] = rands1[0];
+      this->Ws_mrna[gene_i][rn + 1] = rands1[1];
+      this->Ws_mrna[gene_i][rn + 2] = rands1[2];
+      this->Ws_mrna[gene_i][rn + 3] = rands1[3];
+      this->Ws_mrna[gene_i][rn + 4] = rands2[0];
+      this->Ws_mrna[gene_i][rn + 5] = rands2[1];
+      this->Ws_mrna[gene_i][rn + 6] = rands2[2];
+      this->Ws_mrna[gene_i][rn + 7] = rands2[3];
     }
+    // for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
+    //   this->Ws_mrna[gene_i][n] = wiener_process(rng);
+    // }
   }
 
   // Protein random numbers
   for (const auto gene_id : this->unique_gene_ids) {
-    for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
-      this->Ws_mrna[gene_id][n] = wiener_process(rng);
+    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8; n++, rn += 8) {
+      auto rands1 = Vec4d(simd_rng.dnext4());
+      auto rands2 = Vec4d(simd_rng.dnext4());
+
+      generate_wiener_random4(&rands1, &rands2, sqrt_dt);
+      this->Ws_protein[gene_id][rn] = rands1[0];
+      this->Ws_protein[gene_id][rn + 1] = rands1[1];
+      this->Ws_protein[gene_id][rn + 2] = rands1[2];
+      this->Ws_protein[gene_id][rn + 3] = rands1[3];
+      this->Ws_protein[gene_id][rn + 4] = rands2[0];
+      this->Ws_protein[gene_id][rn + 5] = rands2[1];
+      this->Ws_protein[gene_id][rn + 6] = rands2[2];
+      this->Ws_protein[gene_id][rn + 7] = rands2[3];
+      // const auto four_unif_rands = __m256d(simd_rng.dnext4());
+      // const auto [z0, z1, z2, z3] =
+      //     generate_wiener_random4(four_unif_rands, sqrt_dt);
+      // this->Ws_protein[gene_id][rn] = z0;
+      // this->Ws_protein[gene_id][rn + 1] = z1;
+      // this->Ws_protein[gene_id][rn + 2] = z2;
+      // this->Ws_protein[gene_id][rn + 3] = z3;
     }
-    // for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 4; n++, rn += 4) {
-    //   const auto four_unif_rands = __m256d(simd_rng.dnext4());
-    //   const auto [z0, z1, z2, z3] =
-    //       generate_wiener_random4(four_unif_rands, sqrt_dt);
-    //   this->Ws_protein[gene_id][rn] = z0;
-    //   this->Ws_protein[gene_id][rn + 1] = z1;
-    //   this->Ws_protein[gene_id][rn + 2] = z2;
-    //   this->Ws_protein[gene_id][rn + 3] = z3;
+    // for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
+    //   this->Ws_mrna[gene_id][n] = wiener_process(rng);
     // }
   }
 }
