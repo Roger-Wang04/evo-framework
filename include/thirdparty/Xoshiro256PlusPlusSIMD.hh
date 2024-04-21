@@ -238,10 +238,10 @@ static inline Xoshiro256PlusPlusSIMD::simd_type next_internal_simd(
 
 static inline Xoshiro256PlusPlusSIMD::result_type next_internal_serial(
     Xoshiro256PlusPlusSIMD::serial_state_type &serial_state) noexcept {
-  const uint64_t result =
+  const Xoshiro256PlusPlusSIMD::result_type result =
       rotl(serial_state[0] + serial_state[3], 23) + serial_state[0];
 
-  const uint64_t t = serial_state[1] << 17;
+  const Xoshiro256PlusPlusSIMD::result_type t = serial_state[1] << 17;
 
   serial_state[2] ^= serial_state[0];
   serial_state[3] ^= serial_state[1];

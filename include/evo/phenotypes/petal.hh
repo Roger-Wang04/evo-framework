@@ -89,6 +89,7 @@ class PetalPhenotype {
 #endif
   void set_constitutive_gene_states(std::size_t gene_i,
                                     const Parameters &params);
+  double get_tfbs_activity(std::size_t tfbs_offset, std::size_t n) const;
   double get_gene_transcription(std::size_t gene_i, std::size_t n,
                                 std::size_t tfbs_offset) const;
 
@@ -111,7 +112,7 @@ class PetalPhenotype {
   CellsConcentrations mrna_states_k;
   CellsConcentrations protein_states_k;
 
-  // mRNA and protein slopes at beginnin (k1) and midpoint (k2) of interval
+  // mRNA and protein slopes at beginning (k1) and midpoint (k2) of interval
   CellsConcentrations k1_mrnas;
   CellsConcentrations k1_proteins;
   CellsConcentrations k2_mrnas;
@@ -208,7 +209,7 @@ const Xoshiro256PlusPlusSIMD::simd_double_type minustwo(-2.0);
  * random numbers from 8 uniformly  (0, 1) distributed random numbers.
  * Note that the new, normally distributed, random numbers are written to the
  * uniform random number registers passed as arguments, overwriting the uniform
- * randon numbers.
+ * random numbers.
  *
  * @param rands1 First SIMD register of uniform random numbers in (0, 1)
  * @param rands2 Second SIMD register of uniform random numbers in (0, 1)

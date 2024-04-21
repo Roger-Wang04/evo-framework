@@ -30,21 +30,8 @@ static std::unordered_map<std::size_t, Morphology> morphologies;
  */
 static std::mutex morphologies_write_lock;
 
-#ifdef USE_STOCHASTIC_DIFF
-static double sqrt_dt;
-
-static thread_local std::normal_distribution<double> wiener_process;
-#endif
-
-void PetalPhenotype::pre_run(const Parameters &params) {
-  sqrt_dt = std::sqrt(params.dt);
-}
-
-void PetalPhenotype::pre_run_thread([[maybe_unused]] const Parameters &params) {
-#ifdef USE_STOCHASTIC_DIFF
-  wiener_process = std::normal_distribution<double>(0.0, std::sqrt(params.dt));
-#endif
-}
+void PetalPhenotype::pre_run(const Parameters &) {}
+void PetalPhenotype::pre_run_thread(const Parameters &) {}
 
 PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                                const Parameters &params, rng::RNG &rng)
@@ -581,7 +568,7 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
 
   // Calculate k2 values
   this->mrna_protein_rk_step_stoch(this->k2_mrnas, this->k2_proteins,
-                                   this->G1_mrnas, this->G1_proteins, params);
+                                   this->G2_mrnas, this->G2_proteins, params);
 #ifdef USE_PIGMENT
   this->pigment_rk_step(this->k2_anthos, this->k2_flavos, params);
 #endif
@@ -664,7 +651,7 @@ void PetalPhenotype::generate_intracellular_random_numbers(
 
       // This function overwrites the (uniformly distributed) rand variables
       // with the normally distributed random variables
-      generate_wiener_random(rands1, rands2, sqrt_dt);
+      generate_wiener_random(rands1, rands2, params.sqrt_dt);
 
       for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
         this->Ws_mrna[gene_i][rn + i] = rands1[i];
@@ -674,9 +661,6 @@ void PetalPhenotype::generate_intracellular_random_numbers(
         this->Ws_mrna[gene_i][rn + N_SIMD_RANDS + i] = rands2[i];
       }
     }
-    // for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
-    //   this->Ws_mrna[gene_i][n] = wiener_process(rng);
-    // }
   }
 
   // Protein random numbers
@@ -687,7 +671,7 @@ void PetalPhenotype::generate_intracellular_random_numbers(
       auto rands1 = rng.next_doubles_simd();
       auto rands2 = rng.next_doubles_simd();
 
-      generate_wiener_random(rands1, rands2, sqrt_dt);
+      generate_wiener_random(rands1, rands2, params.sqrt_dt);
 
       for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
         this->Ws_protein[gene_id][rn + i] = rands1[i];
@@ -697,9 +681,6 @@ void PetalPhenotype::generate_intracellular_random_numbers(
         this->Ws_protein[gene_id][rn + N_SIMD_RANDS + i] = rands2[i];
       }
     }
-    // for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
-    //   this->Ws_mrna[gene_id][n] = wiener_process(rng);
-    // }
   }
 }
 
@@ -821,32 +802,64 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
          this->dmrna_dt_decay(gene_i, n);
 }
 
+[[nodiscard]] double PetalPhenotype::get_tfbs_activity(std::size_t tfbs_offset,
+                                                       std::size_t n) const {
+  // NOTE: protein vs signal states are differentiated by their `tfbs_type`
+  // in the `map_genes_and_tfbs` method. Protein states are indexed simply
+  // by their gene id as usual, and signal states (i.e. the sum of the
+  // concentrations of a protein in neighbouring cells) are indexed by
+  // `params.n_gene_types + tfbs.gene_id - params.n_diff_gene_types`. That
+  // is, signal state sums are appended to the end of the `protein_states_k`
+  // vector. This saves us from having to branch in this hot piece of code.
+  const std::size_t tfbs_type = this->tfbs_types[tfbs_offset];
+  const double from_protein_conc = this->protein_states_k[tfbs_type][n];
+  const double weight = this->tfbs_weights[tfbs_offset];
+  const double binding_affinity2 = this->tfbs_binding_affinities2[tfbs_offset];
+  const double from_protein_conc2 = from_protein_conc * from_protein_conc;
+
+  return weight * math::hill(from_protein_conc2, binding_affinity2);
+}
+
 [[nodiscard]] double PetalPhenotype::get_gene_transcription(
     std::size_t gene_i, std::size_t n, std::size_t tfbs_offset) const {
   const std::size_t gene_n_tfbs = this->genes_n_tfbs[gene_i];
+
+  if (gene_n_tfbs == 0) {
+    // Gene has no TFBSs, no transcriptional activity - early exit
+    return 0.0;
+  }
 
   // Get mRNA transcription rates based on protein concentrations in the
   // current timestep.
   //
   // Calculate the gene's transcriptional activity by integrating the
   // concentrations of proteins for which it has TFBS(s)
-  double transcr = 0.0;
-  for (std::size_t j = tfbs_offset; j < tfbs_offset + gene_n_tfbs; j++) {
-    // NOTE: protein vs signal states are differentiated by their `tfbs_type`
-    // in the `map_genes_and_tfbs` method. Protein states are indexed simply by
-    // their gene id as usual, and signal states (i.e. the sum of the
-    // concentrations of a protein in neighbouring cells) are indexed by
-    // `params.n_gene_types + tfbs.gene_id - params.n_diff_gene_types`. That is,
-    // signal state sums are appended to the end of the `protein_states_k`
-    // vector. This saves us from having to branch in this hot piece of code.
-    const std::size_t tfbs_type = this->tfbs_types[j];
-    const double from_protein_conc = this->protein_states_k[tfbs_type][n];
-    const double weight = this->tfbs_weights[j];
-    const double binding_affinity2 = this->tfbs_binding_affinities2[j];
-    const double from_protein_conc2 = from_protein_conc * from_protein_conc;
+  double transcr = [&]() {
+    if (gene_n_tfbs == 1) {
+      // Single TFBS, cannot unroll loop
+      return this->get_tfbs_activity(tfbs_offset, n);
+    } else {
+      // Unroll TFBS integration loop when a gene has >= 2 TFBSs
+      // NOTE: integer division here, we deal with the potential residuals after
+      // the unrolled loop
+      std::size_t tfbs_until_unroll = (tfbs_offset + gene_n_tfbs) / 2;
 
-    transcr += weight * math::hill(from_protein_conc2, binding_affinity2);
-  }
+      double tr = 0.0;
+
+      for (std::size_t j = tfbs_offset, jn = tfbs_offset;
+           j < tfbs_until_unroll; j++, jn += 2) {
+        tr +=
+            this->get_tfbs_activity(jn, n) + this->get_tfbs_activity(jn + 1, n);
+      }
+
+      // Add residuals
+      for (std::size_t j = 0; j < ((tfbs_offset + gene_n_tfbs) & 1); j++) {
+        tr += this->get_tfbs_activity(tfbs_until_unroll * 2 + j, n);
+      }
+
+      return tr;
+    }
+  }();
 
   if (transcr > 0.0) {
     const double trscr2 = transcr * transcr;
