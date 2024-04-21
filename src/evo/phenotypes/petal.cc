@@ -653,7 +653,8 @@ void PetalPhenotype::generate_intracellular_random_numbers(
 
   // mRNA random numbers
   for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
-    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8; n++, rn += 8) {
+    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8;
+         n++, rn += 8) {
       auto rands1 = rng.next4_doubles_simd();
       auto rands2 = rng.next4_doubles_simd();
 
@@ -677,7 +678,8 @@ void PetalPhenotype::generate_intracellular_random_numbers(
 
   // Protein random numbers
   for (const auto gene_id : this->unique_gene_ids) {
-    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8; n++, rn += 8) {
+    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8;
+         n++, rn += 8) {
       auto rands1 = rng.next4_doubles_simd();
       auto rands2 = rng.next4_doubles_simd();
 
