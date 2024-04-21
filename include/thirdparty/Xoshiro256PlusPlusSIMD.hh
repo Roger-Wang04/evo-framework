@@ -192,6 +192,8 @@ const Xoshiro256PlusPlusSIMD::simd_double_type ONES{1.0};
 
 inline Xoshiro256PlusPlusSIMD::simd_double_type
 Xoshiro256PlusPlusSIMD::next_doubles_simd() noexcept {
+  // This converts the unsigned 64 bit integer internal state to a uniform
+  // double in [0, 1) (see https://prng.di.unimi.it/)
   union {
     simd_type result_packed_int;
     simd_double_type result_packed_double;
@@ -200,7 +202,10 @@ Xoshiro256PlusPlusSIMD::next_doubles_simd() noexcept {
 
   result_packed_int = (next >> 12) | DOUBLE_MASK;
 
-  return result_packed_double - ONES;
+  // Currently we sampled from [1, 2). As we want to take the log of these
+  // random number for the Box-Muller transform, we subtract by just slightly
+  // below one such that we can't sample zero
+  return result_packed_double - (ONES - 9e-15);
 }
 
 inline constexpr Xoshiro256PlusPlusSIMD::result_type
