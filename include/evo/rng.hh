@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <optional>
 #include <random>
-#include <thirdparty/XoshiroCpp.hh>
+#include <thirdparty/Xoshiro256PlusPlusSIMD.hh>
 
 namespace rng {
-using RNG = XoshiroCpp::Xoshiro128PlusPlus;
+using RNG = Xoshiro256PlusPlusSIMD;
 
 extern std::uniform_real_distribution<double> uniform;
 

@@ -22,8 +22,6 @@
 // gene expression, respectively
 #define USE_STOCHASTIC_DIFF
 
-std::array<double, 4> generate_wiener_random4(__m256d rands, double std);
-
 class PetalPhenotype {
  public:
   using Genotype = LinearGenome;
@@ -202,28 +200,28 @@ inline void from_json(const json &j, PetalPhenotype &petal) {
 }
 
 constexpr double TWO_PI = 2.0 * M_PI;
+const Vec4d twopi(TWO_PI);
+const Vec4d one(1.0);
+const Vec4d minustwo(-2.0);
 
-const Vec4d twopi = _mm256_set1_pd(TWO_PI);
-const Vec4d one = _mm256_set1_pd(1.0);
-const Vec4d minustwo = _mm256_set1_pd(-2.0);
 /**
- * @brief Use the Box–Muller transform to generate 4 normally distributed
- * random numbers from 4 uniformally (0, 1) distributed random numbers.
+ * @brief Use the Box–Muller transform to generate 8 normally distributed
+ * random numbers from 8 uniformly  (0, 1) distributed random numbers.
+ * Note that the new, normally distributed, random numbers are written to the
+ * uniform random number registers passed as arguments, overwriting the uniform
+ * randon numbers.
  *
- * @param rands SIMD register of uniform random numbers in (0, 1)
+ * @param rands1 First SIMD register of uniform random numbers in (0, 1)
+ * @param rands2 Second SIMD register of uniform random numbers in (0, 1)
  * @param std Standard deviation of normal distribution (mean = 0 is assumed)
- * @return Array of 4 random numbers normally distributed with mean 0 and
- * standard deviation `std`
  */
-inline void generate_wiener_random4(
-  Vec4d *rands1, Vec4d *rands2, double std) {
-  const Vec4d radius = std * sqrt(minustwo * log(*rands1));
-  const Vec4d theta = twopi * *rands2;
-  const Vec4d costheta = cos(theta);
-  const Vec4d sintheta = sin(theta);
+template<class T>
+inline void generate_wiener_random4(T &rands1, T &rands2, double std) {
+  const T radius = std * sqrt(minustwo * log(rands1));
+  const T theta = twopi * rands2;
+  T costheta;
+  T sintheta = sincos(&costheta, theta);
 
-  *rands1 = radius * costheta;
-  *rands2 = radius * sintheta;
+  rands1 = radius * costheta;
+  rands2 = radius * sintheta;
 }
-
-

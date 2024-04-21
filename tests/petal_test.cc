@@ -1,6 +1,6 @@
 #include "evo/phenotypes/petal.hh"
 #include "test_utils.hh"
-#include "thirdparty/Xoshiro256PlusPlusSIMD.h"
+#include <thirdparty/Xoshiro256PlusPlusSIMD.hh>
 
 #include <gtest/gtest.h>
 
@@ -403,10 +403,7 @@ TEST(PetalPhenotype, TFBSGeneIdMapping) {
 }
 
 TEST(PetalPhenotype, WienerProcessRNGs) {
-  typedef SEFUtility::RNG::Xoshiro256PlusPlus<SIMDInstructionSet::AVX2>
-      Xoshiro256PlusPlusAVX2;
-
-  Xoshiro256PlusPlusAVX2 simd_rng(50);
+  Xoshiro256PlusPlusSIMD simd_rng;
 
   constexpr double EXPECTED_MEAN = 0.0;
   constexpr double EXPECTED_STDEV = 1.0;
@@ -417,8 +414,8 @@ TEST(PetalPhenotype, WienerProcessRNGs) {
   double mean2_sum = 0.0;
 
   for (std::size_t n = 0; n < N_RANDOMS / 8; n++) {
-    auto rands1 = Vec4d(simd_rng.dnext4());
-    auto rands2 = Vec4d(simd_rng.dnext4());
+    auto rands1 = simd_rng.next4_doubles_simd();
+    auto rands2 = simd_rng.next4_doubles_simd();
 
     generate_wiener_random4(rands1, rands2, EXPECTED_STDEV);
 

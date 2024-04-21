@@ -8,7 +8,6 @@
 #include "evo/parameters.hh"
 #include "evo/rng.hh"
 #include "evo/thread_pool.hh"
-#include "thirdparty/Xoshiro256PlusPlusSIMD.h"
 
 void init_morphologies(const Parameters &params);
 Morphology get_morphology(std::size_t id, const Parameters &params);
@@ -32,10 +31,6 @@ static std::unordered_map<std::size_t, Morphology> morphologies;
 static std::mutex morphologies_write_lock;
 
 #ifdef USE_STOCHASTIC_DIFF
-typedef SEFUtility::RNG::Xoshiro256PlusPlus<SIMDInstructionSet::AVX2>
-    Xoshiro256PlusPlusAVX2;
-
-static thread_local Xoshiro256PlusPlusAVX2 simd_rng(0);
 static double sqrt_dt;
 
 static thread_local std::normal_distribution<double> wiener_process;
@@ -652,15 +647,15 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
 }
 
 void PetalPhenotype::generate_intracellular_random_numbers(
-    const Parameters &params, rng::RNG &) {
+    const Parameters &params, rng::RNG &rng) {
   // Create random numbers for all mRNA and protein equations. We need two
   // random numbers per mRNA and protein equation
 
   // mRNA random numbers
   for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
     for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8; n++, rn += 8) {
-      auto rands1 = Vec4d(simd_rng.dnext4());
-      auto rands2 = Vec4d(simd_rng.dnext4());
+      auto rands1 = rng.next4_doubles_simd();
+      auto rands2 = rng.next4_doubles_simd();
 
       // This function overwrites the (uniformly distributed) rand variables
       // with the normally distributed random variables
@@ -683,8 +678,8 @@ void PetalPhenotype::generate_intracellular_random_numbers(
   // Protein random numbers
   for (const auto gene_id : this->unique_gene_ids) {
     for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8; n++, rn += 8) {
-      auto rands1 = Vec4d(simd_rng.dnext4());
-      auto rands2 = Vec4d(simd_rng.dnext4());
+      auto rands1 = rng.next4_doubles_simd();
+      auto rands2 = rng.next4_doubles_simd();
 
       generate_wiener_random4(rands1, rands2, sqrt_dt);
       this->Ws_protein[gene_id][rn] = rands1[0];

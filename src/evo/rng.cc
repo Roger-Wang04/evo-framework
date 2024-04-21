@@ -29,12 +29,12 @@ std::uniform_real_distribution<double> uniform(0.0, 1.0);
 
   std::vector<RNG> rngs = {rng};
 
-  // Other n_threads RNGs jump 2^128 calls from the previous rng. Note that we
+  // Other n_threads RNGs jump 2^192 calls from the previous rng. Note that we
   // initialize n_threads + 1 RNGs, one for the main thread and one for each
   // child thread.
   for (std::size_t i = 1; i < n_threads + 1; i++) {
     RNG rng_i = rngs[i - 1];
-    rng_i.jump();
+    rng_i.long_jump();
     rngs.push_back(rng_i);
   }
 

@@ -53,7 +53,7 @@ TEST(LinearGenome, AverageTFBSRandomInitalisation) {
 
   double cum_avg_n_tfbs = 0;
 
-  const std::size_t REPETITIONS = 50000;
+  const std::size_t REPETITIONS = 1e5;
 
   for (std::size_t i = 0; i < REPETITIONS; i++) {
     LinearGenome genome;
