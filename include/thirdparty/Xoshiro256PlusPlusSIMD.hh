@@ -26,8 +26,16 @@ constexpr std::uint64_t DEFAULT_SEED = 1234567890ULL;
 
 class Xoshiro256PlusPlusSIMD {
  public:
+#ifdef __AVX512F__
+  static constexpr std::size_t N_SIMD_RANDS = 8;
+  using simd_type = Vec8uq;
+  using simd_double_type = Vec8d;
+#else
+  static constexpr std::size_t N_SIMD_RANDS = 4;
   using simd_type = Vec4uq;
   using simd_double_type = Vec4d;
+#endif
+
   using simd_state_type = std::array<simd_type, 4>;
 
   using serial_state_type = std::array<std::uint64_t, 4>;
@@ -39,7 +47,7 @@ class Xoshiro256PlusPlusSIMD {
 
   void long_jump() noexcept;
 
-  simd_double_type next4_doubles_simd() noexcept;
+  simd_double_type next_doubles_simd() noexcept;
 
   [[nodiscard]] static constexpr result_type min() noexcept;
 
@@ -52,7 +60,7 @@ class Xoshiro256PlusPlusSIMD {
   serial_state_type serial_state_;
 };
 
-static inline Xoshiro256PlusPlusSIMD::simd_type next4_internal_simd(
+static inline Xoshiro256PlusPlusSIMD::simd_type next_internal_simd(
     Xoshiro256PlusPlusSIMD::simd_state_type &simd_state) noexcept;
 static inline Xoshiro256PlusPlusSIMD::result_type next_internal_serial(
     Xoshiro256PlusPlusSIMD::serial_state_type &serial_state) noexcept;
@@ -109,12 +117,21 @@ Xoshiro256PlusPlusSIMD::operator()() noexcept {
 }
 
 inline void Xoshiro256PlusPlusSIMD::long_jump() noexcept {
+#ifdef __AVX512F__
+  const serial_state_type last_jump_offset = {
+    simd_state_[3][4],
+    simd_state_[3][5],
+    simd_state_[3][6],
+    simd_state_[3][7]
+  };
+#else
   const serial_state_type last_jump_offset = {
     simd_state_[3][0],
     simd_state_[3][1],
     simd_state_[3][2],
     simd_state_[3][3]
   };
+#endif
 
   // First jump serial state ahead from the latest jump point
   serial_state_ = ::long_jump(last_jump_offset);
@@ -124,52 +141,64 @@ inline void Xoshiro256PlusPlusSIMD::long_jump() noexcept {
 }
 
 inline void Xoshiro256PlusPlusSIMD::init_jumped_simd_state() noexcept {
-  std::array<serial_state_type, 4> serial_next4_state_;
-  serial_next4_state_[0] = ::long_jump(serial_state_);
-  serial_next4_state_[1] = ::long_jump(serial_next4_state_[0]);
-  serial_next4_state_[2] = ::long_jump(serial_next4_state_[1]);
-  serial_next4_state_[3] = ::long_jump(serial_next4_state_[2]);
-  // serial_next4_state_[4] = ::long_jump(serial_next4_state_[3]);
-  // serial_next4_state_[5] = ::long_jump(serial_next4_state_[4]);
-  // serial_next4_state_[6] = ::long_jump(serial_next4_state_[5]);
-  // serial_next4_state_[7] = ::long_jump(serial_next4_state_[6]);
+  std::array<serial_state_type, N_SIMD_RANDS> serial_next_state_;
 
+  serial_next_state_[0] = ::long_jump(serial_state_);
+  serial_next_state_[1] = ::long_jump(serial_next_state_[0]);
+  serial_next_state_[2] = ::long_jump(serial_next_state_[1]);
+  serial_next_state_[3] = ::long_jump(serial_next_state_[2]);
+#ifdef __AVX512F__
+  serial_next_state_[4] = ::long_jump(serial_next_state_[3]);
+  serial_next_state_[5] = ::long_jump(serial_next_state_[4]);
+  serial_next_state_[6] = ::long_jump(serial_next_state_[5]);
+  serial_next_state_[7] = ::long_jump(serial_next_state_[6]);
+#endif
+
+#ifdef __AVX512F__
   simd_state_ = {
-    simd_type(serial_next4_state_[0][0], serial_next4_state_[0][1],
-              serial_next4_state_[0][2], serial_next4_state_[0][3]
-              // serial_next4_state_[4][0], serial_next4_state_[4][1],
-              // serial_next4_state_[4][2], serial_next4_state_[4][3]
-              ),
-    simd_type(serial_next4_state_[1][0], serial_next4_state_[1][1],
-              serial_next4_state_[1][2], serial_next4_state_[1][3]
-              // serial_next4_state_[5][0], serial_next4_state_[5][1],
-              // serial_next4_state_[5][2], serial_next4_state_[5][3]
-              ),
-    simd_type(serial_next4_state_[2][0], serial_next4_state_[2][1],
-              serial_next4_state_[2][2], serial_next4_state_[2][3]
-              // serial_next4_state_[6][0], serial_next4_state_[6][1],
-              // serial_next4_state_[6][2], serial_next4_state_[6][3]
-              ),
-    simd_type(serial_next4_state_[3][0], serial_next4_state_[3][1],
-              serial_next4_state_[3][2], serial_next4_state_[3][3]
-              // serial_next4_state_[7][0], serial_next4_state_[7][1],
-              // serial_next4_state_[7][2], serial_next4_state_[7][3]
-              )
+    simd_type(serial_next_state_[0][0], serial_next_state_[0][1],
+              serial_next_state_[0][2], serial_next_state_[0][3],
+              serial_next_state_[4][0], serial_next_state_[4][1],
+              serial_next_state_[4][2], serial_next_state_[4][3]),
+    simd_type(serial_next_state_[1][0], serial_next_state_[1][1],
+              serial_next_state_[1][2], serial_next_state_[1][3],
+              serial_next_state_[5][0], serial_next_state_[5][1],
+              serial_next_state_[5][2], serial_next_state_[5][3]),
+    simd_type(serial_next_state_[2][0], serial_next_state_[2][1],
+              serial_next_state_[2][2], serial_next_state_[2][3],
+              serial_next_state_[6][0], serial_next_state_[6][1],
+              serial_next_state_[6][2], serial_next_state_[6][3]),
+    simd_type(serial_next_state_[3][0], serial_next_state_[3][1],
+              serial_next_state_[3][2], serial_next_state_[3][3],
+              serial_next_state_[7][0], serial_next_state_[7][1],
+              serial_next_state_[7][2], serial_next_state_[7][3])
   };
+#else
+  simd_state_ = {
+    simd_type(serial_next_state_[0][0], serial_next_state_[0][1],
+              serial_next_state_[0][2], serial_next_state_[0][3]),
+    simd_type(serial_next_state_[1][0], serial_next_state_[1][1],
+              serial_next_state_[1][2], serial_next_state_[1][3]),
+    simd_type(serial_next_state_[2][0], serial_next_state_[2][1],
+              serial_next_state_[2][2], serial_next_state_[2][3]),
+    simd_type(serial_next_state_[3][0], serial_next_state_[3][1],
+              serial_next_state_[3][2], serial_next_state_[3][3])
+  };
+#endif
 }
 
 const Xoshiro256PlusPlusSIMD::simd_type DOUBLE_MASK{std::uint64_t{0x3FF} << 52};
 const Xoshiro256PlusPlusSIMD::simd_double_type ONES{1.0};
 
 inline Xoshiro256PlusPlusSIMD::simd_double_type
-Xoshiro256PlusPlusSIMD::next4_doubles_simd() noexcept {
+Xoshiro256PlusPlusSIMD::next_doubles_simd() noexcept {
   union {
     simd_type result_packed_int;
     simd_double_type result_packed_double;
   };
-  const simd_type next4 = next4_internal_simd(simd_state_);
+  const simd_type next = next_internal_simd(simd_state_);
 
-  result_packed_int = (next4 >> 12) | DOUBLE_MASK;
+  result_packed_int = (next >> 12) | DOUBLE_MASK;
 
   return result_packed_double - ONES;
 }
@@ -184,7 +213,7 @@ Xoshiro256PlusPlusSIMD::max() noexcept {
   return std::numeric_limits<result_type>::max();
 }
 
-static inline Xoshiro256PlusPlusSIMD::simd_type next4_internal_simd(
+static inline Xoshiro256PlusPlusSIMD::simd_type next_internal_simd(
     Xoshiro256PlusPlusSIMD::simd_state_type &simd_state) noexcept {
   const auto result = rotl(simd_state[0] + simd_state[3], 23) + simd_state[0];
 

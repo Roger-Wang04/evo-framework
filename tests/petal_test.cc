@@ -414,10 +414,10 @@ TEST(PetalPhenotype, WienerProcessRNGs) {
   double mean2_sum = 0.0;
 
   for (std::size_t n = 0; n < N_RANDOMS / 8; n++) {
-    auto rands1 = simd_rng.next4_doubles_simd();
-    auto rands2 = simd_rng.next4_doubles_simd();
+    auto rands1 = simd_rng.next_doubles_simd();
+    auto rands2 = simd_rng.next_doubles_simd();
 
-    generate_wiener_random4(rands1, rands2, EXPECTED_STDEV);
+    generate_wiener_random(rands1, rands2, EXPECTED_STDEV);
 
     mean_sum += rands1[0] + rands1[1] + rands1[2] + rands1[3] +
         rands2[0] + rands2[1] + rands2[2] + rands2[3];

@@ -646,6 +646,9 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
 #endif
 }
 
+static constexpr std::size_t N_SIMD_RANDS =
+    Xoshiro256PlusPlusSIMD::N_SIMD_RANDS;
+
 void PetalPhenotype::generate_intracellular_random_numbers(
     const Parameters &params, rng::RNG &rng) {
   // Create random numbers for all mRNA and protein equations. We need two
@@ -653,23 +656,23 @@ void PetalPhenotype::generate_intracellular_random_numbers(
 
   // mRNA random numbers
   for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
-    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8;
-         n++, rn += 8) {
-      auto rands1 = rng.next4_doubles_simd();
-      auto rands2 = rng.next4_doubles_simd();
+    for (std::size_t n = 0, rn = 0;
+         n < 2 * params.n_dev_cells / (N_SIMD_RANDS * 2);
+         n++, rn += N_SIMD_RANDS * 2) {
+      auto rands1 = rng.next_doubles_simd();
+      auto rands2 = rng.next_doubles_simd();
 
       // This function overwrites the (uniformly distributed) rand variables
       // with the normally distributed random variables
-      generate_wiener_random4(rands1, rands2, sqrt_dt);
+      generate_wiener_random(rands1, rands2, sqrt_dt);
 
-      this->Ws_mrna[gene_i][rn] = rands1[0];
-      this->Ws_mrna[gene_i][rn + 1] = rands1[1];
-      this->Ws_mrna[gene_i][rn + 2] = rands1[2];
-      this->Ws_mrna[gene_i][rn + 3] = rands1[3];
-      this->Ws_mrna[gene_i][rn + 4] = rands2[0];
-      this->Ws_mrna[gene_i][rn + 5] = rands2[1];
-      this->Ws_mrna[gene_i][rn + 6] = rands2[2];
-      this->Ws_mrna[gene_i][rn + 7] = rands2[3];
+      for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
+        this->Ws_mrna[gene_i][rn + i] = rands1[i];
+      }
+
+      for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
+        this->Ws_mrna[gene_i][rn + N_SIMD_RANDS + i] = rands2[i];
+      }
     }
     // for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
     //   this->Ws_mrna[gene_i][n] = wiener_process(rng);
@@ -678,20 +681,21 @@ void PetalPhenotype::generate_intracellular_random_numbers(
 
   // Protein random numbers
   for (const auto gene_id : this->unique_gene_ids) {
-    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / 8;
-         n++, rn += 8) {
-      auto rands1 = rng.next4_doubles_simd();
-      auto rands2 = rng.next4_doubles_simd();
+    for (std::size_t n = 0, rn = 0;
+         n < 2 * params.n_dev_cells / (N_SIMD_RANDS * 2);
+         n++, rn += N_SIMD_RANDS * 2) {
+      auto rands1 = rng.next_doubles_simd();
+      auto rands2 = rng.next_doubles_simd();
 
-      generate_wiener_random4(rands1, rands2, sqrt_dt);
-      this->Ws_protein[gene_id][rn] = rands1[0];
-      this->Ws_protein[gene_id][rn + 1] = rands1[1];
-      this->Ws_protein[gene_id][rn + 2] = rands1[2];
-      this->Ws_protein[gene_id][rn + 3] = rands1[3];
-      this->Ws_protein[gene_id][rn + 4] = rands2[0];
-      this->Ws_protein[gene_id][rn + 5] = rands2[1];
-      this->Ws_protein[gene_id][rn + 6] = rands2[2];
-      this->Ws_protein[gene_id][rn + 7] = rands2[3];
+      generate_wiener_random(rands1, rands2, sqrt_dt);
+
+      for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
+        this->Ws_protein[gene_id][rn + i] = rands1[i];
+      }
+
+      for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
+        this->Ws_protein[gene_id][rn + N_SIMD_RANDS + i] = rands2[i];
+      }
     }
     // for (std::size_t n = 0; n < 2 * params.n_dev_cells; n++) {
     //   this->Ws_mrna[gene_id][n] = wiener_process(rng);

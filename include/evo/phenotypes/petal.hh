@@ -199,10 +199,9 @@ inline void from_json(const json &j, PetalPhenotype &petal) {
   j.at("bp").get_to(petal.bullseye_proportions);
 }
 
-constexpr double TWO_PI = 2.0 * M_PI;
-const Vec4d twopi(TWO_PI);
-const Vec4d one(1.0);
-const Vec4d minustwo(-2.0);
+const Xoshiro256PlusPlusSIMD::simd_double_type twopi(2.0 * M_PI);
+const Xoshiro256PlusPlusSIMD::simd_double_type one(1.0);
+const Xoshiro256PlusPlusSIMD::simd_double_type minustwo(-2.0);
 
 /**
  * @brief Use the Box–Muller transform to generate 8 normally distributed
@@ -216,7 +215,7 @@ const Vec4d minustwo(-2.0);
  * @param std Standard deviation of normal distribution (mean = 0 is assumed)
  */
 template<class T>
-inline void generate_wiener_random4(T &rands1, T &rands2, double std) {
+inline void generate_wiener_random(T &rands1, T &rands2, double std) {
   const T radius = std * sqrt(minustwo * log(rands1));
   const T theta = twopi * rands2;
   T costheta;
