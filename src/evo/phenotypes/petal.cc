@@ -33,6 +33,7 @@ static std::mutex morphologies_write_lock;
 static thread_local Xoshiro256PlusPlusSIMD::simd_double_type sqrt_dt_vec;
 
 void PetalPhenotype::pre_run(const Parameters &) {}
+
 void PetalPhenotype::pre_run_thread(const Parameters &params) {
   sqrt_dt_vec = std::sqrt(params.dt);
 }
@@ -91,6 +92,13 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
       0, params.n_morphologies - 1);
   std::size_t rand_idx = morph_dist(rng);
   this->set_morphology(rand_idx, params);
+
+  // Set fitness function
+  if (params.fitness_fixed_bullseye) {
+    this->fitness_func = &PetalPhenotype::fixed_bullseye_fitness;
+  } else {
+    this->fitness_func = &PetalPhenotype::flexible_bullseye_fitness;
+  }
 }
 
 void PetalPhenotype::determine_fitness(const Parameters &params,
@@ -122,9 +130,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params,
         this->determine_bullseye_targets(params);
       }
 
-      const auto &[det_fitness, cell_comp_factor] =
-          this->current_fitness(params);
-      running_fitness += det_fitness * cell_comp_factor;
+      running_fitness += this->current_fitness(params);
     }
   }
 
@@ -237,6 +243,13 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
 
   // Save the diffusing genes present in genome for diffusion
   this->get_diffusing_gene_ids(genotype, params);
+
+  // Set fitness function
+  if (params.fitness_fixed_bullseye) {
+    this->fitness_func = &PetalPhenotype::fixed_bullseye_fitness;
+  } else {
+    this->fitness_func = &PetalPhenotype::flexible_bullseye_fitness;
+  }
 }
 
 void PetalPhenotype::set_morphology(std::size_t id, const Parameters &params) {
@@ -262,19 +275,16 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   solver.factorize(this->morphology.diffusion_laplacians[0]);
 }
 
-[[nodiscard]] std::tuple<double, double> PetalPhenotype::current_fitness(
+[[nodiscard]] double PetalPhenotype::current_fitness(
+    const Parameters &params) const {
+  return (this->*fitness_func)(params);
+}
+
+[[nodiscard]] double PetalPhenotype::flexible_bullseye_fitness(
     const Parameters &params) const {
   double mae = 0.0;
-  // Set the target percentage (as a fraction) of purple and cream cells
-  const double min_frac_purple_target = 0.15 * params.n_dev_cells;
-  const double min_frac_cream_target = 0.15 * params.n_dev_cells;
-  // Concentrations threshold to count a cell as purple or cream
-  const double pigment_thresh = 100.0;
   // The target concentration of purple and cream cells
   const double expression_target = 200.0;
-  // Set the counters
-  std::size_t number_purple_cells = 0;
-  std::size_t number_cream_cells = 0;
 
   // For all cells calculate how far away they are from targets
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
@@ -298,39 +308,61 @@ void PetalPhenotype::configure_solver(Solver &solver) {
     const double diff_flavo = std::abs(flavo - flavo_target);
 
     mae += diff_antho + diff_flavo;
-    // count purple (but not cream) cells
-    if (antho > pigment_thresh && flavo < pigment_thresh) {
-      number_purple_cells++;
-    }
-    // count cream (but not purple) cells
-    if (antho < pigment_thresh && flavo > pigment_thresh) {
-      number_cream_cells++;
-    }
   }
   mae /= 2.0 * params.n_dev_cells;
 
-  // Calculate the cell composition penalty
-  double purple_penalty =
-      (number_purple_cells < min_frac_purple_target)
-          ? 1 - ((number_purple_cells - min_frac_purple_target) *
-                 (number_purple_cells - min_frac_purple_target) /
-                 ((min_frac_purple_target) * (min_frac_purple_target) + 1))
-          : 1;
-  double cream_penalty =
-      (number_cream_cells < min_frac_cream_target)
-          ? 1 - ((number_cream_cells - min_frac_cream_target) *
-                 (number_cream_cells - min_frac_cream_target) /
-                 ((min_frac_cream_target) * (min_frac_cream_target) + 1))
-          : 1;
+  double fitness = 100 * std::exp(-2e-2 * mae);
 
-  // The coefficient 0.0005 is chosen such that a fitness of 95 is achieved for
-  // a MSE of 100 (i.e. an on average 10 concentration deviation from the
-  // target, which is a 5% deviation from the target concentration of 200)
-  // return {100.0 / (1 + 0.0005 * mse), cream_penalty * purple_penalty};
+  return fitness;
+}
+
+[[nodiscard]] double PetalPhenotype::fixed_bullseye_fitness(
+    const Parameters &params) const {
+  // Fixed bullseye dimensions
+  static const double f_r = 0.94 * params.c_x;
+  static const double r_x = f_r * 1.08;
+  static const double r_y = f_r * 1;
+  static const double h = params.e_x;
+  static const double k = params.e_y + params.e_r / 3.575;
+
+  double mae = 0.0;
+  // The target concentration of purple and cream cells
+  const double expression_target = 200.0;
+
+  // For all cells calculate how far away they are from targets
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+#ifdef USE_PIGMENT
+    // Select for pigment states when pigments are enabled
+    const auto antho = this->antho_pigments[n];
+    const auto flavo = this->flavo_pigments[n];
+#else
+    // Otherwise select for protein expression states
+    const auto antho = this->protein_states[PRIG_GENE_TYPE][n];
+    const auto flavo = this->protein_states[DIG_GENE_TYPE][n];
+#endif
+
+    const auto &cell = this->morphology.cells[n];
+    const double source_dist =
+        (cell.x - h) * (cell.x - h) / (r_x * r_x) +
+        (cell.y - k) * (cell.y - k) / (r_y * r_y);
+
+    const double antho_intensity = 1.0 ? source_dist <= 1.0 : 0.0;
+    const double flavo_intensity = 1.0 - antho_intensity;
+
+    const double antho_target = antho_intensity * expression_target;
+    const double flavo_target = flavo_intensity * expression_target;
+
+    // calculate the squared error
+    const double diff_antho = std::abs(antho - antho_target);
+    const double diff_flavo = std::abs(flavo - flavo_target);
+
+    mae += diff_antho + diff_flavo;
+  }
+  mae /= 2.0 * params.n_dev_cells;
 
   double fitness = 100 * std::exp(-2e-2 * mae);
 
-  return {fitness, cream_penalty * purple_penalty};
+  return fitness;
 }
 
 void PetalPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
@@ -832,44 +864,15 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
     std::size_t gene_i, std::size_t n, std::size_t tfbs_offset) const {
   const std::size_t gene_n_tfbs = this->genes_n_tfbs[gene_i];
 
-  if (gene_n_tfbs == 0) {
-    // Gene has no TFBSs, no transcriptional activity - early exit
-    return 0.0;
-  }
-
   // Get mRNA transcription rates based on protein concentrations in the
   // current timestep.
   //
   // Calculate the gene's transcriptional activity by integrating the
   // concentrations of proteins for which it has TFBS(s)
-  const double transcr = [&]() {
-    if (gene_n_tfbs == 1) {
-      // Single TFBS, cannot unroll loop
-      return this->get_tfbs_activity(tfbs_offset, n);
-    } else {
-      // Unroll TFBS integration loop when a gene has >= 2 TFBSs
-      // NOTE: integer division here, we deal with the potential residuals after
-      // the unrolled loop
-      const std::size_t half_n_tfbs = gene_n_tfbs / 2;
-      const std::size_t tfbs_until_unroll = tfbs_offset + half_n_tfbs;
-
-      double tr = 0.0;
-
-      for (std::size_t j = tfbs_offset, jn = tfbs_offset;
-           j < tfbs_until_unroll; j++, jn += 2) {
-        tr +=
-            this->get_tfbs_activity(jn, n) + this->get_tfbs_activity(jn + 1, n);
-      }
-
-      // Add residuals
-      const std::size_t remainder_n_tfbs = gene_n_tfbs & 1;
-      for (std::size_t j = 0; j < remainder_n_tfbs; j++) {
-        tr += this->get_tfbs_activity(tfbs_offset + half_n_tfbs * 2 + j, n);
-      }
-
-      return tr;
-    }
-  }();
+  double transcr = 0.0;
+  for (std::size_t j = tfbs_offset; j < tfbs_offset + gene_n_tfbs; j++) {
+    transcr += this->get_tfbs_activity(j, n);
+  }
 
   if (transcr > 0.0) {
     const double trscr2 = transcr * transcr;
@@ -1067,14 +1070,18 @@ void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype,
 #endif
 
     for (const auto &tfbs : gene.tfbss) {
+      std::size_t tfbs_type;
+
       if (is_signalling_gene_type(tfbs.gene_id, params)) {
         // This will make sure transcription uses the summed concentrations from
         // neighbouring cells for signalling genes
         const std::size_t signal_idx = tfbs.gene_id - params.n_diff_gene_types;
-        this->tfbs_types.push_back(params.n_gene_types + signal_idx);
+        tfbs_type = params.n_gene_types + signal_idx;
       } else {
-        this->tfbs_types.push_back(tfbs.gene_id);
+        tfbs_type = tfbs.gene_id;
       }
+
+      this->tfbs_types.push_back(tfbs_type);
       this->tfbs_weights.push_back(tfbs.weight);
       this->tfbs_binding_affinities2.push_back(tfbs.binding_affinity2);
     }

@@ -349,7 +349,7 @@ def make_plots(run_name):
         ancestor_agents, ancestry)
 
     # Bullseye size plot
-    bullseye_size_evolution(gens, ancestry, ancestor_agents)
+    bullseye_size_plot(gens, ancestry, ancestor_agents)
     plt.savefig(figures_path / "bullseye_size_evolution.png", dpi=300)
 
     # Conserved interactions plot

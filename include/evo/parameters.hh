@@ -16,6 +16,7 @@ struct Parameters {
   // Development parameters
   std::size_t n_dev_steps;
   std::size_t fitness_n_dev_steps;
+  bool fitness_fixed_bullseye;
   std::size_t n_dev_cells;
   double diffusion_coeff;
   double protein_decay;
@@ -100,6 +101,7 @@ inline Parameters::Parameters() {
   // Development parameters
   this->n_dev_steps = 700;
   this->fitness_n_dev_steps = 200;
+  this->fitness_fixed_bullseye = false;
   this->n_dev_cells = 320;
   this->diffusion_coeff = 5.0;
   this->protein_decay = 0.2;
@@ -118,7 +120,7 @@ inline Parameters::Parameters() {
   }
   this->constitutive_gene_type = 0; // 0 is the morphogen gene
   this->constitutive_gene_conc = 600.0;
-  this->use_housekeeping_gene = true;
+  this->use_housekeeping_gene = false;
   this->housekeeping_gene_type = 11;
   this->housekeeping_gene_initial_conc = 200.0;
 
@@ -200,6 +202,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
 
   n_dev_steps,
   fitness_n_dev_steps,
+  fitness_fixed_bullseye,
   n_dev_cells,
   diffusion_coeff,
   protein_decay,
