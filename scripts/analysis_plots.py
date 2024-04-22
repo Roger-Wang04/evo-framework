@@ -217,7 +217,7 @@ def interaction_divergence_plot(ancestor_agents, ancestry):
     return fig, ax
 
 
-def bullseye_size_plot(gens, ancestor_agents):
+def bullseye_size_plot(gens, ancestry, ancestor_agents):
     fig, ax = plt.subplots(dpi=300)
 
     rys = []
@@ -225,7 +225,7 @@ def bullseye_size_plot(gens, ancestor_agents):
     for agent in ancestor_agents:
         rys.append(agent["phenotype"]["bp"][1])
 
-    ax.plot(gens, rys, marker='o')
+    ax.plot(list(reversed(ancestry.keys())), rys, marker='o')
 
     ax.set_ylabel("$r_y$")
     ax.set_xlabel("Generation")
@@ -349,7 +349,7 @@ def make_plots(run_name):
         ancestor_agents, ancestry)
 
     # Bullseye size plot
-    bullseye_size_plot(gens, ancestor_agents)
+    bullseye_size_evolution(gens, ancestry, ancestor_agents)
     plt.savefig(figures_path / "bullseye_size_evolution.png", dpi=300)
 
     # Conserved interactions plot
