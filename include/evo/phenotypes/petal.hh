@@ -20,7 +20,7 @@
 
 // Comment/uncomment this preprocessor define to disable/enable stochastic
 // gene expression, respectively
-#define USE_STOCHASTIC_DIFF
+// #define USE_STOCHASTIC_DIFF
 
 class PetalPhenotype {
  public:
