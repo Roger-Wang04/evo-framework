@@ -45,7 +45,6 @@ struct Parameters {
 
   // Integration
   double dt;
-  double sqrt_dt;
 
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
@@ -137,7 +136,6 @@ inline Parameters::Parameters() {
 
   // Integration
   this->dt = 0.2;
-  this->sqrt_dt = std::sqrt(this->dt);
 
   this->n_gene_types = 12;
   this->n_diff_gene_types = 3;
@@ -218,7 +216,6 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
   housekeeping_gene_initial_conc,
 
   dt,
-  sqrt_dt,
 
   n_gene_types,
   n_diff_gene_types,

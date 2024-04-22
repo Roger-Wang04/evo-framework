@@ -30,8 +30,12 @@ static std::unordered_map<std::size_t, Morphology> morphologies;
  */
 static std::mutex morphologies_write_lock;
 
+static thread_local Xoshiro256PlusPlusSIMD::simd_double_type sqrt_dt_vec;
+
 void PetalPhenotype::pre_run(const Parameters &) {}
-void PetalPhenotype::pre_run_thread(const Parameters &) {}
+void PetalPhenotype::pre_run_thread(const Parameters &params) {
+  sqrt_dt_vec = std::sqrt(params.dt);
+}
 
 PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                                const Parameters &params, rng::RNG &rng)
@@ -222,6 +226,10 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
                                        std::vector<double>(n_dev_cells, 0.0));
   this->G2_proteins = CellsConcentrations(
       params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+  this->Ws_mrna = std::vector<std::vector<double>>(
+      genotype.n_genes, std::vector<double>(params.n_dev_cells * 2, 0.0)),
+  this->Ws_protein = std::vector<std::vector<double>>(
+      params.n_gene_types, std::vector<double>(params.n_dev_cells * 2, 0.0));
 #endif
 
   // Map all genes and TFBSs to lists contiguous in memory
@@ -651,7 +659,7 @@ void PetalPhenotype::generate_intracellular_random_numbers(
 
       // This function overwrites the (uniformly distributed) rand variables
       // with the normally distributed random variables
-      generate_wiener_random(rands1, rands2, params.sqrt_dt);
+      generate_wiener_random(rands1, rands2, sqrt_dt_vec);
 
       for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
         this->Ws_mrna[gene_i][rn + i] = rands1[i];
@@ -671,7 +679,7 @@ void PetalPhenotype::generate_intracellular_random_numbers(
       auto rands1 = rng.next_doubles_simd();
       auto rands2 = rng.next_doubles_simd();
 
-      generate_wiener_random(rands1, rands2, params.sqrt_dt);
+      generate_wiener_random(rands1, rands2, sqrt_dt_vec);
 
       for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
         this->Ws_protein[gene_id][rn + i] = rands1[i];
@@ -812,9 +820,9 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
   // is, signal state sums are appended to the end of the `protein_states_k`
   // vector. This saves us from having to branch in this hot piece of code.
   const std::size_t tfbs_type = this->tfbs_types[tfbs_offset];
-  const double from_protein_conc = this->protein_states_k[tfbs_type][n];
   const double weight = this->tfbs_weights[tfbs_offset];
   const double binding_affinity2 = this->tfbs_binding_affinities2[tfbs_offset];
+  const double from_protein_conc = this->protein_states_k[tfbs_type][n];
   const double from_protein_conc2 = from_protein_conc * from_protein_conc;
 
   return weight * math::hill(from_protein_conc2, binding_affinity2);
@@ -834,7 +842,7 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
   //
   // Calculate the gene's transcriptional activity by integrating the
   // concentrations of proteins for which it has TFBS(s)
-  double transcr = [&]() {
+  const double transcr = [&]() {
     if (gene_n_tfbs == 1) {
       // Single TFBS, cannot unroll loop
       return this->get_tfbs_activity(tfbs_offset, n);
@@ -842,7 +850,8 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
       // Unroll TFBS integration loop when a gene has >= 2 TFBSs
       // NOTE: integer division here, we deal with the potential residuals after
       // the unrolled loop
-      std::size_t tfbs_until_unroll = (tfbs_offset + gene_n_tfbs) / 2;
+      const std::size_t half_n_tfbs = gene_n_tfbs / 2;
+      const std::size_t tfbs_until_unroll = tfbs_offset + half_n_tfbs;
 
       double tr = 0.0;
 
@@ -853,8 +862,9 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
       }
 
       // Add residuals
-      for (std::size_t j = 0; j < ((tfbs_offset + gene_n_tfbs) & 1); j++) {
-        tr += this->get_tfbs_activity(tfbs_until_unroll * 2 + j, n);
+      const std::size_t remainder_n_tfbs = gene_n_tfbs & 1;
+      for (std::size_t j = 0; j < remainder_n_tfbs; j++) {
+        tr += this->get_tfbs_activity(tfbs_offset + half_n_tfbs * 2 + j, n);
       }
 
       return tr;

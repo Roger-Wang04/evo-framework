@@ -216,11 +216,11 @@ const Xoshiro256PlusPlusSIMD::simd_double_type minustwo(-2.0);
  * @param std Standard deviation of normal distribution (mean = 0 is assumed)
  */
 template<class T>
-inline void generate_wiener_random(T &rands1, T &rands2, double std) {
+inline void generate_wiener_random(T &rands1, T &rands2, const T std) {
   const T radius = std * sqrt(minustwo * log(rands1));
   const T theta = twopi * rands2;
   T costheta;
-  T sintheta = sincos(&costheta, theta);
+  const T sintheta = sincos(&costheta, theta);
 
   rands1 = radius * costheta;
   rands2 = radius * sintheta;

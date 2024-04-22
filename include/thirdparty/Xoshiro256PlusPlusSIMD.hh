@@ -43,7 +43,7 @@ class Xoshiro256PlusPlusSIMD {
 
   [[nodiscard]] explicit Xoshiro256PlusPlusSIMD(std::uint64_t seed = DEFAULT_SEED) noexcept;
 
-  constexpr result_type operator()() noexcept;
+  result_type operator()() noexcept;
 
   void long_jump() noexcept;
 
@@ -111,7 +111,7 @@ inline Xoshiro256PlusPlusSIMD::Xoshiro256PlusPlusSIMD(
   init_jumped_simd_state();
 }
 
-inline constexpr Xoshiro256PlusPlusSIMD::result_type
+inline Xoshiro256PlusPlusSIMD::result_type
 Xoshiro256PlusPlusSIMD::operator()() noexcept {
   return next_internal_serial(serial_state_);
 }

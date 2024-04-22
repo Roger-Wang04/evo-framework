@@ -104,10 +104,11 @@ void develop_analysis(int argc, char *argv[]) {
 
   Serializer run_dir_serializer = Serializer(*cli_args.run_dir);
 
+  Parameters params = load_parameters(run_dir_serializer, cli_args);
+  Phenotype::pre_run(params);
+
   Agent<Genotype, PetalPhenotype> agent =
       load_agent<Genotype, Phenotype>(run_dir_serializer, cli_args);
-
-  Parameters params = load_parameters(run_dir_serializer, cli_args);
 
   // Set up thread pool and RNGs
   std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
@@ -160,7 +161,12 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
       samples.push_back({i, phenotype.json_verbose()});
     }
 
+#ifdef USE_STOCHASTIC_DIFF
+    phenotype.intracellular_dynamics_stoch(params, thread_rng);
+#else
     phenotype.intracellular_dynamics(params);
+#endif
+
     phenotype.diffusion(params, b, solver);
   }
 

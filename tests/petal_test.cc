@@ -407,6 +407,7 @@ TEST(PetalPhenotype, WienerProcessRNGs) {
 
   constexpr double EXPECTED_MEAN = 0.0;
   constexpr double EXPECTED_STDEV = 1.0;
+  const Xoshiro256PlusPlusSIMD::simd_double_type EXPECTED_STDEV_VEC = 1.0;
 
   constexpr std::size_t N_RANDOMS = 2 << 24;  // 2^24
 
@@ -417,7 +418,7 @@ TEST(PetalPhenotype, WienerProcessRNGs) {
     auto rands1 = simd_rng.next_doubles_simd();
     auto rands2 = simd_rng.next_doubles_simd();
 
-    generate_wiener_random(rands1, rands2, EXPECTED_STDEV);
+    generate_wiener_random(rands1, rands2, EXPECTED_STDEV_VEC);
 
     mean_sum += rands1[0] + rands1[1] + rands1[2] + rands1[3] +
         rands2[0] + rands2[1] + rands2[2] + rands2[3];

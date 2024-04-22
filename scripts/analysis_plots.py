@@ -334,7 +334,7 @@ def make_plots(run_name):
 
     # Conserved interactions plot
     conserved_interactions_plot(gens, n_conserved, ancestry, ancestor_agents)
-    plt.savefig(figures_path / f"genome_evolution.png", dpi=300)
+    plt.savefig(figures_path / "conserved_interactions_evolution.png", dpi=300)
 
     # Interaction divergence plot
     interaction_divergence_plot(ancestor_agents, ancestry)
