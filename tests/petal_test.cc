@@ -305,6 +305,8 @@ TEST(PetalPhenotype, HousekeepingAndConstitutiveGene) {
   Parameters params;
   disable_dimers(params);
 
+  params.use_housekeeping_gene = true;
+
   constexpr std::size_t HOUSEKEEPING_ID = 11;
   params.housekeeping_gene_type = HOUSEKEEPING_ID;
 
