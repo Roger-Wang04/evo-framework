@@ -26,22 +26,15 @@ constexpr std::uint64_t DEFAULT_SEED = 1234567890ULL;
 
 class Xoshiro256PlusPlusSIMD {
  public:
-#ifdef __AVX512F__
-  static constexpr std::size_t N_SIMD_RANDS = 8;
-  using simd_type = Vec8uq;
-  using simd_double_type = Vec8d;
-#else
   static constexpr std::size_t N_SIMD_RANDS = 4;
   using simd_type = Vec4uq;
   using simd_double_type = Vec4d;
-#endif
 
   using simd_state_type = std::array<simd_type, 4>;
-
   using serial_state_type = std::array<std::uint64_t, 4>;
   using result_type = std::uint64_t;
 
-  [[nodiscard]] explicit Xoshiro256PlusPlusSIMD(std::uint64_t seed = DEFAULT_SEED) noexcept;
+  explicit Xoshiro256PlusPlusSIMD(std::uint64_t seed = DEFAULT_SEED) noexcept;
 
   result_type operator()() noexcept;
 
@@ -49,9 +42,13 @@ class Xoshiro256PlusPlusSIMD {
 
   simd_double_type next_doubles_simd() noexcept;
 
-  [[nodiscard]] static constexpr result_type min() noexcept;
+  static constexpr result_type min() noexcept {
+    return std::numeric_limits<result_type>::lowest();
+  }
 
-  [[nodiscard]] static constexpr result_type max() noexcept;
+  static constexpr result_type max() noexcept {
+    return std::numeric_limits<result_type>::max();
+  }
 
  private:
   void init_jumped_simd_state() noexcept;
@@ -103,10 +100,9 @@ inline Xoshiro256PlusPlusSIMD::Xoshiro256PlusPlusSIMD(
     const std::uint64_t seed) noexcept {
   SplitMix64 split_mix(seed);
 
-  serial_state_[0] = split_mix.next();
-  serial_state_[1] = split_mix.next();
-  serial_state_[2] = split_mix.next();
-  serial_state_[3] = split_mix.next();
+  for (std::size_t i = 0; i < serial_state_.size(); ++i) {
+    serial_state_[i] = split_mix.next();
+  }
 
   init_jumped_simd_state();
 }
@@ -117,21 +113,12 @@ Xoshiro256PlusPlusSIMD::operator()() noexcept {
 }
 
 inline void Xoshiro256PlusPlusSIMD::long_jump() noexcept {
-#ifdef __AVX512F__
-  const serial_state_type last_jump_offset = {
-    simd_state_[3][4],
-    simd_state_[3][5],
-    simd_state_[3][6],
-    simd_state_[3][7]
-  };
-#else
   const serial_state_type last_jump_offset = {
     simd_state_[3][0],
     simd_state_[3][1],
     simd_state_[3][2],
     simd_state_[3][3]
   };
-#endif
 
   // First jump serial state ahead from the latest jump point
   serial_state_ = ::long_jump(last_jump_offset);
@@ -147,44 +134,11 @@ inline void Xoshiro256PlusPlusSIMD::init_jumped_simd_state() noexcept {
   serial_next_state_[1] = ::long_jump(serial_next_state_[0]);
   serial_next_state_[2] = ::long_jump(serial_next_state_[1]);
   serial_next_state_[3] = ::long_jump(serial_next_state_[2]);
-#ifdef __AVX512F__
-  serial_next_state_[4] = ::long_jump(serial_next_state_[3]);
-  serial_next_state_[5] = ::long_jump(serial_next_state_[4]);
-  serial_next_state_[6] = ::long_jump(serial_next_state_[5]);
-  serial_next_state_[7] = ::long_jump(serial_next_state_[6]);
-#endif
 
-#ifdef __AVX512F__
-  simd_state_ = {
-    simd_type(serial_next_state_[0][0], serial_next_state_[0][1],
-              serial_next_state_[0][2], serial_next_state_[0][3],
-              serial_next_state_[4][0], serial_next_state_[4][1],
-              serial_next_state_[4][2], serial_next_state_[4][3]),
-    simd_type(serial_next_state_[1][0], serial_next_state_[1][1],
-              serial_next_state_[1][2], serial_next_state_[1][3],
-              serial_next_state_[5][0], serial_next_state_[5][1],
-              serial_next_state_[5][2], serial_next_state_[5][3]),
-    simd_type(serial_next_state_[2][0], serial_next_state_[2][1],
-              serial_next_state_[2][2], serial_next_state_[2][3],
-              serial_next_state_[6][0], serial_next_state_[6][1],
-              serial_next_state_[6][2], serial_next_state_[6][3]),
-    simd_type(serial_next_state_[3][0], serial_next_state_[3][1],
-              serial_next_state_[3][2], serial_next_state_[3][3],
-              serial_next_state_[7][0], serial_next_state_[7][1],
-              serial_next_state_[7][2], serial_next_state_[7][3])
-  };
-#else
-  simd_state_ = {
-    simd_type(serial_next_state_[0][0], serial_next_state_[0][1],
-              serial_next_state_[0][2], serial_next_state_[0][3]),
-    simd_type(serial_next_state_[1][0], serial_next_state_[1][1],
-              serial_next_state_[1][2], serial_next_state_[1][3]),
-    simd_type(serial_next_state_[2][0], serial_next_state_[2][1],
-              serial_next_state_[2][2], serial_next_state_[2][3]),
-    simd_type(serial_next_state_[3][0], serial_next_state_[3][1],
-              serial_next_state_[3][2], serial_next_state_[3][3])
-  };
-#endif
+  for (std::size_t i = 0; i < simd_state_.size(); ++i) {
+    simd_state_[i] = simd_type(serial_next_state_[i][0],
+        serial_next_state_[i][1], serial_next_state_[i][2], serial_next_state_[i][3]);
+  }
 }
 
 const Xoshiro256PlusPlusSIMD::simd_type DOUBLE_MASK{std::uint64_t{0x3FF} << 52};
@@ -206,16 +160,6 @@ Xoshiro256PlusPlusSIMD::next_doubles_simd() noexcept {
   // random number for the Box-Muller transform, we subtract by just slightly
   // below one such that we can't sample zero
   return result_packed_double - (ONES - 9e-15);
-}
-
-inline constexpr Xoshiro256PlusPlusSIMD::result_type
-Xoshiro256PlusPlusSIMD::min() noexcept {
-  return std::numeric_limits<result_type>::lowest();
-}
-
-inline constexpr Xoshiro256PlusPlusSIMD::result_type
-Xoshiro256PlusPlusSIMD::max() noexcept {
-  return std::numeric_limits<result_type>::max();
 }
 
 static inline Xoshiro256PlusPlusSIMD::simd_type next_internal_simd(

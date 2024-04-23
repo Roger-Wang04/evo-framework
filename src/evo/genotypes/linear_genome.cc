@@ -46,7 +46,7 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
   const std::size_t max_tfbs = 2 * params.n_avg_initial_tfbs - 1;
   std::uniform_int_distribution<std::size_t> n_tfbs_dist(1, max_tfbs);
 
-  for (const auto &gene_id : gene_ids_order) {
+  for (const auto gene_id : gene_ids_order) {
     Gene new_gene(gene_id, params);
     this->gene_id_counts[gene_id]++;
 

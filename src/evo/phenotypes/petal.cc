@@ -352,7 +352,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
     const double antho_target = antho_intensity * expression_target;
     const double flavo_target = flavo_intensity * expression_target;
 
-    // calculate the squared error
+    // calculate the absolute error
     const double diff_antho = std::abs(antho - antho_target);
     const double diff_flavo = std::abs(flavo - flavo_target);
 
@@ -1108,7 +1108,7 @@ void PetalPhenotype::get_diffusing_gene_ids(const Genotype &genome,
 void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
   // Sets the centre of the ellipse
   const double h = params.e_x;
-  const double k = params.e_y + params.e_r / 3.575;
+  const double k = params.e_y;
 
   // Finds the major and minor axis of the ellipse using top-most, left-most and
   // right-most purple cells
@@ -1132,17 +1132,13 @@ void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
 std::tuple<double, double> PetalPhenotype::determine_ellipse(
     const Parameters &params) const {
   // Threshold above which we count the cell as purple
-  const double antho_threshold = 100.0;
+  static const double antho_threshold = 100.0;
 
-  const double min_bullseye_padding = 5.0;
+  // Minimum and maximum bullseye dimensions
+  static const double max_bullseye_radius = 78.24 - 2*5.0;
+  static const double min_bullseye_radius = params.e_r + 8.0;
 
-  // Get the top-most, right-most and left-most purple cells' coordinates
-  // The defaults have been set to have a minimal bullseye
-  double top_cell_y = 35.0 + min_bullseye_padding;
-  double left_cell_x = 20.0;
-  double right_cell_x = 60.0;
-  double left_cell_y = 30.72;
-  double right_cell_y = 30.72;
+  double bullseye_radius = min_bullseye_radius;
 
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     const auto &cell = this->morphology.cells[n];
@@ -1156,64 +1152,22 @@ std::tuple<double, double> PetalPhenotype::determine_ellipse(
 #endif
 
     if (p_antho > antho_threshold) {
-      // Check if top-most central purple cell (within central 20% of the petal
-      // width, determined by 8 below)
-      if ((cell.y > top_cell_y) && std::abs(cell.x - 40) < 8.0) {
-        top_cell_y = cell.y;
-      } else if (cell.y < top_cell_y) {  // Make sure the ellipse can be fitted
-        if (cell.x < left_cell_x) {      // Check if left-most purple cell
-          left_cell_x = cell.x;
-          left_cell_y = cell.y;
-        } else if (cell.x > right_cell_x) {  // Check if right-most purple cell
-          right_cell_x = cell.x;
-          right_cell_y = cell.y;
-        }
+      const double x_dist = params.e_x - cell.x;
+      const double y_dist = params.e_y - cell.y;
+
+      const double cell_distance = std::sqrt(x_dist * x_dist + y_dist * y_dist);
+
+      if (cell_distance > bullseye_radius) {
+        bullseye_radius = cell_distance;
       }
     }
   }
 
-  // get the x (h) and y (k) coordinates of the centre of the ellipse to be
-  // fitted
-  const double h = params.e_x;
-  const double k = params.e_y + params.e_r / 3.575;
+  bullseye_radius = std::min(max_bullseye_radius, bullseye_radius);
 
-  // get the r_y axis radius
-  const double max_bullseye_height = 78.24 - 3.0 * min_bullseye_padding;
-  const double r_y = std::min(top_cell_y - k, max_bullseye_height);
-  const double r_y2 = r_y * r_y;
-
-  // calculate the ellipse fitted through right-most point
-  const double delta_right_x_h = right_cell_x - h;
-  const double delta_right_y_k = right_cell_y - k;
-  const double numerator_rx_right = delta_right_x_h * delta_right_x_h * r_y2;
-  const double denominator_rx_right = r_y2 - delta_right_y_k * delta_right_y_k;
-  const double r_x_right = std::sqrt(numerator_rx_right / denominator_rx_right);
-
-  // calculate the ellipse fitted through left-most point
-  const double numerator_rx_left = (left_cell_x - h) * (left_cell_x - h) * r_y2;
-  const double denominator_rx_left =
-      r_y2 - (left_cell_y - k) * (left_cell_y - k);
-  const double r_x_left = std::sqrt(numerator_rx_left / denominator_rx_left);
-
-  // calculate the r_x axis radius
-  double r_x = (r_x_right + r_x_left) / 2;
-  const double r_x2 = r_x * r_x;
-
-  // Check if the ellipse passes the edges of the petal
-  // Coordinates taken by looking at the plotted petal
-  const double x_edge_petal = 6.22;
-  const double y_edge_petal = 18.56;
-  const double edge_point_dist =
-      (x_edge_petal - h) * (x_edge_petal - h) / r_x2 +
-      (y_edge_petal - k) * (y_edge_petal - k) / r_y2;
-
-  // if the edge point lies beyond the ellipse, use it to calculate r_x
-  if (edge_point_dist > 1) {
-    const double numerator_rx = (x_edge_petal - h) * (x_edge_petal - h) * r_y2;
-    const double denominator_rx =
-        r_y2 - (y_edge_petal - k) * (y_edge_petal - k);
-    r_x = std::sqrt(numerator_rx / denominator_rx);
-  }
+  // Give the ellipse a slightly wider x radius to be bullseye-like
+  const double r_x = 1.02 * bullseye_radius;
+  const double r_y = bullseye_radius;
 
   return {r_x, r_y};
 }
