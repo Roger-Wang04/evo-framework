@@ -172,7 +172,7 @@ inline Parameters::Parameters() {
   this->prob_tfbs_deletion = 0.0015;
   this->prob_tfbs_type_change = 0.0004;
   this->prob_tfbs_binding_aff_change = 0.004;
-  this->prob_tfbs_innovation = 0.0002 * 80.0;
+  this->prob_tfbs_innovation = 0.0004 * 80.0;
 
   // Mutation std
   this->std_gene_max_expr = 5.0;

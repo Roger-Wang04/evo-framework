@@ -11,11 +11,11 @@ template <class G, class P>
   requires gpm::GPM<G, P>
 class Population {
  public:
-  std::size_t generation;
+  std::size_t generation{0};
   std::vector<Agent<G, P>> new_agents;
   std::vector<Agent<G, P>> agents;
 
-  std::int64_t largest_id;
+  std::int64_t largest_id{-1};
 
   Population() {}
   Population(const Parameters &params, std::size_t n_threads, std::size_t seed);

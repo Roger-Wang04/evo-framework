@@ -56,10 +56,10 @@ template <class G, class P>
 void Population<G, P>::selection(const Parameters &params) {
   // Sum of all agent's fitness, to be used in proportional selection
   const double sum_fitness =
-    std::accumulate(this->agents.begin(), this->agents.end(), 0.0,
-                    [](double acc, const Agent<G, P> &agent) {
-                      return acc + agent.phenotype.fitness;
-                    });
+      std::accumulate(this->agents.begin(), this->agents.end(), 0.0,
+                      [](double acc, const Agent<G, P> &agent) {
+                        return acc + agent.phenotype.fitness;
+                      });
 
   // Proportional selection
   for (std::size_t i = 0; i < params.pop_size; i++) {

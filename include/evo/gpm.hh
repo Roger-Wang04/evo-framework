@@ -129,8 +129,8 @@ concept GPM = EvolvableGenotype<G> && Phenotype<P, G>;
 template <class G>
 concept PrunableGenotype = requires(G genotype, const typename G::Prune &prune) {
   /**
-   * @brief A prune usually describes a deleterious mutation that would reduce
-   * the genotype's size.
+   * @brief A prune usually describes a mutation that would reduce the
+   * genotype's size.
    */
   typename G::Prune;
 

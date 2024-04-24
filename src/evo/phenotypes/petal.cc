@@ -311,7 +311,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   }
   mae /= 2.0 * params.n_dev_cells;
 
-  double fitness = 100 * std::exp(-2e-2 * mae);
+  const double fitness = 100 * std::exp(-5e-2 * mae);
 
   return fitness;
 }
@@ -360,7 +360,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   }
   mae /= 2.0 * params.n_dev_cells;
 
-  double fitness = 100 * std::exp(-2e-2 * mae);
+  const double fitness = 100 * std::exp(-5e-2 * mae);
 
   return fitness;
 }
