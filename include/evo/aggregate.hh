@@ -4,7 +4,7 @@
 #include <vector>
 
 template <class T>
-concept arithmetic = std::integral<T> or std::floating_point<T>;
+concept arithmetic = std::integral<T> || std::floating_point<T>;
 
 template <arithmetic T>
 struct Aggregate {
@@ -24,8 +24,8 @@ Aggregate<T>::Aggregate(const std::vector<T> &data) {
   this->min = std::numeric_limits<T>::max();
   this->max = std::numeric_limits<T>::min();
 
-  T sum{};
-  T sum2{};
+  T sum(0);
+  T sum2(0);
 
   for (std::size_t i = 0; i < data.size(); i++) {
     const auto &d = data[i];

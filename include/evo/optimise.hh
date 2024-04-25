@@ -9,8 +9,8 @@ int sign(const T val) {
   return (T(0) < val) - (val < T(0));
 }
 
-const double sqrt_eps = std::sqrt(2.2e-16);
-const double golden_mean = 0.5 * (3.0 - std::sqrt(5.0));
+const double SQRT_EPS = std::sqrt(2.2e-16);
+const double GOLDEN_MEAN = 0.5 * (3.0 - std::sqrt(5.0));
 
 /**
  * @brief Implementation of Brent's algorithm to perform bounded minimization.
@@ -31,7 +31,7 @@ inline T minimise_scalar_bounded(std::function<T(T)> fun, double x1_bound,
                                  std::size_t max_iter = 100) {
   double a = x1_bound;
   double b = x2_bound;
-  double fulc = a + golden_mean * (b - a);
+  double fulc = a + GOLDEN_MEAN * (b - a);
   double nfc = fulc;
   double xf = fulc;
   double rat = 0.0;
@@ -45,7 +45,7 @@ inline T minimise_scalar_bounded(std::function<T(T)> fun, double x1_bound,
   double ffulc = fx;
   double fnfc = fx;
   double xm = 0.5 * (a + b);
-  double tol1 = sqrt_eps * std::abs(xf) + xatol / 3.0;
+  double tol1 = SQRT_EPS * std::abs(xf) + xatol / 3.0;
   double tol2 = 2.0 * tol1;
 
   while (std::abs(xf - xm) > (tol2 - 0.5 * (b - a))) {
@@ -87,7 +87,7 @@ inline T minimise_scalar_bounded(std::function<T(T)> fun, double x1_bound,
         e = b - xf;
       }
 
-      rat = golden_mean * e;
+      rat = GOLDEN_MEAN * e;
     }
 
     double si = sign(rat) + (rat == 0);
@@ -127,7 +127,7 @@ inline T minimise_scalar_bounded(std::function<T(T)> fun, double x1_bound,
     }
 
     xm = 0.5 * (a + b);
-    tol1 = sqrt_eps * std::abs(xf) + xatol / 3.0;
+    tol1 = SQRT_EPS * std::abs(xf) + xatol / 3.0;
     tol2 = 2.0 * tol1;
 
     if (num > max_iter) {

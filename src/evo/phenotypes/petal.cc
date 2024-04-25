@@ -318,6 +318,9 @@ const double LN_100 = std::log(100.0);
   const double h = params.e_x;
   const double k = params.e_y;
 
+  const double r_x2 = r_x * r_x;
+  const double r_y2 = r_y * r_y;
+
   // For all cells calculate how far away they are from targets
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
 #ifdef USE_PIGMENT
@@ -331,8 +334,8 @@ const double LN_100 = std::log(100.0);
 #endif
 
     const auto &cell = morphology.cells[n];
-    const double source_dist = (cell.x - h) * (cell.x - h) / (r_x * r_x) +
-                               (cell.y - k) * (cell.y - k) / (r_y * r_y);
+    const double source_dist = (cell.x - h) * (cell.x - h) / r_x2 +
+                               (cell.y - k) * (cell.y - k) / r_y2;
     const double antho_intensity = 1.0 ? source_dist <= 1.0 : 0.0;
     const double flavo_intensity = 1.0 - antho_intensity;
 
