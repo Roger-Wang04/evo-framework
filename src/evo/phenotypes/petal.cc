@@ -280,9 +280,29 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   return (this->*fitness_func)(params);
 }
 
+// This function looks a bit like this
+//   |
+// 1 |________          _____________
+//   |        \        /
+//   |         \      /
+//   |          \    /
+//   |           \  /
+// 0 |____________\/_________________
+//                t
+[[nodiscard]] static double dist_to_target(double x, double t,
+    double expression_target) {
+  return std::min(1.0, std::abs((x - t) / expression_target));
+}
+
+const double LN_100 = std::log(100.0);
+
 [[nodiscard]] double PetalPhenotype::flexible_bullseye_fitness(
     const Parameters &params) const {
-  double mae = 0.0;
+  double antho_fitness = 0.0;
+  std::size_t n_antho_cells = 0;
+  double flavo_fitness = 0.0;
+  std::size_t n_flavo_cells = 0;
+
   // The target concentration of purple and cream cells
   const double expression_target = 200.0;
 
@@ -300,18 +320,30 @@ void PetalPhenotype::configure_solver(Solver &solver) {
     const auto &[antho_intensity, flavo_intensity] =
         this->bullseye_targets.at(n);
 
-    const double antho_target = antho_intensity * expression_target;
-    const double flavo_target = flavo_intensity * expression_target;
+    // Calculate fitness for antho of cell
+    if (antho_intensity == 0.0) {
+      // Expression target is zero, only apply a penalty if it is expressed
+      // when it shouldn't be
+      antho_fitness -= dist_to_target(antho, 0.0, expression_target);
+    } else {
+      // Expression target is nonzero, measure how well the gene is expressed
+      // compared with the target
+      antho_fitness += 1.0 - dist_to_target(antho, expression_target, expression_target);
+      n_antho_cells += 1;
+    }
 
-    // calculate the squared error
-    const double diff_antho = std::abs(antho - antho_target);
-    const double diff_flavo = std::abs(flavo - flavo_target);
-
-    mae += diff_antho + diff_flavo;
+    // Repeat for flavo target
+    if (flavo_intensity == 0.0) {
+      flavo_fitness -= dist_to_target(flavo, 0.0, expression_target);
+    } else {
+      flavo_fitness += 1.0 - dist_to_target(flavo, expression_target, expression_target);
+      n_flavo_cells += 1;
+    }
   }
-  mae /= 2.0 * params.n_dev_cells;
 
-  const double fitness = 100 * std::exp(-5e-2 * mae);
+  double score =
+      0.5 * (antho_fitness / n_antho_cells + flavo_fitness / n_flavo_cells);
+  const double fitness = std::exp(LN_100 * score);
 
   return fitness;
 }
@@ -325,7 +357,11 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   static const double h = params.e_x;
   static const double k = params.e_y + params.e_r / 3.575;
 
-  double mae = 0.0;
+  double antho_fitness = 0.0;
+  std::size_t n_antho_cells = 0;
+  double flavo_fitness = 0.0;
+  std::size_t n_flavo_cells = 0;
+
   // The target concentration of purple and cream cells
   const double expression_target = 200.0;
 
@@ -349,18 +385,30 @@ void PetalPhenotype::configure_solver(Solver &solver) {
     const double antho_intensity = 1.0 ? source_dist <= 1.0 : 0.0;
     const double flavo_intensity = 1.0 - antho_intensity;
 
-    const double antho_target = antho_intensity * expression_target;
-    const double flavo_target = flavo_intensity * expression_target;
+    // Calculate fitness for antho of cell
+    if (antho_intensity == 0.0) {
+      // Expression target is zero, only apply a penalty if it is expressed
+      // when it shouldn't be
+      antho_fitness -= dist_to_target(antho, 0.0, expression_target);
+    } else {
+      // Expression target is nonzero, measure how well the gene is expressed
+      // compared with the target
+      antho_fitness += 1.0 - dist_to_target(antho, expression_target, expression_target);
+      n_antho_cells += 1;
+    }
 
-    // calculate the absolute error
-    const double diff_antho = std::abs(antho - antho_target);
-    const double diff_flavo = std::abs(flavo - flavo_target);
-
-    mae += diff_antho + diff_flavo;
+    // Repeat for flavo target
+    if (flavo_intensity == 0.0) {
+      flavo_fitness -= dist_to_target(flavo, 0.0, expression_target);
+    } else {
+      flavo_fitness += 1.0 - dist_to_target(flavo, expression_target, expression_target);
+      n_flavo_cells += 1;
+    }
   }
-  mae /= 2.0 * params.n_dev_cells;
 
-  const double fitness = 100 * std::exp(-5e-2 * mae);
+  double score =
+      0.5 * (antho_fitness / n_antho_cells + flavo_fitness / n_flavo_cells);
+  const double fitness = std::exp(LN_100 * score);
 
   return fitness;
 }
