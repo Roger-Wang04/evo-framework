@@ -177,7 +177,6 @@ class PetalPhenotype {
   double flexible_bullseye_fitness(const Parameters &params) const;
   void determine_bullseye_targets(const Parameters &params);
   double fixed_bullseye_fitness(const Parameters &params) const;
-  std::tuple<double, double> determine_ellipse(const Parameters &params) const;
  private:
   using FitnessFuncType =
       double(PetalPhenotype::*)(const Parameters &params) const;

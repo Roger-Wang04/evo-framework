@@ -5,6 +5,7 @@
 #include <thread>
 
 #include "evo/math.hh"
+#include "evo/optimise.hh"
 #include "evo/parameters.hh"
 #include "evo/rng.hh"
 #include "evo/thread_pool.hh"
@@ -17,6 +18,9 @@ double substrate_mm(double S, const Parameters &params);
 // Phenotype genes used in selection
 constexpr static std::size_t PRIG_GENE_TYPE = 7;
 constexpr static std::size_t DIG_GENE_TYPE = 8;
+
+// The target concentration of purple and cream cells
+constexpr double EXPRESSION_TARGET_CONC = 200.0;
 
 /**
  * @brief Collection of all morphologies. Each morphology is read once from disk
@@ -126,7 +130,8 @@ void PetalPhenotype::determine_fitness(const Parameters &params,
     if (i > params.n_dev_steps - params.fitness_n_dev_steps) {
       // If it's the first step in which we calculate fitness, calculate the
       // morphology target
-      if (i == params.n_dev_steps - params.fitness_n_dev_steps + 1) {
+      if (!params.fitness_fixed_bullseye &&
+          i == params.n_dev_steps - params.fitness_n_dev_steps + 1) {
         this->determine_bullseye_targets(params);
       }
 
@@ -290,53 +295,66 @@ void PetalPhenotype::configure_solver(Solver &solver) {
 // 0 |____________\/_________________
 //                t
 [[nodiscard]] static double dist_to_target(double x, double t,
-    double expression_target) {
+                                           double expression_target) {
   return std::min(1.0, std::abs((x - t) / expression_target));
 }
 
 const double LN_100 = std::log(100.0);
 
-[[nodiscard]] double PetalPhenotype::flexible_bullseye_fitness(
-    const Parameters &params) const {
+[[nodiscard]] static double bullseye_fitness(
+    const Morphology &morphology,
+#ifdef USE_PIGMENT
+    const std::vector<double> &antho_pigments,
+    const std::vector<double> &flavo_pigments,
+#else
+    const PetalPhenotype::CellsConcentrations &protein_states,
+#endif
+    const Parameters &params, double r_x, double r_y) {
   double antho_fitness = 0.0;
   std::size_t n_antho_cells = 0;
   double flavo_fitness = 0.0;
   std::size_t n_flavo_cells = 0;
 
-  // The target concentration of purple and cream cells
-  const double expression_target = 200.0;
+  const double h = params.e_x;
+  const double k = params.e_y;
 
   // For all cells calculate how far away they are from targets
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
 #ifdef USE_PIGMENT
     // Select for pigment states when pigments are enabled
-    const auto antho = this->antho_pigments[n];
-    const auto flavo = this->flavo_pigments[n];
+    const auto antho = antho_pigments[n];
+    const auto flavo = flavo_pigments[n];
 #else
     // Otherwise select for protein expression states
-    const auto antho = this->protein_states[PRIG_GENE_TYPE][n];
-    const auto flavo = this->protein_states[DIG_GENE_TYPE][n];
+    const auto antho = protein_states[PRIG_GENE_TYPE][n];
+    const auto flavo = protein_states[DIG_GENE_TYPE][n];
 #endif
-    const auto &[antho_intensity, flavo_intensity] =
-        this->bullseye_targets.at(n);
+
+    const auto &cell = morphology.cells[n];
+    const double source_dist = (cell.x - h) * (cell.x - h) / (r_x * r_x) +
+                               (cell.y - k) * (cell.y - k) / (r_y * r_y);
+    const double antho_intensity = 1.0 ? source_dist <= 1.0 : 0.0;
+    const double flavo_intensity = 1.0 - antho_intensity;
 
     // Calculate fitness for antho of cell
     if (antho_intensity == 0.0) {
       // Expression target is zero, only apply a penalty if it is expressed
       // when it shouldn't be
-      antho_fitness -= dist_to_target(antho, 0.0, expression_target);
+      antho_fitness -= dist_to_target(antho, 0.0, EXPRESSION_TARGET_CONC);
     } else {
       // Expression target is nonzero, measure how well the gene is expressed
       // compared with the target
-      antho_fitness += 1.0 - dist_to_target(antho, expression_target, expression_target);
+      antho_fitness += 1.0 - dist_to_target(antho, EXPRESSION_TARGET_CONC,
+                                            EXPRESSION_TARGET_CONC);
       n_antho_cells += 1;
     }
 
     // Repeat for flavo target
     if (flavo_intensity == 0.0) {
-      flavo_fitness -= dist_to_target(flavo, 0.0, expression_target);
+      flavo_fitness -= dist_to_target(flavo, 0.0, EXPRESSION_TARGET_CONC);
     } else {
-      flavo_fitness += 1.0 - dist_to_target(flavo, expression_target, expression_target);
+      flavo_fitness += 1.0 - dist_to_target(flavo, EXPRESSION_TARGET_CONC,
+                                            EXPRESSION_TARGET_CONC);
       n_flavo_cells += 1;
     }
   }
@@ -346,6 +364,19 @@ const double LN_100 = std::log(100.0);
   const double fitness = std::exp(LN_100 * score);
 
   return fitness;
+}
+
+[[nodiscard]] double PetalPhenotype::flexible_bullseye_fitness(
+    const Parameters &params) const {
+  const auto &[r_x, r_y] = this->bullseye_proportions;
+
+#ifdef USE_PIGMENT
+  return bullseye_fitness(this->morphology, this->antho_states,
+                          this->flavo_states, params, r_x, r_y);
+#else
+  return bullseye_fitness(this->morphology, this->protein_states, params, r_x,
+                          r_y);
+#endif
 }
 
 [[nodiscard]] double PetalPhenotype::fixed_bullseye_fitness(
@@ -354,63 +385,33 @@ const double LN_100 = std::log(100.0);
   static const double f_r = 0.94 * params.c_x;
   static const double r_x = f_r * 1.08;
   static const double r_y = f_r * 1;
-  static const double h = params.e_x;
-  static const double k = params.e_y + params.e_r / 3.575;
 
-  double antho_fitness = 0.0;
-  std::size_t n_antho_cells = 0;
-  double flavo_fitness = 0.0;
-  std::size_t n_flavo_cells = 0;
+  return bullseye_fitness(this->morphology, this->protein_states, params, r_x,
+                          r_y);
+}
 
-  // The target concentration of purple and cream cells
-  const double expression_target = 200.0;
+void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
+  // Minimum and maximum bullseye dimensions
+  static const double max_bullseye_radius = 78.24 - 2 * 5.0;
+  static const double min_bullseye_radius = params.e_r + 8.0;
 
-  // For all cells calculate how far away they are from targets
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
 #ifdef USE_PIGMENT
-    // Select for pigment states when pigments are enabled
-    const auto antho = this->antho_pigments[n];
-    const auto flavo = this->flavo_pigments[n];
+  std::function<double(double)> opt_f = [&](double r_y) {
+    return -bullseye_fitness(this->morphology, this->antho_states,
+                             this->flavo_states, params, r_y);
+  };
 #else
-    // Otherwise select for protein expression states
-    const auto antho = this->protein_states[PRIG_GENE_TYPE][n];
-    const auto flavo = this->protein_states[DIG_GENE_TYPE][n];
+  std::function<double(double)> opt_f = [&](double r_y) {
+    const double r_x = 1.02 * r_y;
+    return -bullseye_fitness(this->morphology, this->protein_states, params,
+                             r_x, r_y);
+  };
 #endif
 
-    const auto &cell = this->morphology.cells[n];
-    const double source_dist =
-        (cell.x - h) * (cell.x - h) / (r_x * r_x) +
-        (cell.y - k) * (cell.y - k) / (r_y * r_y);
+  const double opt_ry = optimise::minimise_scalar_bounded(
+      opt_f, min_bullseye_radius, max_bullseye_radius);
 
-    const double antho_intensity = 1.0 ? source_dist <= 1.0 : 0.0;
-    const double flavo_intensity = 1.0 - antho_intensity;
-
-    // Calculate fitness for antho of cell
-    if (antho_intensity == 0.0) {
-      // Expression target is zero, only apply a penalty if it is expressed
-      // when it shouldn't be
-      antho_fitness -= dist_to_target(antho, 0.0, expression_target);
-    } else {
-      // Expression target is nonzero, measure how well the gene is expressed
-      // compared with the target
-      antho_fitness += 1.0 - dist_to_target(antho, expression_target, expression_target);
-      n_antho_cells += 1;
-    }
-
-    // Repeat for flavo target
-    if (flavo_intensity == 0.0) {
-      flavo_fitness -= dist_to_target(flavo, 0.0, expression_target);
-    } else {
-      flavo_fitness += 1.0 - dist_to_target(flavo, expression_target, expression_target);
-      n_flavo_cells += 1;
-    }
-  }
-
-  double score =
-      0.5 * (antho_fitness / n_antho_cells + flavo_fitness / n_flavo_cells);
-  const double fitness = std::exp(LN_100 * score);
-
-  return fitness;
+  this->bullseye_proportions = {opt_ry * 1.02, opt_ry};
 }
 
 void PetalPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
@@ -1151,73 +1152,6 @@ void PetalPhenotype::get_diffusing_gene_ids(const Genotype &genome,
 
   this->diffusing_gene_ids = std::vector<std::size_t>(
       diffusing_gene_ids_set.begin(), diffusing_gene_ids_set.end());
-}
-
-void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
-  // Sets the centre of the ellipse
-  const double h = params.e_x;
-  const double k = params.e_y;
-
-  // Finds the major and minor axis of the ellipse using top-most, left-most and
-  // right-most purple cells
-  this->bullseye_proportions = this->determine_ellipse(params);
-  const auto &[r_x, r_y] = this->bullseye_proportions;
-
-  // For each cell calculate if it's inside the ellipse (purple) or outside
-  // (cream) and calculate the target PRIG and DIG concentrations. Save the
-  // target morphology.
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    const auto &cell = this->morphology.cells[n];
-    const double source_dist = (cell.x - h) * (cell.x - h) / (r_x * r_x) +
-                               (cell.y - k) * (cell.y - k) / (r_y * r_y);
-    const double antho_intensity = (source_dist <= 1) ? 1.0 : 0.0;
-    const double flavo_intensity = 1.0 - antho_intensity;
-
-    this->bullseye_targets[n] = {antho_intensity, flavo_intensity};
-  }
-}
-
-std::tuple<double, double> PetalPhenotype::determine_ellipse(
-    const Parameters &params) const {
-  // Threshold above which we count the cell as purple
-  static const double antho_threshold = 100.0;
-
-  // Minimum and maximum bullseye dimensions
-  static const double max_bullseye_radius = 78.24 - 2*5.0;
-  static const double min_bullseye_radius = params.e_r + 8.0;
-
-  double bullseye_radius = min_bullseye_radius;
-
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    const auto &cell = this->morphology.cells[n];
-#ifdef USE_PIGMENT
-    // When using pigments, anthocyanin pigment concentrations determine the
-    // ellipse
-    const auto p_antho = this->antho_pigments[n];
-#else
-    // When not using pigments, PRIG concentrations determine the ellipse
-    const auto p_antho = this->protein_states[PRIG_GENE_TYPE][n];
-#endif
-
-    if (p_antho > antho_threshold) {
-      const double x_dist = params.e_x - cell.x;
-      const double y_dist = params.e_y - cell.y;
-
-      const double cell_distance = std::sqrt(x_dist * x_dist + y_dist * y_dist);
-
-      if (cell_distance > bullseye_radius) {
-        bullseye_radius = cell_distance;
-      }
-    }
-  }
-
-  bullseye_radius = std::min(max_bullseye_radius, bullseye_radius);
-
-  // Give the ellipse a slightly wider x radius to be bullseye-like
-  const double r_x = 1.02 * bullseye_radius;
-  const double r_y = bullseye_radius;
-
-  return {r_x, r_y};
 }
 
 /**
