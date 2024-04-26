@@ -4,13 +4,14 @@ import numpy as np
 from matplotlib.patches import Polygon
 import tempfile
 import os
+from matplotlib.collections import PatchCollection
 
 def make_movie(development, cells, output_path, cmap=mpl.cm.magma, n_genes=12,
                every_frame=1):
     fig, axs = plt.subplots(nrows=3, ncols=5, figsize=(10.5, 2.0833333333333335*3), dpi=300)
 
     artists = []
-
+    collections = []
     for i in range(n_genes):
         ax = axs.flat[i]
         ax.set_xlim(-5, 85)
@@ -19,9 +20,11 @@ def make_movie(development, cells, output_path, cmap=mpl.cm.magma, n_genes=12,
         prot_artists = []
         for cell in cells:
             prot_artists.append(Polygon(cell["edges"]))
-            ax.add_patch(prot_artists[-1])
 
-        artists.append(prot_artists)
+        p = PatchCollection(prot_artists)
+        collections.append(p)
+        ax.add_collection(p)
+        p.set_cmap(cmap)
 
         # Axes titles
         if i in (7, 8):
@@ -50,16 +53,13 @@ def make_movie(development, cells, output_path, cmap=mpl.cm.magma, n_genes=12,
         for t, sample in sample_frames:
             for i in range(n_genes):
                 ax = axs.flat[i]
-
-                protein_concs = sample["protein_states"][i]
-
                 p_min = 0
                 p_max = max_protein_concs[i]
 
                 norm = mpl.colors.Normalize(vmin=p_min, vmax=p_max)
 
-                for l, artist in enumerate(artists[i]):
-                    artist.set_facecolor(cmap(norm(protein_concs[l])))
+                protein_concs = sample["protein_states"][i]
+                collections[i].set_facecolor(cmap(norm(protein_concs)))
 
             filename = f"{tmp_dir}/{t:04}.png"
             plt.savefig(filename, dpi=300)
