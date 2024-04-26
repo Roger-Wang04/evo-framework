@@ -11,13 +11,16 @@ import matplotlib as mpl
 import pandas as pd
 import seaborn as sns
 import subprocess
+import argparse
+from functools import partial
 from math import prod
 import networkx as nx
+from multiprocessing import Pool
 
 
 CURRENT_DIR = Path(os.path.dirname(os.path.realpath(__file__)))
 PROJECT_ROOT = Path(CURRENT_DIR / "../").resolve()
-
+DEFAULT_ANALYSE_BIN = f"{PROJECT_ROOT}/build/analyse"
 
 def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl.colormaps["magma"]):
     fig, axs = plt.subplots(ncols=len(proteins_viz), nrows=1, figsize=(
@@ -257,15 +260,14 @@ def get_conserved_ancestry(ancestor_agents, ancestry, step=20):
     return gens, conserved_As, n_conserved
 
 
-def make_plots(run_name):
+def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads: int = 12):
+    run_name = run_path.stem
     figures_path = Path(PROJECT_ROOT / f"analysis_output/{run_name}/figures")
     figures_path.mkdir(parents=True, exist_ok=True)
 
     print(f"--- {run_name} ---")
-    run_path = Path(PROJECT_ROOT / f"results/{run_name}")
 
     gen = get_last_generation(run_path)
-
     run_params = load_run_params(run_path)
     best_agent = load_best_agent_at_gen(run_path, gen)
     database_path = PROJECT_ROOT / Path(run_params["morphology_database"])
@@ -275,12 +277,12 @@ def make_plots(run_name):
 
     print("PRUNING")
     cmd = [
-        f"{PROJECT_ROOT}/build/analyse",
+        analyse_bin,
         "prune",
         "-a", str(best_agent["id"]),
         "-g", str(gen),
         "-R", run_path,
-        "-t", "12",
+        "-t", f"{threads}",
         "-P", f'{{"morphology_database": "{database_path}"}}'
     ]
     print(f"Running {cmd}")
@@ -288,7 +290,7 @@ def make_plots(run_name):
 
     print("DEVELOPING PRUNED")
     cmd = [
-        f"{PROJECT_ROOT}/build/analyse",
+        analyse_bin,
         "develop",
         "-A", PROJECT_ROOT / "analysis_output" / run_name / f"pruned_{best_agent['id']}.json",
         "-R", run_path,
@@ -362,28 +364,21 @@ def make_plots(run_name):
 
 
 if __name__ == "__main__":
-    runs = {
-        # "Narrow": [
-        #     ("NarrowHousekeeping_0", 30_000), ("NarrowHousekeeping_1", 30_000),
-        #     ("NarrowHousekeeping_2", 30_000)
-        # ],
-        # "Wide": [
-        #     ("WideHousekeeping_0", 30_000), ("WideHousekeeping_1", 30_000),
-        #     ("WideHousekeeping_2", 30_000)
-        # ],
-        "Symmetric": [
-            # ("SymmetricHousekeeping_0", 30_000), ("SymmetricHousekeeping_1", 30_000),
-            # ("SymmetricHousekeeping_2", 30_000)
-            ("SymmetricHousekeepingAbsExpFit_1", 30_000)
-        ],
-        # "Gradient": [
-        #     ("GradientHousekeeping_0", 30_000), ("GradientHousekeeping_1", 30_000),
-        #     ("GradientHousekeeping_2", 30_000)
-        # ]
-    }
+    parser = argparse.ArgumentParser(description="Create analysis figures of evolutionary run(s)")
+    parser.add_argument("run_paths", nargs="+")
+    parser.add_argument("-t", "--n-threads", type=int, default=8,
+                        help="number of threads passed to analyse")
+    parser.add_argument("-p", "--n-parallel", type=int, default=4,
+                        help="number of analyses to run in parallel")
+    parser.add_argument("-b", "--analyse-bin", type=str,
+                        default=DEFAULT_ANALYSE_BIN,
+                        help="location of analyse binary")
 
-    for condition, condition_runs in runs.items():
-        print(f"======== {condition} ========")
+    args = parser.parse_args()
 
-        for run_name, _ in condition_runs:
-            make_plots(run_name)
+    run_paths = [Path(path) for path in args.run_paths]
+
+    with Pool(args.n_parallel) as pool:
+        pool.map(
+            partial(make_plots, analyse_bin=args.analyse_bin, threads=args.n_threads),
+            run_paths)
