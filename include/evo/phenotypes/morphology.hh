@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <fstream>
-#include <loguru.hpp>
 #include <thirdparty/json.hpp>
 #include <thirdparty/Eigen/Eigen>
 #include <vector>

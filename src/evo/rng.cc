@@ -4,7 +4,7 @@
 #include <loguru.hpp>
 
 namespace rng {
-std::uniform_real_distribution<double> uniform(0.0, 1.0);
+thread_local std::uniform_real_distribution<double> uniform(0.0, 1.0);
 
 [[nodiscard]] std::uint64_t get_user_seed_or_use_unix_time(
     std::optional<std::uint64_t> user_seed) {
@@ -14,7 +14,7 @@ std::uniform_real_distribution<double> uniform(0.0, 1.0);
 
   LOG_F(INFO, "No user seed provided, generating seed based on current time");
 
-  uint64_t time_seed =
+  std::uint64_t time_seed =
       std::chrono::high_resolution_clock::now().time_since_epoch().count();
 
   return time_seed;

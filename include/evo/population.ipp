@@ -32,20 +32,19 @@ template <class G, class P>
 Aggregate<double> Population<G, P>::evaluate_agents_parallel(
     const Parameters &params) {
   BS::multi_future<double> futures = pool.submit_sequence(
-    std::size_t{0}, params.pop_size, [&](const std::size_t i) {
-      Agent<G, P> &agent = this->agents[i];
+      std::size_t{0}, params.pop_size, [&](const std::size_t i) {
+        Agent<G, P> &agent = this->agents[i];
 
-      agent.phenotype = P(agent.genotype, params, thread_rng);
-      agent.phenotype.determine_fitness(params, thread_rng);
+        agent.phenotype = P(agent.genotype, params, thread_rng);
+        agent.phenotype.determine_fitness(params, thread_rng);
 
-      if (agent.phenotype.fitness <= 0.0) [[unlikely]] {
-        LOG_S(ERROR) << "got bad fitness " << agent.phenotype.fitness;
-        exit(1);
-      }
+        if (agent.phenotype.fitness <= 0.0) [[unlikely]] {
+          LOG_S(ERROR) << "got bad fitness " << agent.phenotype.fitness;
+          exit(1);
+        }
 
-      return agent.phenotype.fitness;
-    }
-  );
+        return agent.phenotype.fitness;
+      });
   std::vector<double> fitness_data = futures.get();
 
   return Aggregate(fitness_data);
@@ -54,9 +53,14 @@ Aggregate<double> Population<G, P>::evaluate_agents_parallel(
 template <class G, class P>
   requires gpm::GPM<G, P>
 void Population<G, P>::selection(const Parameters &params) {
-  // Sum of all agent's fitness, to be used in proportional selection
+  this->roulette_wheel_selection(params);
+}
+
+template <class G, class P>
+  requires gpm::GPM<G, P>
+void Population<G, P>::roulette_wheel_selection(const Parameters &params) {
   const double sum_fitness =
-      std::accumulate(this->agents.begin(), this->agents.end(), 0.0,
+      std::accumulate(this->agents.cbegin(), this->agents.cend(), 0.0,
                       [](double acc, const Agent<G, P> &agent) {
                         return acc + agent.phenotype.fitness;
                       });
@@ -70,6 +74,61 @@ void Population<G, P>::selection(const Parameters &params) {
       cumulative_fit += agent.phenotype.fitness;
 
       if (cumulative_fit >= r) {
+        this->new_agents.emplace_back(this->largest_id, agent);
+        this->largest_id += 1;
+
+        break;
+      }
+    }
+  }
+}
+
+template <class G, class P>
+  requires gpm::GPM<G, P>
+void Population<G, P>::linear_rank_selection(const Parameters &params) {
+  constexpr double sp = 1.5;
+  const std::size_t n = params.pop_size;
+
+  // Get a vector of all agent ids
+  std::vector<std::size_t> sorted_agent_ids;
+  sorted_agent_ids.reserve(n);
+  for (const auto &agent : this->agents) {
+    sorted_agent_ids.push_back(agent.id);
+  }
+
+  // Sort agent ids by their fitness in descending order
+  std::sort(sorted_agent_ids.begin(), sorted_agent_ids.end(),
+            [&](std::size_t idx_a, std::size_t idx_b) {
+              return this->agents[idx_a].phenotype.fitness >
+                     this->agents[idx_b].phenotype.fitness;
+            });
+
+  // Now that we sorted the agents, we create create an agent index -> rank map
+  // so that we can easily look up an agent's rank (and thus its probability of
+  // selection)
+  std::unordered_map<std::size_t, std::size_t> agent_id_rank_map;
+  for (std::size_t i = 0; i < n; i++) {
+    agent_id_rank_map[sorted_agent_ids[i]] = i;
+  }
+
+  // Calculate the probabilities for each rank
+  std::vector<double> rank_probabilities(0.0, n);
+  for (std::size_t i = 0; i < n; i++) {
+    std::size_t rank = i + 1;
+    rank_probabilities[i] = (sp - (2 * sp - 2) * (rank - 1) / (n - 1)) / n;
+  }
+
+  // And finally, select using the rank probabilities
+  for (std::size_t i = 0; i < n; i++) {
+    const double r = rng::uniform(thread_rng);
+    double cum_prob = 0.0;
+
+    for (const auto &agent : this->agents) {
+      const std::size_t agent_rank_idx = agent_id_rank_map[agent.id];
+      const double agent_prob = rank_probabilities[agent_rank_idx];
+      cum_prob += agent_prob;
+
+      if (r < cum_prob) {
         this->new_agents.emplace_back(this->largest_id, agent);
         this->largest_id += 1;
 

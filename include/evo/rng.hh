@@ -6,9 +6,10 @@
 #include <thirdparty/Xoshiro256PlusPlusSIMD.hh>
 
 namespace rng {
-using RNG = Xoshiro256PlusPlusSIMD;
+using Xoshiro256PlusPlus = Xoshiro256PlusPlusSIMD::Xoshiro256PlusPlus;
+using RNG = Xoshiro256PlusPlus;
 
-extern std::uniform_real_distribution<double> uniform;
+extern thread_local std::uniform_real_distribution<double> uniform;
 
 std::uint64_t get_user_seed_or_use_unix_time(
     std::optional<std::uint64_t> user_seed);

@@ -18,33 +18,33 @@ namespace gpm {
  */
 template <class G>
 concept EvolvableGenotype =
-  requires(G genotype, const Parameters &params, rng::RNG &rng) {
-    /**
-     * @brief Create a random genome. This is called at the start to
-     * initialize the population.
-     *
-     * @param params Parameters
-     * @param rng Random number generator
-     */
-    { genotype.init_random(params, rng) } -> std::same_as<void>;
+    requires(G genotype, const Parameters &params, rng::RNG &rng) {
+      /**
+       * @brief Create a random genome. This is called at the start to
+       * initialize the population.
+       *
+       * @param params Parameters
+       * @param rng Random number generator
+       */
+      { genotype.init_random(params, rng) } -> std::same_as<void>;
 
-    /**
-     * @brief Mutate the genome. This is called after selection to seed the
-     * next generation of individuals.
-     *
-     * @param params Parameters
-     * @param rng Random number generator
-     */
-    { genotype.mutate(params, rng) } -> std::same_as<void>;
+      /**
+       * @brief Mutate the genome. This is called after selection to seed the
+       * next generation of individuals.
+       *
+       * @param params Parameters
+       * @param rng Random number generator
+       */
+      { genotype.mutate(params, rng) } -> std::same_as<void>;
 
-    /**
-     * @brief Callback to run when ancestry gets updated (i.e. when the
-     * population gets persisted). This is useful for resetting states that
-     * are tracked in between persisted generations. If not needed, implement
-     * as an empty function.
-     */
-    { genotype.ancestry_callback() } -> std::same_as<void>;
-  };
+      /**
+       * @brief Callback to run when ancestry gets updated (i.e. when the
+       * population gets persisted). This is useful for resetting states that
+       * are tracked in between persisted generations. If not needed, implement
+       * as an empty function.
+       */
+      { genotype.ancestry_callback() } -> std::same_as<void>;
+    };
 
 /**
  * @brief A phenotype is linked to a genotype, and it describes how the
@@ -54,58 +54,59 @@ concept EvolvableGenotype =
  * @tparam G Genotype
  */
 template <class P, class G>
-concept Phenotype =
-  requires(P phenotype, const G &genotype, const Parameters &params, rng::RNG &rng) {
-    { phenotype.fitness } -> std::same_as<double &>;
+concept Phenotype = requires(P phenotype, const G &genotype,
+                             const Parameters &params, rng::RNG &rng) {
+  { phenotype.fitness } -> std::same_as<double &>;
 
-    /**
-     * @brief Function that will be called before the evolutionary loop
-     * starts. Things such as caches can be initialized within this function.
-     * If not applicable, implement as empty function.
-     *
-     * @param params Parameters
-     */
-    { P::pre_run(params) } -> std::same_as<void>;
+  /**
+   * @brief Function that will be called before the evolutionary loop
+   * starts. Things such as caches can be initialized within this function.
+   * If not applicable, implement as empty function.
+   *
+   * @param params Parameters
+   */
+  { P::pre_run(params) } -> std::same_as<void>;
 
-    /**
-     * @brief Function that will be called before the evolutionary loop
-     * starts in each thread.
-     * If not applicable, implement as empty function.
-     *
-     * @param params Parameters
-     */
-    { P::pre_run_thread(params) } -> std::same_as<void>;
+  /**
+   * @brief Function that will be called before the evolutionary loop
+   * starts in each thread.
+   * If not applicable, implement as empty function.
+   *
+   * @param params Parameters
+   */
+  { P::pre_run_thread(params) } -> std::same_as<void>;
 
-    /**
-     * @brief The constructor of the phenotype class should map the genotype to
-     * its phenotype. This is called during evaluation before determining the
-     * fitness.
-     *
-     * @param genotype Genotype of an individual
-     * @param params Parameters
-     * @param rng Random number generator
-     */
-    P(genotype, params, rng);
+  /**
+   * @brief The constructor of the phenotype class should map the genotype to
+   * its phenotype. This is called during evaluation before determining the
+   * fitness.
+   *
+   * @param genotype Genotype of an individual
+   * @param params Parameters
+   * @param rng Random number generator
+   */
+  P(genotype, params, rng);
 
-    /**
-     * @brief Calculate the fitness of an individual based on its phenotype.
-     * This method should set the value of the `fitness` instance variable.
-     *
-     * @param params Parameters
-     */
-    { phenotype.determine_fitness(params, rng) } -> std::same_as<void>;
+  /**
+   * @brief Calculate the fitness of an individual based on its phenotype.
+   * This method should set the value of the `fitness` instance variable.
+   *
+   * @param params Parameters
+   * @param rng Random number generator
+   */
+  { phenotype.determine_fitness(params, rng) } -> std::same_as<void>;
 
-    /**
-     * @brief JSON data that will be persisted for only the best agent of the
-     * generation for each save point. This is useful for being able to
-     * quickly inspect the fittest individual from a generation, while
-     * avoiding storing the whole (potentially large) phenotype for every
-     * agent, which could use a lot of storage space.
-     *
-     * @param params Parameters
-     */
-    { phenotype.json_verbose() } -> std::same_as<json>;
-  };
+  /**
+   * @brief JSON data that will be persisted for only the best agent of the
+   * generation for each save point. This is useful for being able to
+   * quickly inspect the fittest individual from a generation, while
+   * avoiding storing the whole (potentially large) phenotype for every
+   * agent, which could use a lot of storage space.
+   *
+   * @param params Parameters
+   */
+  { phenotype.json_verbose() } -> std::same_as<json>;
+};
 
 /**
  * @brief A genotype-phenotype map should implement the `EvolvableGenotype`
@@ -127,34 +128,37 @@ concept GPM = EvolvableGenotype<G> && Phenotype<P, G>;
  * @tparam G Genotype
  */
 template <class G>
-concept PrunableGenotype = requires(G genotype, const typename G::Prune &prune) {
-  /**
-   * @brief A prune usually describes a mutation that would reduce the
-   * genotype's size.
-   */
-  typename G::Prune;
+concept PrunableGenotype =
+    requires(G genotype, const typename G::Prune &prune) {
+      /**
+       * @brief A prune usually describes a mutation that would reduce the
+       * genotype's size.
+       */
+      typename G::Prune;
 
-  { genotype.length } -> std::same_as<std::size_t &>;
+      { genotype.length } -> std::same_as<std::size_t &>;
 
-  /**
-   * @brief Get all possible prunes.
-   *
-   * @return List of all prunes possible on the current genotype
-   */
-  { genotype.get_all_prunes() } -> std::same_as<std::vector<typename G::Prune>>;
+      /**
+       * @brief Get all possible prunes.
+       *
+       * @return List of all prunes possible on the current genotype
+       */
+      {
+        genotype.get_all_prunes()
+      } -> std::same_as<std::vector<typename G::Prune>>;
 
-  /**
-   * @brief Apply a prune.
-   *
-   * @param mutation Prune to apply
-   */
-  { genotype.apply_prune(prune) } -> std::same_as<void>;
+      /**
+       * @brief Apply a prune.
+       *
+       * @param mutation Prune to apply
+       */
+      { genotype.apply_prune(prune) } -> std::same_as<void>;
 
-  /**
-   * @brief Undo a prune.
-   *
-   * @param mutation Prune to undo
-   */
-  { genotype.undo_prune(prune) } -> std::same_as<void>;
-};
+      /**
+       * @brief Undo a prune.
+       *
+       * @param mutation Prune to undo
+       */
+      { genotype.undo_prune(prune) } -> std::same_as<void>;
+    };
 }  // namespace gpm

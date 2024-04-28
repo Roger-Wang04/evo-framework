@@ -9,8 +9,11 @@ int sign(const T val) {
   return (T(0) < val) - (val < T(0));
 }
 
-const double SQRT_EPS = std::sqrt(2.2e-16);
+const double SQRT_EPS = std::sqrt(std::numeric_limits<double>::epsilon());
 const double GOLDEN_MEAN = 0.5 * (3.0 - std::sqrt(5.0));
+
+constexpr double DEFAULT_TOLERANCE = 1e-3;
+constexpr std::size_t DEFAULT_MAX_ITER = 100;
 
 /**
  * @brief Implementation of Brent's algorithm to perform bounded minimization.
@@ -19,18 +22,19 @@ const double GOLDEN_MEAN = 0.5 * (3.0 - std::sqrt(5.0));
  *
  * @tparam T Type of parameter to optimise
  * @param fun Function to optimise
- * @param x1_bound Lower bound of scalar parameter
- * @param x2_bound Upper bound of scalar parameter
+ * @param lower_bound Lower bound of scalar parameter
+ * @param upper_bound Upper bound of scalar parameter
  * @param xatol Absolute error in solution
  * @param max_iter Maximum number of iterations
  * @return Optimized `x` parameter that minimizes the function
  */
 template <class T>
-inline T minimise_scalar_bounded(std::function<T(T)> fun, double x1_bound,
-                                 double x2_bound, double xatol = 1e-3,
-                                 std::size_t max_iter = 100) {
-  double a = x1_bound;
-  double b = x2_bound;
+inline T minimise_scalar_bounded(const std::function<T(T)> &fun,
+                                 double lower_bound, double upper_bound,
+                                 double xatol = DEFAULT_TOLERANCE,
+                                 std::size_t max_iter = DEFAULT_MAX_ITER) {
+  double a = lower_bound;
+  double b = upper_bound;
   double fulc = a + GOLDEN_MEAN * (b - a);
   double nfc = fulc;
   double xf = fulc;
@@ -137,4 +141,4 @@ inline T minimise_scalar_bounded(std::function<T(T)> fun, double x1_bound,
 
   return xf;
 }
-}  // optimise
+}  // namespace optimise

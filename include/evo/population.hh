@@ -23,6 +23,8 @@ class Population {
   void init_random_population(const Parameters &params);
   Aggregate<double> evaluate_agents_parallel(const Parameters &params);
   void selection(const Parameters &params);
+  void roulette_wheel_selection(const Parameters &params);
+  void linear_rank_selection(const Parameters &params);
   void mutate(const Parameters &params);
   void next_generation();
   void update_ancestry();

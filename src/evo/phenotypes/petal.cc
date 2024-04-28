@@ -1,13 +1,12 @@
 #include "evo/phenotypes/petal.hh"
 
 #include <loguru.hpp>
+#include <set>
 #include <mutex>
-#include <thread>
 
 #include "evo/math.hh"
 #include "evo/optimise.hh"
 #include "evo/parameters.hh"
-#include "evo/rng.hh"
 #include "evo/thread_pool.hh"
 
 void init_morphologies(const Parameters &params);
@@ -20,7 +19,7 @@ constexpr static std::size_t PRIG_GENE_TYPE = 7;
 constexpr static std::size_t DIG_GENE_TYPE = 8;
 
 // The target concentration of purple and cream cells
-constexpr double EXPRESSION_TARGET_CONC = 200.0;
+constexpr static double EXPRESSION_TARGET_CONC = 200.0;
 
 /**
  * @brief Collection of all morphologies. Each morphology is read once from disk
@@ -34,7 +33,7 @@ static std::unordered_map<std::size_t, Morphology> morphologies;
  */
 static std::mutex morphologies_write_lock;
 
-static thread_local Xoshiro256PlusPlusSIMD::simd_double_type sqrt_dt_vec;
+static thread_local rng::Xoshiro256PlusPlus::simd_double_type sqrt_dt_vec;
 
 void PetalPhenotype::pre_run(const Parameters &) {}
 
@@ -48,15 +47,16 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                   std::vector<double>(params.n_dev_cells, 0.0)),
       protein_states(params.n_gene_types,
                      std::vector<double>(params.n_dev_cells, 0.0)),
-
       protein_states_k(params.n_gene_types + params.n_signal_gene_types,
                        std::vector<double>(params.n_dev_cells, 0.0)),
+
       k1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       k1_proteins(params.n_gene_types,
                   std::vector<double>(params.n_dev_cells, 0.0)),
       k2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       k2_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0))
+                  std::vector<double>(params.n_dev_cells, 0.0)),
+      gene_type_copy_idxs(params.n_gene_types, std::vector<std::size_t>())
 #ifdef USE_PIGMENT
       ,
       antho_pigments(params.n_dev_cells, 0.0),
@@ -96,13 +96,6 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
       0, params.n_morphologies - 1);
   std::size_t rand_idx = morph_dist(rng);
   this->set_morphology(rand_idx, params);
-
-  // Set fitness function
-  if (params.fitness_fixed_bullseye) {
-    this->fitness_func = &PetalPhenotype::fixed_bullseye_fitness;
-  } else {
-    this->fitness_func = &PetalPhenotype::flexible_bullseye_fitness;
-  }
 }
 
 void PetalPhenotype::determine_fitness(const Parameters &params,
@@ -130,8 +123,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params,
     if (i > params.n_dev_steps - params.fitness_n_dev_steps) {
       // If it's the first step in which we calculate fitness, calculate the
       // morphology target
-      if (!params.fitness_fixed_bullseye &&
-          i == params.n_dev_steps - params.fitness_n_dev_steps + 1) {
+      if (i == params.n_dev_steps - params.fitness_n_dev_steps + 1) {
         this->determine_bullseye_targets(params);
       }
 
@@ -214,6 +206,9 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
   this->k2_proteins = CellsConcentrations(
       params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
 
+  this->gene_type_copy_idxs = std::vector<std::vector<std::size_t>>(
+      params.n_gene_types, std::vector<std::size_t>());
+
 #ifdef USE_PIGMENT
   this->antho_pigments = std::vector<double>(n_dev_cells, 0.0);
   this->flavo_pigments = std::vector<double>(n_dev_cells, 0.0);
@@ -248,13 +243,6 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
 
   // Save the diffusing genes present in genome for diffusion
   this->get_diffusing_gene_ids(genotype, params);
-
-  // Set fitness function
-  if (params.fitness_fixed_bullseye) {
-    this->fitness_func = &PetalPhenotype::fixed_bullseye_fitness;
-  } else {
-    this->fitness_func = &PetalPhenotype::flexible_bullseye_fitness;
-  }
 }
 
 void PetalPhenotype::set_morphology(std::size_t id, const Parameters &params) {
@@ -280,11 +268,6 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   solver.factorize(this->morphology.diffusion_laplacians[0]);
 }
 
-[[nodiscard]] double PetalPhenotype::current_fitness(
-    const Parameters &params) const {
-  return (this->*fitness_func)(params);
-}
-
 // This function looks a bit like this
 //   |
 // 1 |________          _____________
@@ -299,8 +282,6 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   return std::min(1.0, std::abs((x - t) / expression_target));
 }
 
-const double LN_100 = std::log(100.0);
-
 [[nodiscard]] static double bullseye_fitness(
     const Morphology &morphology,
 #ifdef USE_PIGMENT
@@ -311,8 +292,8 @@ const double LN_100 = std::log(100.0);
 #endif
     const Parameters &params, double r_x, double r_y) {
   double antho_fitness = 0.0;
-  std::size_t n_antho_cells = 0;
   double flavo_fitness = 0.0;
+  std::size_t n_antho_cells = 0;
   std::size_t n_flavo_cells = 0;
 
   const double h = params.e_x;
@@ -334,8 +315,8 @@ const double LN_100 = std::log(100.0);
 #endif
 
     const auto &cell = morphology.cells[n];
-    const double source_dist = (cell.x - h) * (cell.x - h) / r_x2 +
-                               (cell.y - k) * (cell.y - k) / r_y2;
+    const double source_dist =
+        (cell.x - h) * (cell.x - h) / r_x2 + (cell.y - k) * (cell.y - k) / r_y2;
     const double antho_intensity = 1.0 ? source_dist <= 1.0 : 0.0;
     const double flavo_intensity = 1.0 - antho_intensity;
 
@@ -364,12 +345,12 @@ const double LN_100 = std::log(100.0);
 
   double score =
       0.5 * (antho_fitness / n_antho_cells + flavo_fitness / n_flavo_cells);
-  const double fitness = std::exp(LN_100 * score);
+  const double fitness = std::pow(100, score);
 
   return fitness;
 }
 
-[[nodiscard]] double PetalPhenotype::flexible_bullseye_fitness(
+[[nodiscard]] double PetalPhenotype::current_fitness(
     const Parameters &params) const {
   const auto &[r_x, r_y] = this->bullseye_proportions;
 
@@ -382,39 +363,40 @@ const double LN_100 = std::log(100.0);
 #endif
 }
 
-[[nodiscard]] double PetalPhenotype::fixed_bullseye_fitness(
-    const Parameters &params) const {
-  // Fixed bullseye dimensions
-  static const double f_r = 0.94 * params.c_x;
-  static const double r_x = f_r * 1.08;
-  static const double r_y = f_r * 1;
-
-  return bullseye_fitness(this->morphology, this->protein_states, params, r_x,
-                          r_y);
-}
-
 void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
-  // Minimum and maximum bullseye dimensions
-  static const double max_bullseye_radius = 78.24 - 2 * 5.0;
-  static const double min_bullseye_radius = params.e_r + 8.0;
+  if (params.fitness_fixed_bullseye) {
+    // Fixed bullseye target
+    const double f_r = 0.94 * params.c_x;
+    const double r_x = f_r * 1.18;
+    const double r_y = f_r * 1 + params.e_r / 3.575;
+
+    this->bullseye_proportions = {r_x, r_y};
+  } else {
+    // Flexible bullseye target, optimise r_y to maximise fitness
+
+    // Minimum and maximum bullseye dimensions
+    const double max_bullseye_radius = 78.24 - 2 * 5.0;
+    const double min_bullseye_radius = params.e_r + 8.0;
 
 #ifdef USE_PIGMENT
-  std::function<double(double)> opt_f = [&](double r_y) {
-    return -bullseye_fitness(this->morphology, this->antho_states,
-                             this->flavo_states, params, r_y);
-  };
+    std::function<double(double)> opt_f = [&](double r_y) {
+      const double r_x = 1.02 * r_y;
+      return -bullseye_fitness(this->morphology, this->antho_states,
+                               this->flavo_states, params, r_x, r_y);
+    };
 #else
-  std::function<double(double)> opt_f = [&](double r_y) {
-    const double r_x = 1.02 * r_y;
-    return -bullseye_fitness(this->morphology, this->protein_states, params,
-                             r_x, r_y);
-  };
+    std::function<double(double)> opt_f = [&](double r_y) {
+      const double r_x = 1.02 * r_y;
+      return -bullseye_fitness(this->morphology, this->protein_states, params,
+                               r_x, r_y);
+    };
 #endif
 
-  const double opt_ry = optimise::minimise_scalar_bounded(
-      opt_f, min_bullseye_radius, max_bullseye_radius);
+    const double opt_ry = optimise::minimise_scalar_bounded(
+        opt_f, min_bullseye_radius, max_bullseye_radius);
 
-  this->bullseye_proportions = {opt_ry * 1.02, opt_ry};
+    this->bullseye_proportions = {opt_ry * 1.02, opt_ry};
+  }
 }
 
 void PetalPhenotype::diffusion(const Parameters &params, Eigen::MatrixXd &b,
@@ -612,8 +594,11 @@ void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
 
   // Calculate k_n for proteins
   for (const auto gene_id : this->unique_gene_ids) {
+    const auto &gene_copies = this->gene_type_copy_idxs[gene_id];
+
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      k_proteins[gene_id][n] = this->dprotein_dt(gene_id, n, params);
+      k_proteins[gene_id][n] =
+          this->dprotein_dt(gene_id, gene_copies, n, params);
     }
   }
 }
@@ -726,7 +711,7 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
 }
 
 static constexpr std::size_t N_SIMD_RANDS =
-    Xoshiro256PlusPlusSIMD::N_SIMD_RANDS;
+    rng::Xoshiro256PlusPlus::N_SIMD_RANDS;
 
 void PetalPhenotype::generate_intracellular_random_numbers(
     const Parameters &params, rng::RNG &rng) {
@@ -845,8 +830,10 @@ void PetalPhenotype::mrna_protein_rk_step_stoch(CellsConcentrations &k_mrnas,
 
   // Calculate k_n for proteins
   for (const auto gene_id : this->unique_gene_ids) {
+    const auto &gene_copies = this->gene_type_copy_idxs[gene_id];
+
     for (std::size_t n = 0, rn = 0; n < params.n_dev_cells; n++, rn += 2) {
-      double transl = this->dprotein_dt_translation(gene_id, n);
+      double transl = this->dprotein_dt_translation(gene_copies, n);
       double decay = this->dprotein_dt_decay(gene_id, n, params);
 
       k_proteins[gene_id][n] = transl - decay;
@@ -922,7 +909,17 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
   // Calculate the gene's transcriptional activity by integrating the
   // concentrations of proteins for which it has TFBS(s)
   double transcr = 0.0;
-  for (std::size_t j = tfbs_offset; j < tfbs_offset + gene_n_tfbs; j++) {
+  // Unroll this loop by steps of two
+  constexpr std::size_t unroll_factor = 2;
+  std::size_t j = tfbs_offset;
+  for (; j < tfbs_offset + gene_n_tfbs - (gene_n_tfbs % unroll_factor);
+       j += unroll_factor) {
+    transcr +=
+        this->get_tfbs_activity(j, n) + this->get_tfbs_activity(j + 1, n);
+  }
+
+  // Handle residuals
+  for (; j < tfbs_offset + gene_n_tfbs; j++) {
     transcr += this->get_tfbs_activity(j, n);
   }
 
@@ -936,9 +933,7 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 }
 
 [[nodiscard]] double PetalPhenotype::dprotein_dt_translation(
-    std::size_t gene_id, std::size_t n) const {
-  const auto &gene_copies = this->gene_type_copy_idxs.at(gene_id);
-
+    const std::vector<std::size_t> &gene_copies, std::size_t n) const {
   double transl = 0.0;
   for (const auto gene_i : gene_copies) {
     transl += this->mrna_states_k[gene_i][n];
@@ -960,8 +955,9 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 #endif
 
 [[nodiscard]] double PetalPhenotype::dprotein_dt(
-    std::size_t gene_id, std::size_t n, const Parameters &params) const {
-  return this->dprotein_dt_translation(gene_id, n) -
+    std::size_t gene_id, const std::vector<std::size_t> &gene_copies,
+    std::size_t n, const Parameters &params) const {
+  return this->dprotein_dt_translation(gene_copies, n) -
          this->dprotein_dt_decay(gene_id, n, params);
 }
 
@@ -1154,7 +1150,7 @@ void PetalPhenotype::get_diffusing_gene_ids(const Genotype &genome,
   }
 
   this->diffusing_gene_ids = std::vector<std::size_t>(
-      diffusing_gene_ids_set.begin(), diffusing_gene_ids_set.end());
+      diffusing_gene_ids_set.cbegin(), diffusing_gene_ids_set.cend());
 }
 
 /**

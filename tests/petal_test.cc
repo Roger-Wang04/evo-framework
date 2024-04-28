@@ -405,11 +405,11 @@ TEST(PetalPhenotype, TFBSGeneIdMapping) {
 }
 
 TEST(PetalPhenotype, WienerProcessRNGs) {
-  Xoshiro256PlusPlusSIMD simd_rng;
+  rng::Xoshiro256PlusPlus simd_rng;
 
   constexpr double EXPECTED_MEAN = 0.0;
   constexpr double EXPECTED_STDEV = 1.0;
-  const Xoshiro256PlusPlusSIMD::simd_double_type EXPECTED_STDEV_VEC = 1.0;
+  const rng::Xoshiro256PlusPlus::simd_double_type EXPECTED_STDEV_VEC = 1.0;
 
   constexpr std::size_t N_RANDOMS = 2 << 24;  // 2^24
 

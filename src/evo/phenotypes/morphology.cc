@@ -1,5 +1,7 @@
 #include "evo/phenotypes/morphology.hh"
 
+#include <loguru.hpp>
+
 /**
  * @brief Create a morphology from a JSON-formatted morphology.
  *

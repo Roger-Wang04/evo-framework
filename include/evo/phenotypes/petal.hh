@@ -1,12 +1,10 @@
 #pragma once
 
-#include <iostream>
-#include <set>
 #include <thirdparty/json.hpp>
 
 #include "evo/genotypes/linear_genome.hh"
-#include "evo/gpm.hh"
 #include "evo/phenotypes/morphology.hh"
+#include "evo/rng.hh"
 #include "thirdparty/vectorclass/vectormath_exp.h"
 #include "thirdparty/vectorclass/vectormath_trig.h"
 
@@ -67,18 +65,18 @@ class PetalPhenotype {
                             CellsConcentrations &k_proteins,
                             const Parameters &params);
 #ifdef USE_STOCHASTIC_DIFF
-  void intracellular_dynamics_stoch(const Parameters &params,
-                                    rng::RNG &rng);
+  void intracellular_dynamics_stoch(const Parameters &params, rng::RNG &rng);
   void generate_intracellular_random_numbers(const Parameters &params,
                                              rng::RNG &rng);
   void prepare_rk_mrna_protein_states_stoch(
       const CellsConcentrations &mrna_ks, const CellsConcentrations &protein_ks,
       const CellsConcentrations &mrna_Gs, const CellsConcentrations &protein_Gs,
       double mult, const Parameters &params);
-  void mrna_protein_rk_step_stoch(
-      CellsConcentrations &k_mrnas, CellsConcentrations &k_proteins,
-      CellsConcentrations &mrna_Gs, CellsConcentrations &protein_Gs,
-      const Parameters &params);
+  void mrna_protein_rk_step_stoch(CellsConcentrations &k_mrnas,
+                                  CellsConcentrations &k_proteins,
+                                  CellsConcentrations &mrna_Gs,
+                                  CellsConcentrations &protein_Gs,
+                                  const Parameters &params);
 
   // Stochastic part of the mRNA differential equation
   double dmrna_dt_stoch_G(double enhancer, double decay, double W1,
@@ -101,10 +99,12 @@ class PetalPhenotype {
                   std::size_t tfbs_offset) const;
 
   // Protein differential equation
-  double dprotein_dt_translation(std::size_t gene_id, std::size_t n) const;
+  double dprotein_dt_translation(const std::vector<std::size_t> &gene_copies,
+                                 std::size_t n) const;
   double dprotein_dt_decay(std::size_t gene_id, std::size_t n,
                            const Parameters &params) const;
-  double dprotein_dt(std::size_t protein_i, std::size_t n,
+  double dprotein_dt(std::size_t protein_i,
+                     const std::vector<std::size_t> &gene_copies, std::size_t n,
                      const Parameters &params) const;
 
   // Runge-Kutta integration variables
@@ -158,7 +158,7 @@ class PetalPhenotype {
 
   std::vector<std::tuple<std::size_t, double>> constitutive_cells;
   std::vector<std::size_t> unique_gene_ids;
-  std::unordered_map<std::size_t, std::vector<std::size_t>> gene_type_copy_idxs;
+  std::vector<std::vector<std::size_t>> gene_type_copy_idxs;
 
   std::vector<std::size_t> genes_n_tfbs;
   std::vector<std::size_t> gene_types;
@@ -174,13 +174,7 @@ class PetalPhenotype {
 
   // Fitness related functions
   double current_fitness(const Parameters &params) const;
-  double flexible_bullseye_fitness(const Parameters &params) const;
   void determine_bullseye_targets(const Parameters &params);
-  double fixed_bullseye_fitness(const Parameters &params) const;
- private:
-  using FitnessFuncType =
-      double(PetalPhenotype::*)(const Parameters &params) const;
-  FitnessFuncType fitness_func;
 };
 
 // PetalPhenotype serialization functions
@@ -205,9 +199,8 @@ inline void from_json(const json &j, PetalPhenotype &petal) {
   j.at("bp").get_to(petal.bullseye_proportions);
 }
 
-const Xoshiro256PlusPlusSIMD::simd_double_type twopi(2.0 * M_PI);
-const Xoshiro256PlusPlusSIMD::simd_double_type one(1.0);
-const Xoshiro256PlusPlusSIMD::simd_double_type minustwo(-2.0);
+const rng::Xoshiro256PlusPlus::simd_double_type TWOPI(2.0 * M_PI);
+const rng::Xoshiro256PlusPlus::simd_double_type MINUSTWOS(-2.0);
 
 /**
  * @brief Use the Box–Muller transform to generate 8 normally distributed
@@ -220,10 +213,10 @@ const Xoshiro256PlusPlusSIMD::simd_double_type minustwo(-2.0);
  * @param rands2 Second SIMD register of uniform random numbers in (0, 1)
  * @param std Standard deviation of normal distribution (mean = 0 is assumed)
  */
-template<class T>
+template <class T>
 inline void generate_wiener_random(T &rands1, T &rands2, const T std) {
-  const T radius = std * sqrt(minustwo * log(rands1));
-  const T theta = twopi * rands2;
+  const T radius = std * sqrt(MINUSTWOS * log(rands1));
+  const T theta = TWOPI * rands2;
   T costheta;
   const T sintheta = sincos(&costheta, theta);
 
