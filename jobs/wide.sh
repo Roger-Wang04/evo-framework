@@ -3,7 +3,7 @@
 #SBATCH -A VROOMANS-SL2-CPU
 #SBATCH -c 32
 #SBATCH --time=36:00:00
-#SBATCH --array=9
+#SBATCH --array=0-9
 #SBATCH -p sapphire
 
 # Exit immediatly if a command exits with a non-zero exit status
