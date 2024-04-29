@@ -47,6 +47,8 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                   std::vector<double>(params.n_dev_cells, 0.0)),
       protein_states(params.n_gene_types,
                      std::vector<double>(params.n_dev_cells, 0.0)),
+      mrna_transcr_activity_k(genotype.n_genes,
+                              std::vector<double>(params.n_dev_cells, 0.0)),
       protein_states_k(params.n_gene_types + params.n_signal_gene_types,
                        std::vector<double>(params.n_dev_cells, 0.0)),
 
@@ -192,6 +194,8 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
       genotype_n_gene_types, std::vector<double>(n_dev_cells, 0.0));
   this->protein_states =
       CellsConcentrations(n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+  this->mrna_transcr_activity_k = CellsConcentrations(
+      genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0));
 
   this->protein_states_k =
       CellsConcentrations(params.n_gene_types + n_signal_gene_types,
@@ -447,6 +451,31 @@ void PetalPhenotype::cell_cell_signalling(const Parameters &params) {
   }
 }
 
+void PetalPhenotype::prepare_genes_transcription_activity(const Parameters &params) {
+  for (std::size_t gene_id = 0; gene_id < params.n_gene_types + params.n_signal_gene_types; gene_id++) {
+    const auto &tfbs_assoc_genes = this->protein_tfbs_assoc_genes[gene_id];
+    const auto &tfbs_idxs_assoc_genes =
+        this->protein_tfbs_idxs_assoc_genes[gene_id];
+    const auto &gene_protein_states = this->protein_states_k[gene_id];
+
+    for (std::size_t j = 0; j < tfbs_assoc_genes.size(); j++) {
+      const std::size_t gene_i = tfbs_assoc_genes[j];
+      const std::size_t tfbs_i = tfbs_idxs_assoc_genes[j];
+
+      const double weight = this->tfbs_weights[tfbs_i];
+      const double binding_affinity2 = this->tfbs_binding_affinities2[tfbs_i];
+
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        const double protein_conc2 =
+            gene_protein_states[n] * gene_protein_states[n];
+
+        mrna_transcr_activity_k[gene_i][n] +=
+            weight * math::hill(protein_conc2, binding_affinity2);
+      }
+    }
+  }
+}
+
 constexpr static double TWO_THIRDS = 2.0 / 3.0;
 
 // ----------------------------------------------
@@ -462,6 +491,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   std::copy(this->protein_states.cbegin(), this->protein_states.cend(),
             this->protein_states_k.begin());
   this->cell_cell_signalling(params);
+  this->prepare_genes_transcription_activity(params);
 #ifdef USE_PIGMENT
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     this->substrate_k[n] = substrate_mm(this->substrate[n], params);
@@ -572,6 +602,8 @@ void PetalPhenotype::prepare_rk_mrna_protein_states(
 
   // We also need to recalculate signal states at this new increment
   this->cell_cell_signalling(params);
+
+  this->prepare_genes_transcription_activity(params);
 }
 
 void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
@@ -710,7 +742,7 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
 #endif
 }
 
-static constexpr std::size_t N_SIMD_RANDS =
+constexpr static std::size_t N_SIMD_RANDS =
     rng::Xoshiro256PlusPlus::N_SIMD_RANDS;
 
 void PetalPhenotype::generate_intracellular_random_numbers(
@@ -877,8 +909,18 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 
 [[nodiscard]] double PetalPhenotype::dmrna_dt(std::size_t gene_i, std::size_t n,
                                               std::size_t tfbs_offset) const {
-  return this->dmrna_dt_enhancer(gene_i, n, tfbs_offset) -
-         this->dmrna_dt_decay(gene_i, n);
+  const double transcr = this->mrna_transcr_activity_k[gene_i][n];
+  const double gene_activation = [&]() {
+    if (transcr > 0.0) {
+      const double trscr2 = transcr * transcr;
+      const double gene_max_expr = this->genes_max_exprs[gene_i];
+      return gene_max_expr * math::hill(trscr2, 1.0);
+    } else {
+      return 0.0;
+    }
+  }();
+
+  return gene_activation - this->dmrna_dt_decay(gene_i, n);
 }
 
 [[nodiscard]] double PetalPhenotype::get_tfbs_activity(std::size_t tfbs_offset,
@@ -1100,6 +1142,12 @@ void PetalPhenotype::update_dimer_states(const Parameters &params) {
 void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype,
                                         const Parameters &params) {
   std::set<std::size_t> unique_gene_ids_set;
+  this->protein_tfbs_assoc_genes =
+      std::vector<std::vector<std::size_t>>(params.n_gene_types + params.n_signal_gene_types,
+                                            std::vector<std::size_t>());
+  this->protein_tfbs_idxs_assoc_genes =
+      std::vector<std::vector<std::size_t>>(params.n_gene_types + params.n_signal_gene_types,
+                                            std::vector<std::size_t>());
 
   for (std::size_t gene_i = 0; gene_i < genotype.chromosome.size(); gene_i++) {
     const auto &gene = genotype.chromosome[gene_i];
@@ -1132,6 +1180,9 @@ void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype,
       this->tfbs_types.push_back(tfbs_type);
       this->tfbs_weights.push_back(tfbs.weight);
       this->tfbs_binding_affinities2.push_back(tfbs.binding_affinity2);
+
+      this->protein_tfbs_assoc_genes[tfbs_type].push_back(gene_i);
+      this->protein_tfbs_idxs_assoc_genes[tfbs_type].push_back(this->tfbs_types.size() - 1);
     }
   }
 

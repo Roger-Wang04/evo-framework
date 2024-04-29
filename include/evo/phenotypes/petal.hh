@@ -57,6 +57,7 @@ class PetalPhenotype {
   void diffusion(const Parameters &params, Eigen::MatrixXd &b,
                  const Solver &solver);
   void cell_cell_signalling(const Parameters &params);
+  void prepare_genes_transcription_activity(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
   void prepare_rk_mrna_protein_states(const CellsConcentrations &mrna_ks,
                                       const CellsConcentrations &protein_ks,
@@ -109,6 +110,7 @@ class PetalPhenotype {
 
   // Runge-Kutta integration variables
   // mRNA and protein values at various sampled value
+  CellsConcentrations mrna_transcr_activity_k;
   CellsConcentrations mrna_states_k;
   CellsConcentrations protein_states_k;
 
@@ -167,6 +169,9 @@ class PetalPhenotype {
   std::vector<std::size_t> tfbs_types;
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
+
+  std::vector<std::vector<std::size_t>> protein_tfbs_assoc_genes;
+  std::vector<std::vector<std::size_t>> protein_tfbs_idxs_assoc_genes;
 
   void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);
   void get_diffusing_gene_ids(const Genotype &genotype,
