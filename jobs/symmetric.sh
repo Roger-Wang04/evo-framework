@@ -32,14 +32,14 @@ END
 if [[ $1 = "recover" ]]; then
   # Recover run
   echo "!!! Recovering"
-  ./new_build/evo \
+  ./build/evo \
     --n-generations=$n_gens \
     --n-threads="${SLURM_CPUS_PER_TASK}" \
     --overwrite-parameters="$overwrite_params" \
     --recover-run="./results/$run_name"
 else
   # Start new run
-  ./new_build/evo \
+  ./build/evo \
     --n-generations=$n_gens \
     --n-threads="${SLURM_CPUS_PER_TASK}" \
     --overwrite-parameters="$overwrite_params" \
