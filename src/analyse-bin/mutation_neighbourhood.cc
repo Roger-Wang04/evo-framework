@@ -89,7 +89,7 @@ void mutation_neighbourhood_analysis(int argc, char *argv[]) {
 
   // Set up thread pool and RNGs
   std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
-  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
+  thread_pool::init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
 
   mutation_neighbourhood(agent, params, cli_args);
 }
@@ -101,14 +101,14 @@ void mutation_neighbourhood(Agent<G, PetalPhenotype> &agent,
                             const MutationNeighbourhoodCLI &cli_args) {
   const std::size_t morphology_id = agent.phenotype.morphology_id;
 
-  BS::multi_future<double> futures = pool.submit_sequence(
+  BS::multi_future<double> futures = thread_pool::pool.submit_sequence(
       std::size_t{0}, cli_args.mutation_samples, [&](std::size_t) {
         auto agent_copy = agent;  // Copy agent
 
-        agent_copy.genotype.mutate(params, thread_rng);
+        agent_copy.genotype.mutate(params, thread_pool::thread_rng);
 
         agent_copy.phenotype =
-            PetalPhenotype(agent_copy.genotype, params, thread_rng);
+            PetalPhenotype(agent_copy.genotype, params, thread_pool::thread_rng);
 
         if (cli_args.fixed_morphology) {
           // Evaluate mutated genome on the same morphology as the given agent
@@ -116,7 +116,7 @@ void mutation_neighbourhood(Agent<G, PetalPhenotype> &agent,
           agent_copy.phenotype.set_morphology(morphology_id, params);
         }
 
-        agent_copy.phenotype.determine_fitness(params, thread_rng);
+        agent_copy.phenotype.determine_fitness(params, thread_pool::thread_rng);
 
         return agent_copy.phenotype.fitness;
       });

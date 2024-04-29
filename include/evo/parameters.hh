@@ -120,7 +120,7 @@ inline Parameters::Parameters() {
   }
   this->constitutive_gene_type = 0; // 0 is the morphogen gene
   this->constitutive_gene_conc = 600.0;
-  this->use_housekeeping_gene = false;
+  this->use_housekeeping_gene = true;
   this->housekeeping_gene_type = 11;
   this->housekeeping_gene_initial_conc = 200.0;
 

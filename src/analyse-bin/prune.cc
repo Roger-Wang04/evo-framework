@@ -92,7 +92,7 @@ void prune_analysis(int argc, char *argv[]) {
 
   // Set up thread pool and RNGs
   std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
-  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
+  thread_pool::init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
 
   prune_agent(agent, params, cli_args);
 }
@@ -112,7 +112,7 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 
   while (true) {
     auto prunes = agent.genotype.get_all_prunes();
-    // std::shuffle(prunes.begin(), prunes.end(), thread_rng);
+    // std::shuffle(prunes.begin(), prunes.end(), thread_pool::thread_rng);
 
     LOG_S(INFO) << prunes.size() << " possible prunes";
 
@@ -120,7 +120,7 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
       break;
     }
 
-    BS::multi_future<double> futures = pool.submit_sequence(
+    BS::multi_future<double> futures = thread_pool::pool.submit_sequence(
       std::size_t{0}, prunes.size(), [&](std::size_t i) {
         const auto &prune = prunes[i];
 
@@ -166,9 +166,9 @@ template <class G>
 double evaluate_single_morphology(Agent<G, PetalPhenotype> &agent,
                                   const Parameters &params,
                                   std::size_t morphology_id) {
-  agent.phenotype = PetalPhenotype(agent.genotype, params, thread_rng);
+  agent.phenotype = PetalPhenotype(agent.genotype, params, thread_pool::thread_rng);
   agent.phenotype.set_morphology(morphology_id, params);
-  agent.phenotype.determine_fitness(params, thread_rng);
+  agent.phenotype.determine_fitness(params, thread_pool::thread_rng);
 
   return agent.phenotype.fitness;
 }
@@ -183,8 +183,8 @@ double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
   // Develop and calculate fitness for `n_morphologies` different morphologies
   for (std::size_t r = 0; r < n_morphologies; r++) {
     // This constructor assigns a random morphology
-    agent.phenotype = PetalPhenotype(agent.genotype, params, thread_rng);
-    agent.phenotype.determine_fitness(params, thread_rng);
+    agent.phenotype = PetalPhenotype(agent.genotype, params, thread_pool::thread_rng);
+    agent.phenotype.determine_fitness(params, thread_pool::thread_rng);
 
     sum_fitness += agent.phenotype.fitness;
   }

@@ -107,12 +107,12 @@ void develop_analysis(int argc, char *argv[]) {
   Parameters params = load_parameters(run_dir_serializer, cli_args);
   Phenotype::pre_run(params);
 
-  Agent<Genotype, PetalPhenotype> agent =
+  Agent<Genotype, Phenotype> agent =
       load_agent<Genotype, Phenotype>(run_dir_serializer, cli_args);
 
   // Set up thread pool and RNGs
   std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
-  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
+  thread_pool::init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
 
   if (cli_args.all_morphologies) {
     develop_agent_all_morphologies(agent, params, cli_args);
@@ -138,7 +138,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   // Copy agent and determine its fitness before manually developing and saving
   // protein states
   auto agent_copy = agent;
-  agent_copy.phenotype.determine_fitness(params, thread_rng);
+  agent_copy.phenotype.determine_fitness(params, thread_pool::thread_rng);
 
   // Then develop the original agent manually. We don't bother with fitness as
   // we we got that through calling `determine_fitness` on a copy of agent above
@@ -162,7 +162,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
     }
 
 #ifdef USE_STOCHASTIC_DIFF
-    phenotype.intracellular_dynamics_stoch(params, thread_rng);
+    phenotype.intracellular_dynamics_stoch(params, thread_pool::thread_rng);
 #else
     phenotype.intracellular_dynamics(params);
 #endif
@@ -194,16 +194,16 @@ void develop_agent_all_morphologies(Agent<G, PetalPhenotype> &agent,
                                     const DevelopCLIArgs &cli_args) {
   // Set up thread pool and RNGs
   std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
-  init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
+  thread_pool::init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
 
-  BS::multi_future<double> futures = pool.submit_sequence(
+  BS::multi_future<double> futures = thread_pool::pool.submit_sequence(
       std::size_t{0}, params.n_morphologies, [&](std::size_t morphology_id) {
         auto agent_copy = agent;  // Copy agent
 
         agent_copy.phenotype =
-            PetalPhenotype(agent_copy.genotype, params, thread_rng);
+            PetalPhenotype(agent_copy.genotype, params, thread_pool::thread_rng);
         agent_copy.phenotype.set_morphology(morphology_id, params);
-        agent_copy.phenotype.determine_fitness(params, thread_rng);
+        agent_copy.phenotype.determine_fitness(params, thread_pool::thread_rng);
 
         return agent_copy.phenotype.fitness;
       });

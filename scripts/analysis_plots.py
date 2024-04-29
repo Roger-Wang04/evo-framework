@@ -20,7 +20,7 @@ from multiprocessing import Pool
 
 CURRENT_DIR = Path(os.path.dirname(os.path.realpath(__file__)))
 PROJECT_ROOT = Path(CURRENT_DIR / "../").resolve()
-DEFAULT_ANALYSE_BIN = f"{PROJECT_ROOT}/build/analyse"
+DEFAULT_ANALYSE_BIN = Path(f"{PROJECT_ROOT}/build/analyse")
 
 def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl.colormaps["magma"]):
     fig, axs = plt.subplots(ncols=len(proteins_viz), nrows=1, figsize=(
@@ -330,6 +330,9 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         PROJECT_ROOT / "analysis_output" / run_name / f"development_pruned_{best_agent['id']}.json")
     development_timeseries_plot(development)
     plt.savefig(figures_path / f"development_timeseries_{best_agent['id']}.png", dpi=300)
+
+    # Movie
+    make_movie(development, cells, figures_path / f"{run_name}.mp4")
 
     # Plot fitness/genome evolution
     fitness_genome_evolution_plot(run_path, gens=gen, step=500)

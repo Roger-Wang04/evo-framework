@@ -75,8 +75,9 @@ static inline T rotl(const T x, int k) {
 static std::array<Xoshiro256PlusPlus::result_type, 4> long_jump(
     const Xoshiro256PlusPlus::serial_state_type &initial_state) {
   static const Xoshiro256PlusPlus::result_type LONG_JUMP[] = {
-      0x76e15d3efefdcbbf, 0xc5004e441c522fb3, 0x77710069854ee241,
-      0x39109bb02acbe635};
+      0x76e15d3efefdcbbf, 0xc5004e441c522fb3,
+      0x77710069854ee241, 0x39109bb02acbe635
+  };
 
   std::array<Xoshiro256PlusPlus::result_type, 4> local_state(initial_state);
   std::array<Xoshiro256PlusPlus::result_type, 4> temp({0, 0, 0, 0});

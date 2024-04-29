@@ -3,6 +3,7 @@
 
 #include <iostream>
 
+namespace thread_pool {
 thread_local rng::RNG thread_rng;
 BS::thread_pool pool;
 
@@ -28,3 +29,4 @@ void init_thread_pool_and_rngs(std::size_t n_threads, std::size_t seed,
     Phenotype::pre_run_thread(params);
   });
 }
+}  // namespace thread_pool

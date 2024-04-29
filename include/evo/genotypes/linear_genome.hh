@@ -96,7 +96,7 @@ class Gene {
   std::optional<std::pair<double, double>> ks;
 #endif
 
-  const static std::size_t TFBS_RESERVE_SIZE = 20;
+  constexpr static std::size_t TFBS_RESERVE_SIZE = 20;
 
   Gene() = default;
 
