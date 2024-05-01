@@ -728,7 +728,7 @@ void PetalPhenotype::generate_intracellular_random_numbers(
 
       // This function overwrites the (uniformly distributed) rand variables
       // with the normally distributed random variables
-      generate_wiener_random(rands1, rands2, sqrt_dt_vec);
+      math::generate_wiener_random(rands1, rands2, sqrt_dt_vec);
 
       for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
         this->Ws_mrna[gene_i][rn + i] = rands1[i];
@@ -748,7 +748,7 @@ void PetalPhenotype::generate_intracellular_random_numbers(
       auto rands1 = rng.next_doubles_simd();
       auto rands2 = rng.next_doubles_simd();
 
-      generate_wiener_random(rands1, rands2, sqrt_dt_vec);
+      math::generate_wiener_random(rands1, rands2, sqrt_dt_vec);
 
       for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
         this->Ws_protein[gene_id][rn + i] = rands1[i];

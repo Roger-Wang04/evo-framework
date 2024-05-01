@@ -30,11 +30,12 @@ void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &,
                                     const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:Mh";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:MSh";
   static struct option long_opts[] = {
     {"dev-time", required_argument, nullptr, 'T'},
     {"sample-frequency", required_argument, nullptr, 'F'},
     {"all-morphologies", required_argument, nullptr, 'M'},
+    {"protein-states", required_argument, nullptr, 'S'},
     {"help", no_argument, nullptr, 'h'},
     BASE_LONG_OPTS,
     {nullptr, no_argument, nullptr, 0},
@@ -63,6 +64,10 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
 
       case 'M':  // -M or --all-morphologies
         this->all_morphologies = true;
+        break;
+
+      case 'S':  // -S or --protein-states
+        this->all_morphologies_protein_states = true;
         break;
 
       case 'h':  // -h or --help
@@ -196,7 +201,7 @@ void develop_agent_all_morphologies(Agent<G, PetalPhenotype> &agent,
   std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
   thread_pool::init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
 
-  BS::multi_future<double> futures = thread_pool::pool.submit_sequence(
+  BS::multi_future<json> futures = thread_pool::pool.submit_sequence(
       std::size_t{0}, params.n_morphologies, [&](std::size_t morphology_id) {
         auto agent_copy = agent;  // Copy agent
 
@@ -205,18 +210,31 @@ void develop_agent_all_morphologies(Agent<G, PetalPhenotype> &agent,
         agent_copy.phenotype.set_morphology(morphology_id, params);
         agent_copy.phenotype.determine_fitness(params, thread_pool::thread_rng);
 
-        return agent_copy.phenotype.fitness;
+        json measures;
+        measures["fitness"] = agent_copy.phenotype.fitness;
+        measures["ry"] = std::get<1>(agent_copy.phenotype.bullseye_proportions);
+
+        if (cli_args.all_morphologies_protein_states) {
+          measures["protein_states"] = agent_copy.phenotype.protein_states;
+        }
+
+        return measures;
       });
 
-  std::vector<double> morphologies_fitnesses = futures.get();
+  std::vector<json> morphologies_measures = futures.get();
 
   json result;
   result["agent"] = agent;
-  result["morphologies_fitnesses"] = morphologies_fitnesses;
+  result["morphologies_measures"] = morphologies_measures;
 
   // Save morphologies fitnesses
-  std::string develop_filename =
-      cli_args.generate_agent_filename_stem("morphology_fitnesses") + ".json";
+  std::string develop_filename = [&]() {
+    if (cli_args.all_morphologies_protein_states) {
+      return cli_args.generate_agent_filename_stem("morphology_protein_states") + ".json";
+    } else {
+      return cli_args.generate_agent_filename_stem("morphology_fitnesses") + ".json";
+    }
+  }();
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
 }
 
@@ -230,6 +248,7 @@ void print_help_develop(const char *program_name) {
             << DEFAULT_SAMPLE_FREQUENCY
             << "]\n"
                "  -M, --all-morphologies\n"
+               "  -S, --protein-states\n"
                "  -h, --help   Print help\n"
             << BASE_OPTIONS_HELP;
   exit(1);
