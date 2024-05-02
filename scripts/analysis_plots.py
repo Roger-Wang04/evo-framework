@@ -260,6 +260,17 @@ def get_conserved_ancestry(ancestor_agents, ancestry, step=20):
     return gens, conserved_As, n_conserved
 
 
+def get_75_fitness_gen(run_path: Path, freq_save_data: int, n_gens: int):
+    first_gen = -1
+
+    for gen in range(0, n_gens, freq_save_data):
+        best_agent = load_json(run_path / f"best_agent_{gen}.json")
+        if best_agent["phenotype"]["fitness"] >= 75.0:
+            first_gen = gen
+            break
+
+    return first_gen
+
 def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads: int = 12):
     run_name = run_path.stem
     figures_path = Path(PROJECT_ROOT / f"analysis_output/{run_name}/figures")
@@ -274,6 +285,10 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
 
     print(
         f"Best agent fitness: {best_agent['phenotype']['fitness']} ({best_agent['id']})")
+
+    # Get generation of 75% fitness
+    first_75_fit_gen = get_75_fitness_gen(run_path, run_params["freq_save_data"], gen)
+    (PROJECT_ROOT / "analysis_output" / run_name / "75_fitness_gen.txt").write_text(str(first_75_fit_gen))
 
     print("PRUNING")
     cmd = [
