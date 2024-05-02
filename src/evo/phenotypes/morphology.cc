@@ -30,6 +30,8 @@ Morphology::Morphology(const json &cells_json, std::size_t id,
   // Initialise cell interaction matrices (diffusion and signalling)
   this->init_diffusion_laplacians(n_diffusion_laplacians, diffusion_coeffs,
                                   params);
+
+  this->determine_cell_circumferences();
 }
 
 void Morphology::init_interaction_list() {
@@ -114,5 +116,23 @@ void Morphology::set_diffusion_coeffs(
     }
 
     laplacian.makeCompressed();
+  }
+}
+
+void Morphology::determine_cell_circumferences() {
+  for (auto &cell : this->cells) {
+    std::size_t n_edges = cell.edges.size();
+
+    for (std::size_t i = 0; i < n_edges; i++) {
+      std::size_t j = (i + 1) % n_edges;
+
+      const auto &edge_i = cell.edges[i];
+      const auto &edge_j = cell.edges[j];
+
+      const double dist_x = std::get<0>(edge_i) - std::get<0>(edge_j);
+      const double dist_y = std::get<1>(edge_i) - std::get<1>(edge_j);
+
+      cell.circumference += std::sqrt(dist_x * dist_x + dist_y * dist_y);
+    }
   }
 }

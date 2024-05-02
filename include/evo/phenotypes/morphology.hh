@@ -16,6 +16,7 @@ using SparseMatrix = Eigen::SparseMatrix<double, Eigen::RowMajor>;
 struct Cell {
   std::size_t id;
   double area;
+  double circumference{0.0};
   double x;
   double y;
   int is_constitutive;
@@ -72,4 +73,5 @@ class Morphology {
                                  const Parameters &params);
   void set_diffusion_coeffs(const std::vector<double> &diffusion_coeffs,
                             const Parameters &params);
+  void determine_cell_circumferences();
 };
