@@ -5,7 +5,7 @@ from sklearn import cluster
 import pandas as pd
 import numpy as np
 
-def cell_pca(x_all, x_fit, exclusion_list=None):
+def cell_pca(x_all, x_fit, n_components=2, exclusion_list=None):
     # Set up the dataframes for PCA. x contains the data, y contains the descriptors
     if exclusion_list is None:
         exclusion_list = []
@@ -21,19 +21,17 @@ def cell_pca(x_all, x_fit, exclusion_list=None):
     x_all = SScaler.transform(x_all)
 
     # Set up the PCA
-    pca = PCA(n_components=2)
+    pca = PCA(n_components=n_components)
 
     # Get the PCs and the relative contributions of PC1 and PC2
     pca.fit(x_fit)
     principal_components = pca.transform(x_all)
-    percPC1 = round(list(pca.explained_variance_ratio_)[0] * 100, 2)
-    percPC2 = round(list(pca.explained_variance_ratio_)[1] * 100, 2)
 
-    # Create a transformed dataframe
     df_PCA = pd.DataFrame(data=principal_components)
-    df_PCA.rename(columns={0: "PC1", 1: "PC2"}, inplace=True)
 
-    return [df_PCA, percPC1, percPC2]
+    df_PCA.rename(columns={i: f"PC{i+1}" for i in range(n_components)}, inplace=True)
+
+    return pca, df_PCA
 
 def hex(rgb):
     r, g, b = rgb

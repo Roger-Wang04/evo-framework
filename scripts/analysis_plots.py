@@ -15,12 +15,13 @@ import argparse
 from functools import partial
 from math import prod
 import networkx as nx
+from adjustText import adjust_text
 from multiprocessing import Pool
 
 
 CURRENT_DIR = Path(os.path.dirname(os.path.realpath(__file__)))
-PROJECT_ROOT = Path(CURRENT_DIR / "../").resolve()
-DEFAULT_ANALYSE_BIN = Path(f"{PROJECT_ROOT}/build/analyse")
+PROJECT_ROOT = Path(CURRENT_DIR / "..").resolve()
+DEFAULT_ANALYSE_BIN = PROJECT_ROOT / "build" / "analyse"
 
 def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl.colormaps["magma"]):
     fig, axs = plt.subplots(ncols=len(proteins_viz), nrows=1, figsize=(
@@ -48,15 +49,17 @@ def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl
 
 def pca_cluster_plot(protein_states, cells, noise=0.0):
     proteins_df = pd.DataFrame(protein_states)
-    df_pca, _, _ = cell_pca(proteins_df, proteins_df)
+    pca, df_pca = cell_pca(proteins_df, proteins_df)
     label_colours = cell_cluster(df_pca, noise)[1]
+    percPC1 = round(list(pca.explained_variance_ratio_)[0] * 100, 2)
+    percPC2 = round(list(pca.explained_variance_ratio_)[1] * 100, 2)
 
     fig, axs = plt.subplots(nrows=1, ncols=2, figsize=(6.2, 2.8), dpi=300)
 
     ax = axs[0]
 
-    ax.set_xlabel(f"PC1")
-    ax.set_ylabel(f"PC2")
+    ax.set_xlabel(f"PC1 ({percPC1}%)")
+    ax.set_ylabel(f"PC2 ({percPC2}%)")
     ax.grid(True, alpha=0.5)
     ax.scatter(df_pca["PC1"], df_pca["PC2"],
                color=label_colours, zorder=55, s=2)
@@ -74,6 +77,53 @@ def pca_cluster_plot(protein_states, cells, noise=0.0):
     ax_petal.axis("off")
 
     return fig, axs
+
+
+def pca_variable_factor_plot(protein_states):
+    proteins_df = pd.DataFrame(protein_states)
+    pca, df_pca = cell_pca(proteins_df, proteins_df)
+    percPC1 = round(list(pca.explained_variance_ratio_)[0] * 100, 2)
+    percPC2 = round(list(pca.explained_variance_ratio_)[1] * 100, 2)
+
+    fig, ax = plt.subplots(figsize=(4, 4), dpi=200)
+
+    an = np.linspace(0, 2 * np.pi, 100)
+    plt.plot(np.cos(an), np.sin(an), color="black")
+
+    mags = [np.sqrt(pca.components_[0][i]**2 + pca.components_[1][i]**2) for i in range(len(pca.components_[0]))]
+    texts = []
+
+    cmap = mpl.colormaps["cividis"]
+    norm = mpl.colors.Normalize(vmin=np.min(mags), vmax=np.max(mags))
+
+    for i in range(len(pca.components_[0])):
+        xi = pca.components_[0][i]
+        yi = pca.components_[1][i]
+
+        if np.linalg.norm(np.array([xi, yi])) < 0.01:
+            continue
+
+        plt.arrow(0,0,
+                  color=cmap(norm(mags[i])),
+                  dx=xi, dy=yi,
+                  head_width=0.03, head_length=0.03,
+                  length_includes_head=True)
+
+        t = plt.text(pca.components_[0, i],
+                     pca.components_[1, i],
+                     s=f"{i}")
+        texts.append(t)
+
+    adjust_text(texts)
+
+    plt.hlines(0, xmin=-1.0, xmax=1.0, color="black", linestyle=":")
+    plt.vlines(0, ymin=-1.0, ymax=1.0, color="black", linestyle=":")
+
+    ax.set_xlabel(f"PC1 ({percPC1}%)")
+    ax.set_ylabel(f"PC2 ({percPC2}%)")
+    ax.grid(True, alpha=0.5)
+
+    return fig, ax
 
 
 def get_population_length_dist(pop):
@@ -273,7 +323,7 @@ def get_75_fitness_gen(run_path: Path, freq_save_data: int, n_gens: int):
 
 def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads: int = 12):
     run_name = run_path.stem
-    figures_path = Path(PROJECT_ROOT / f"analysis_output/{run_name}/figures")
+    figures_path = PROJECT_ROOT / f"analysis_output" / run_name / "figures"
     figures_path.mkdir(parents=True, exist_ok=True)
 
     print(f"--- {run_name} ---")
@@ -303,13 +353,28 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     print(f"Running {cmd}")
     subprocess.run(cmd, check=True)
 
+    pruned_best_agent_path = PROJECT_ROOT / "analysis_output" / run_name / f"pruned_{best_agent['id']}.json"
+
     print("DEVELOPING PRUNED")
     cmd = [
         analyse_bin,
         "develop",
-        "-A", PROJECT_ROOT / "analysis_output" / run_name / f"pruned_{best_agent['id']}.json",
+        "-A", pruned_best_agent_path,
         "-R", run_path,
         "-P", f'{{"morphology_database": "{database_path}"}}'
+    ]
+    print(f"Running {cmd}")
+    subprocess.run(cmd, check=True)
+
+    # Develop all morphologies
+    cmd = [
+        analyse_bin,
+        "develop",
+        "-A", pruned_best_agent_path,
+        "-R", run_path,
+        "-t", f"{threads}",
+        "-P", f'{{"morphology_database": "{database_path}"}}',
+        "-M"
     ]
     print(f"Running {cmd}")
     subprocess.run(cmd, check=True)
@@ -327,18 +392,28 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     G = grn_to_graphviz(grn)
     G.write_pdf(figures_path / f"network_pruned_{best_agent['id']}.pdf")
 
-    # Visualize 2D phenotype
+    # Pruned agent protein states
+    development_pruned = load_json(
+        PROJECT_ROOT / f"analysis_output" / run_name / f"development_pruned_{best_agent['id']}.json")
+    protein_states_pruned = array(development_pruned["samples"][-1][1]["protein_states"]).T
+
     protein_states = np.array(best_agent["phenotype"]["protein_states"]).T
     morphology_id = best_agent["phenotype"]["morphology_id"]
     cells = load_json(
         PROJECT_ROOT / run_params['morphology_database'] / f"morphology_{morphology_id}.json")
 
-    visualize_proteins_plot(protein_states, cells)
-    plt.savefig(figures_path / f"proteins_{best_agent['id']}.png", dpi=300)
+    for (proteins, prefix) in ((protein_states, ""), (protein_states_pruned, "pruned_")):
+        # Visualize 2D phenotype
+        visualize_proteins_plot(proteins, cells)
+        plt.savefig(figures_path / f"proteins_{prefix}{best_agent['id']}.png", dpi=300)
 
-    # Visualize PCA and clusters
-    pca_cluster_plot(protein_states, cells)
-    plt.savefig(figures_path / f"pca_cluster_{best_agent['id']}.png", dpi=300)
+        # Visualize PCA and clusters
+        pca_cluster_plot(proteins, cells)
+        plt.savefig(figures_path / f"pca_cluster_{prefix}{best_agent['id']}.png", dpi=300)
+
+        # PCA Variable factor plot
+        pca_variable_factor_plot(proteins)
+        plt.savefig(figures_path / f"pca_corr_circle_{prefix}{best_agent['id']}.png", dpi=300)
 
     # Visualize development timeseries
     development = load_json(
@@ -364,6 +439,20 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         agent = next(
             filter(lambda agent: agent["id"] == agent_id, pop_gen["agents"]))
         ancestor_agents.append(agent)
+
+    print("Developing ancestors...")
+    for anc_gen, agent_id in reversed(ancestry.items()[::2]):
+        cmd = [
+            analyse_bin,
+            "develop",
+            "-a", str(agent_id),
+            "-g", str(anc_gen),
+            "-F", "700",
+            "-R", run_path,
+            "-P", f'{{"morphology_database": "{database_path}"}}'
+        ]
+        print(f"Running {cmd}")
+        subprocess.run(cmd, check=True)
 
     gens, conserved_As, n_conserved = get_conserved_ancestry(
         ancestor_agents, ancestry)
