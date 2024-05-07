@@ -2,7 +2,8 @@ from helpers import \
     load_best_agent_at_gen, load_population_at_gen, load_run_params, \
     draw_genome, grn_from_chromosome, grn_from_chromosome_compact, \
     grn_to_graphviz, load_json, make_movie, \
-    trace_ancestry, cell_pca, cell_cluster, get_last_generation, adjacency_divergence
+    trace_ancestry, cell_pca, cell_cluster, get_last_generation, adjacency_divergence, \
+    highlight_conserved_graphviz
 from pathlib import Path
 import os
 import numpy as np
@@ -17,6 +18,13 @@ from math import prod
 import networkx as nx
 from adjustText import adjust_text
 from multiprocessing import Pool
+import PIL
+import io
+import umap
+import hdbscan
+from sklearn.preprocessing import StandardScaler
+from matplotlib.patches import Polygon
+from matplotlib.collections import PatchCollection
 
 
 CURRENT_DIR = Path(os.path.dirname(os.path.realpath(__file__)))
@@ -79,6 +87,75 @@ def pca_cluster_plot(protein_states, cells, noise=0.0):
     return fig, axs
 
 
+def umap_cluster_plot(protein_states, cells, random_state=555):
+    proteins_df = pd.DataFrame(protein_states)
+
+    scaled_proteins = StandardScaler().fit_transform(proteins_df)
+    standard_embedding = umap.UMAP(random_state=random_state).fit_transform(scaled_proteins)
+
+    clusterable_embedding = umap.UMAP(
+        n_neighbors=30,
+        min_dist=0.0,
+        n_components=2,
+        random_state=random_state
+    ).fit_transform(scaled_proteins)
+
+    labels = hdbscan.HDBSCAN(
+        min_samples=15,
+        min_cluster_size=20,
+    ).fit_predict(clusterable_embedding)
+
+    fig, axs = plt.subplots(nrows=1, ncols=2, figsize=(5.3, 2.8), dpi=300)
+
+    cmap_name = "Spectral"
+
+    ax = axs[0]
+
+    clustered = labels >= 0
+
+    # non-clustered
+    ax.scatter(standard_embedding[~clustered, 0],
+               standard_embedding[~clustered, 1],
+                color=(0.5, 0.5, 0.5),
+                s=5,
+                alpha=0.5,
+                zorder=100)
+
+    ax.scatter(standard_embedding[clustered, 0],
+               standard_embedding[clustered, 1],
+                c=labels[clustered],
+                s=5,
+                cmap=cmap_name)
+
+    ax.set_xlabel("UMAP1")
+    ax.set_ylabel("UMAP2")
+
+    ax_petal = axs.flat[1]
+    cmap = mpl.colormaps[cmap_name]
+    norm = mpl.colors.Normalize(vmin=0, vmax=np.max(labels))
+
+    for i, cell in enumerate(cells):
+        linewidth = 0.1
+
+        label = labels[i]
+
+        if label >= 0:
+            color = cmap(norm(labels[i]))
+        else:
+            color = "grey"
+
+        ax_petal.fill(*zip(*cell["edges"]), fc=color, ec="white",
+                      linewidth=linewidth, alpha=1, zorder=3)
+
+    ax_petal.set_xlim(-5, 85)
+    ax_petal.set_ylim(-5, 85)
+    ax_petal.axis("off")
+
+    plt.tight_layout()
+
+    return fig, axs
+
+
 def pca_variable_factor_plot(protein_states):
     proteins_df = pd.DataFrame(protein_states)
     pca, df_pca = cell_pca(proteins_df, proteins_df)
@@ -122,6 +199,10 @@ def pca_variable_factor_plot(protein_states):
     ax.set_xlabel(f"PC1 ({percPC1}%)")
     ax.set_ylabel(f"PC2 ({percPC2}%)")
     ax.grid(True, alpha=0.5)
+
+    ax.axis('equal')
+
+    plt.tight_layout()
 
     return fig, ax
 
@@ -270,6 +351,60 @@ def interaction_divergence_plot(ancestor_agents, ancestry):
     return fig, ax
 
 
+def conserved_grn_evolution_plot(ancestor_agents, ancestry, gens, conserved_As, samples_range):
+    fig, axs = plt.subplots(ncols=len(samples_range), nrows=1, dpi=300)
+
+    for k, i in enumerate(samples_range):
+        agent = ancestor_agents[i - 1]
+        grn = grn_from_chromosome(agent["genotype"]["chromosome"])
+        G = highlight_conserved_graphviz(grn_to_graphviz(grn), conserved_As[k])
+        img = np.array(PIL.Image.open(io.BytesIO(G.create_png(prog='dot'))))
+
+        ax = axs.flat[k]
+        ax.imshow(img)
+        ax.set_title(gens[k])
+
+        ax.axis('off')
+
+    plt.tight_layout()
+
+    return fig, axs
+
+
+def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma):
+    fig, axs = plt.subplots(nrows=1, ncols=len(dev_ancestors),
+                            figsize=(len(dev_ancestors) * 3.75, 3), dpi=300)
+
+    for i, (gen, dev) in enumerate(dev_ancestors.items()):
+        cells = load_json(
+            PROJECT_ROOT / f"{run_params['morphology_database']}"
+            / f"morphology_{dev['agent']['phenotype']['morphology_id']}.json")
+        ax = axs.flat[i]
+        ax.set_xlim(-5, 85)
+        ax.set_ylim(3, 93)
+
+        prot_artists = []
+
+        for cell in cells:
+            prot_artists.append(Polygon(cell["edges"]))
+
+        p = PatchCollection(prot_artists)
+        ax.add_collection(p)
+        p.set_cmap(cmap)
+
+        protein_states = dev["samples"][-1][1]["protein_states"][7]
+        norm = mpl.colors.Normalize(vmin=0.0, vmax=np.max(protein_states))
+
+        p.set_facecolor(cmap(norm(protein_states)))
+
+        ax.set_title(gen)
+
+    for ax in axs.flat:
+        ax.axis("off")
+
+    return fig, axs
+
+
 def bullseye_size_plot(gens, ancestry, ancestor_agents):
     fig, ax = plt.subplots(dpi=300)
 
@@ -286,7 +421,7 @@ def bullseye_size_plot(gens, ancestry, ancestor_agents):
     return fig, ax
 
 
-def get_conserved_ancestry(ancestor_agents, ancestry, step=20):
+def get_conserved_ancestry(ancestor_agents, ancestry, step=50):
     samples_range = range(step, len(ancestor_agents), step)
 
     gens = []
@@ -307,7 +442,7 @@ def get_conserved_ancestry(ancestor_agents, ancestry, step=20):
         conserved_As.append(A)
         n_conserved.append(np.count_nonzero(A))
 
-    return gens, conserved_As, n_conserved
+    return gens, conserved_As, n_conserved, samples_range
 
 
 def get_75_fitness_gen(run_path: Path, freq_save_data: int, n_gens: int):
@@ -395,7 +530,7 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     # Pruned agent protein states
     development_pruned = load_json(
         PROJECT_ROOT / f"analysis_output" / run_name / f"development_pruned_{best_agent['id']}.json")
-    protein_states_pruned = array(development_pruned["samples"][-1][1]["protein_states"]).T
+    protein_states_pruned = np.array(development_pruned["samples"][-1][1]["protein_states"]).T
 
     protein_states = np.array(best_agent["phenotype"]["protein_states"]).T
     morphology_id = best_agent["phenotype"]["morphology_id"]
@@ -406,6 +541,10 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         # Visualize 2D phenotype
         visualize_proteins_plot(proteins, cells)
         plt.savefig(figures_path / f"proteins_{prefix}{best_agent['id']}.png", dpi=300)
+
+        # Visualize umap and clusters
+        umap_cluster_plot(proteins, cells)
+        plt.savefig(figures_path / f"umap_cluster_{prefix}{best_agent['id']}.png", dpi=300)
 
         # Visualize PCA and clusters
         pca_cluster_plot(proteins, cells)
@@ -440,22 +579,12 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
             filter(lambda agent: agent["id"] == agent_id, pop_gen["agents"]))
         ancestor_agents.append(agent)
 
-    print("Developing ancestors...")
-    for anc_gen, agent_id in reversed(ancestry.items()[::2]):
-        cmd = [
-            analyse_bin,
-            "develop",
-            "-a", str(agent_id),
-            "-g", str(anc_gen),
-            "-F", "700",
-            "-R", run_path,
-            "-P", f'{{"morphology_database": "{database_path}"}}'
-        ]
-        print(f"Running {cmd}")
-        subprocess.run(cmd, check=True)
-
-    gens, conserved_As, n_conserved = get_conserved_ancestry(
+    gens, conserved_As, n_conserved, samples_range = get_conserved_ancestry(
         ancestor_agents, ancestry)
+
+    # Conserved GRN plot
+    conserved_grn_evolution_plot(ancestor_agents, ancestry, gens, conserved_As, samples_range)
+    plt.savefig(figures_path / "conserved_grns_evo.pdf", dpi=300, bbox_inches="tight")
 
     # Bullseye size plot
     bullseye_size_plot(gens, ancestry, ancestor_agents)
@@ -468,6 +597,30 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     # Interaction divergence plot
     interaction_divergence_plot(ancestor_agents, ancestry)
     plt.savefig(figures_path / "interaction_divergence.png", dpi=300)
+
+    ancestry_samples = reversed(list(ancestry.items())[::2])
+    print("Developing ancestors...")
+    for anc_gen, agent_id in ancestry_samples:
+        cmd = [
+            analyse_bin,
+            "develop",
+            "-a", str(agent_id),
+            "-g", str(anc_gen),
+            "-F", "700",
+            "-R", run_path,
+            "-P", f'{{"morphology_database": "{database_path}"}}'
+        ]
+        print(f"Running {cmd}")
+        subprocess.run(cmd, check=True)
+
+    dev_ancestors = {}
+
+    for anc_gen, agent_id in list(ancestry_samples)[::10]:
+        gen_ancestor = load_json(PROJECT_ROOT / "analysis_output" / run_name / f"development_{agent_id}.json")
+        dev_ancestors[anc_gen] = gen_ancestor
+
+    phenotype_evolution_plot(dev_ancestors, run_params)
+    plt.savefig(figures_path / "phenotype_evolution.png", dpi=300)
 
 
 if __name__ == "__main__":
