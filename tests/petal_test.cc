@@ -1,4 +1,5 @@
 #include "evo/phenotypes/petal.hh"
+#include "evo/math.hh"
 #include "test_utils.hh"
 #include <thirdparty/Xoshiro256PlusPlusSIMD.hh>
 
@@ -420,7 +421,7 @@ TEST(PetalPhenotype, WienerProcessRNGs) {
     auto rands1 = simd_rng.next_doubles_simd();
     auto rands2 = simd_rng.next_doubles_simd();
 
-    generate_wiener_random(rands1, rands2, EXPECTED_STDEV_VEC);
+    math::generate_wiener_random(rands1, rands2, EXPECTED_STDEV_VEC);
 
     mean_sum += rands1[0] + rands1[1] + rands1[2] + rands1[3] +
         rands2[0] + rands2[1] + rands2[2] + rands2[3];

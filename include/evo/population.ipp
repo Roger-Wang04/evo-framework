@@ -54,6 +54,7 @@ template <class G, class P>
   requires gpm::GPM<G, P>
 void Population<G, P>::selection(const Parameters &params) {
   this->roulette_wheel_selection(params);
+  // this->linear_rank_selection(params);
 }
 
 template <class G, class P>
@@ -89,30 +90,30 @@ void Population<G, P>::linear_rank_selection(const Parameters &params) {
   constexpr double sp = 1.5;
   const std::size_t n = params.pop_size;
 
-  // Get a vector of all agent ids
-  std::vector<std::size_t> sorted_agent_ids;
-  sorted_agent_ids.reserve(n);
-  for (const auto &agent : this->agents) {
-    sorted_agent_ids.push_back(agent.id);
-  }
-
   // Sort agent ids by their fitness in descending order
-  std::sort(sorted_agent_ids.begin(), sorted_agent_ids.end(),
-            [&](std::size_t idx_a, std::size_t idx_b) {
-              return this->agents[idx_a].phenotype.fitness >
-                     this->agents[idx_b].phenotype.fitness;
+  // NOTE: we can do this in-place (i.e. without making a copy of the big agent
+  // vector) because the weighted probability selection loop is independent of
+  // order. Furthermore, we preserve the linearity and monotonicity of the
+  // agent ids in the agents vector because the agents are overwritten by the
+  // new agents vector (which is linear and monotonic in agent ids) after
+  // selection
+  std::sort(this->agents.begin(), this->agents.end(),
+            [&](const auto &agent_a, const auto &agent_b) {
+              return agent_a.phenotype.fitness >
+                     agent_b.phenotype.fitness;
             });
 
-  // Now that we sorted the agents, we create create an agent index -> rank map
+  // Now that we sorted the agents, we create create an agent id -> rank map
   // so that we can easily look up an agent's rank (and thus its probability of
   // selection)
-  std::unordered_map<std::size_t, std::size_t> agent_id_rank_map;
+  std::unordered_map<std::int64_t, std::size_t> agent_id_rank_map;
   for (std::size_t i = 0; i < n; i++) {
-    agent_id_rank_map[sorted_agent_ids[i]] = i;
+    const auto &agent = this->agents[i];
+    agent_id_rank_map[agent.id] = i;
   }
 
   // Calculate the probabilities for each rank
-  std::vector<double> rank_probabilities(0.0, n);
+  std::vector<double> rank_probabilities(n, 0.0);
   for (std::size_t i = 0; i < n; i++) {
     std::size_t rank = i + 1;
     rank_probabilities[i] = (sp - (2 * sp - 2) * (rank - 1) / (n - 1)) / n;
