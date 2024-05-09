@@ -135,8 +135,8 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 
     // Apply the prune which keeps the maximum fitness
     std::size_t max_fitness_idx = std::distance(
-        prune_fitnesses.begin(),
-        std::max_element(prune_fitnesses.begin(), prune_fitnesses.end()));
+        prune_fitnesses.cbegin(),
+        std::max_element(prune_fitnesses.cbegin(), prune_fitnesses.cend()));
 
     LOG_S(INFO) << "Max fitness prune: " << prune_fitnesses[max_fitness_idx];
 

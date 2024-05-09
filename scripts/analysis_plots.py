@@ -101,8 +101,8 @@ def umap_cluster_plot(protein_states, cells, random_state=555):
     ).fit_transform(scaled_proteins)
 
     labels = hdbscan.HDBSCAN(
-        min_samples=15,
-        min_cluster_size=20,
+        min_samples=20,
+        min_cluster_size=16,
     ).fit_predict(clusterable_embedding)
 
     fig, axs = plt.subplots(nrows=1, ncols=2, figsize=(5.3, 2.8), dpi=300)
@@ -302,6 +302,135 @@ def development_timeseries_plot(development, n_genes=12, sample_freq=5):
     return fig, axs
 
 
+def development_timeseries_plot_compact(development, run_params, n_genes=12, sample_freq=5):
+    mean_timeseries = {i: [] for i in range(n_genes)}
+    std_timeseries = {i: [] for i in range(n_genes)}
+
+    for (_, pheno) in development["samples"]:
+        for i, proteins in enumerate(pheno["protein_states"]):
+            avg_cell_protein = np.mean(proteins)
+            std_cell_protein = np.std(proteins)/np.sqrt(len(proteins))
+
+            mean_timeseries[i].append(avg_cell_protein)
+            std_timeseries[i].append(std_cell_protein)
+
+    ts = [x * sample_freq * run_params["dt"] for x in range(len(development["samples"]))]
+
+    fig, ax = plt.subplots(figsize=(5, 4), ncols=1, nrows=1, dpi=300)
+
+    cmap = mpl.colormaps["Greys"]
+    norm = mpl.colors.Normalize(vmin=-5, vmax=12 - 3)
+
+    for i in range(len(mean_timeseries)):
+        if np.isclose(np.sum(mean_timeseries[i]), 0.0):
+            continue
+
+        color = cmap(norm(i))
+
+        if i == 0:
+            color = "#e65c5c"
+        elif i == 7:
+            color = "purple"
+        elif i == 8:
+            color = "#FFE287"
+
+        if i not in (0, 7, 8):
+            ax.plot(ts, mean_timeseries[i],
+                        color=color, linewidth=1.15, alpha=0.75, zorder=10)
+        else:
+            ax.errorbar(ts, mean_timeseries[i], yerr=std_timeseries[i],
+                        color=color, linewidth=1.5, elinewidth=1,
+                        errorevery=5, capsize=1.5, zorder=20)
+        ax.grid(alpha=0.5)
+
+    sample_length = run_params["fitness_n_dev_steps"]
+    rectangle = mpl.patches.Rectangle(
+        ((700 - sample_length)*0.2, 0), sample_length*0.2, ax.get_ylim()[1],
+        facecolor="black", alpha=0.1, linewidth=0, zorder=-1)
+    ax.add_patch(rectangle)
+
+    plt.ylabel("Concentration (C)")
+    plt.xlabel("Time (t)")
+
+    plt.tight_layout()
+
+    return fig, ax
+
+
+def development_umap_plot(development, cells, n_genes=12, sample_freq=5, n_samples=10):
+    ts = [x + (-x) % sample_freq for x in np.linspace(0, 700, n_samples, dtype=int)]
+    samples = list(filter(lambda x: x[0] in ts, development["samples"]))
+
+    cmap_name = "Spectral"
+    cmap = mpl.colormaps[cmap_name]
+
+    init_ps = pd.DataFrame(np.array(samples[-1][1]["protein_states"]).T)
+    init_ps = StandardScaler().fit_transform(init_ps)
+
+    standard_embedding = umap.UMAP(random_state=42).fit(init_ps)
+
+    clusterable_embedding = umap.UMAP(
+        n_neighbors=30,
+        min_dist=0.0,
+        n_components=2,
+        random_state=42
+    ).fit(init_ps)
+
+    fig, axs = plt.subplots(figsize=(4.5 * n_samples, 2 * 4.25),
+                            ncols=n_samples, nrows=2, dpi=300)
+    for j, (t, pheno) in enumerate(samples):
+        ax = axs.flat[j]
+
+        protein_states_t_df = pd.DataFrame(np.array(pheno["protein_states"]).T)
+        scaled_proteins_t = StandardScaler().fit_transform(protein_states_t_df)
+
+        st = standard_embedding.transform(scaled_proteins_t)
+        tr = clusterable_embedding.transform(scaled_proteins_t)
+
+        labels = hdbscan.HDBSCAN(
+            min_samples=20,
+            min_cluster_size=16,
+        ).fit_predict(tr)
+
+        norm = mpl.colors.Normalize(vmin=0, vmax=np.max(labels))
+
+        for i, cell in enumerate(cells):
+            label = labels[i]
+
+            if label >= 0:
+                color = cmap(norm(label))
+            else:
+                color = "grey"
+
+            ax.fill(*zip(*cell["edges"]), fc=color, ec="white", linewidth=0.3, alpha=1, zorder=3)
+
+            ax.set_xlim(-5, 85)
+            ax.set_ylim(-5, 85)
+            ax.set_title(f"$t = {t}$")
+            ax.axis("off")
+
+        ax_pca = axs.flat[j + n_samples]
+
+        clustered = labels >= 0
+
+        # non-clustered
+        ax_pca.scatter(st[~clustered, 0],
+                       st[~clustered, 1],
+                       color=(0.5, 0.5, 0.5),
+                       s=20,
+                       alpha=0.5)
+
+        ax_pca.scatter(st[clustered, 0],
+                       st[clustered, 1],
+                       c=labels[clustered],
+                       s=20,
+                       cmap=cmap_name)
+
+    plt.tight_layout()
+
+    return fig, axs
+
+
 def conserved_interactions_plot(gens, n_conserved, ancestry, ancestor_agents):
     fig, ax = plt.subplots(dpi=300)
 
@@ -371,9 +500,10 @@ def conserved_grn_evolution_plot(ancestor_agents, ancestry, gens, conserved_As, 
     return fig, axs
 
 
-def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma):
-    fig, axs = plt.subplots(nrows=1, ncols=len(dev_ancestors),
-                            figsize=(len(dev_ancestors) * 3.75, 3), dpi=300)
+def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
+                             cmap_umap_name = "Spectral"):
+    fig, axs = plt.subplots(nrows=3, ncols=len(dev_ancestors),
+                            figsize=(len(dev_ancestors) * 3.75, 3 * 3.4), dpi=300)
 
     for i, (gen, dev) in enumerate(dev_ancestors.items()):
         cells = load_json(
@@ -398,9 +528,65 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma):
         p.set_facecolor(cmap(norm(protein_states)))
 
         ax.set_title(gen)
-
-    for ax in axs.flat:
         ax.axis("off")
+
+        proteins_df = pd.DataFrame(np.array(dev["samples"][-1][1]["protein_states"]).T)
+        scaled_proteins = StandardScaler().fit_transform(proteins_df)
+        standard_embedding = umap.UMAP(random_state=42).fit_transform(scaled_proteins)
+
+        clusterable_embedding = umap.UMAP(
+            n_neighbors=30,
+            min_dist=0.0,
+            n_components=2,
+            random_state=42
+        ).fit_transform(scaled_proteins)
+
+        labels = hdbscan.HDBSCAN(
+            min_samples=20,
+            min_cluster_size=16,
+        ).fit_predict(clusterable_embedding)
+
+        clustered = (labels >= 0)
+
+        ax2 = axs.flat[i + len(dev_ancestors)]
+
+        # non-clustered
+        ax2.scatter(standard_embedding[~clustered, 0],
+                    standard_embedding[~clustered, 1],
+                    color=(0.5, 0.5, 0.5),
+                    s=20,
+                    alpha=0.5,
+                    zorder=100)
+
+        ax2.scatter(standard_embedding[clustered, 0],
+                    standard_embedding[clustered, 1],
+                    c=labels[clustered],
+                    s=20,
+                    cmap=cmap_umap_name)
+
+        ax3 = axs.flat[i + 2 * len(dev_ancestors)]
+
+        cmap_uname = mpl.colormaps[cmap_umap_name]
+        norm = mpl.colors.Normalize(vmin=0, vmax=np.max(labels))
+
+        for i, cell in enumerate(cells):
+            linewidth = 0.1
+
+            label = labels[i]
+
+            if label >= 0:
+                color = cmap_uname(norm(label))
+            else:
+                color = "grey"
+
+            ax3.fill(*zip(*cell["edges"]), fc=color, ec="white",
+                          linewidth=linewidth, alpha=1, zorder=3)
+
+        ax3.set_xlim(-5, 85)
+        ax3.set_ylim(-5, 85)
+        ax3.axis("off")
+
+    plt.tight_layout()
 
     return fig, axs
 
@@ -458,7 +644,7 @@ def get_75_fitness_gen(run_path: Path, freq_save_data: int, n_gens: int):
 
 def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads: int = 12):
     run_name = run_path.stem
-    figures_path = PROJECT_ROOT / f"analysis_output" / run_name / "figures"
+    figures_path = PROJECT_ROOT / "analysis_output" / run_name / "figures"
     figures_path.mkdir(parents=True, exist_ok=True)
 
     print(f"--- {run_name} ---")
@@ -560,6 +746,13 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     development_timeseries_plot(development)
     plt.savefig(figures_path / f"development_timeseries_{best_agent['id']}.png", dpi=300)
 
+    development_timeseries_plot_compact(development, run_params)
+    plt.savefig(figures_path / f"development_timeseries_compact_{best_agent['id']}.png", dpi=300)
+
+    # Visualize umap and clusters over development
+    development_umap_plot(development_pruned, cells)
+    plt.savefig(figures_path / f"umap_development_pruned_{best_agent['id']}.png", dpi=300)
+
     # Movie
     make_movie(development, cells, figures_path / f"{run_name}.mp4")
 
@@ -598,7 +791,9 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     interaction_divergence_plot(ancestor_agents, ancestry)
     plt.savefig(figures_path / "interaction_divergence.png", dpi=300)
 
-    ancestry_samples = reversed(list(ancestry.items())[::2])
+    ancestry_samples = reversed(list(ancestry.items())[::20])
+    dev_ancestors = {}
+
     print("Developing ancestors...")
     for anc_gen, agent_id in ancestry_samples:
         cmd = [
@@ -613,9 +808,6 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         print(f"Running {cmd}")
         subprocess.run(cmd, check=True)
 
-    dev_ancestors = {}
-
-    for anc_gen, agent_id in list(ancestry_samples)[::10]:
         gen_ancestor = load_json(PROJECT_ROOT / "analysis_output" / run_name / f"development_{agent_id}.json")
         dev_ancestors[anc_gen] = gen_ancestor
 
