@@ -9,3 +9,4 @@ adjustText>=1.1.1
 Pillow>=10.0.0
 umap-learn>=0.5.6
 hdbscan>=0.8.33
+scipy>=1.10.1

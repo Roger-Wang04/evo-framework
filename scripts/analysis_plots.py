@@ -9,6 +9,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib as mpl
+from matplotlib.gridspec import GridSpec
 import pandas as pd
 import seaborn as sns
 import subprocess
@@ -25,11 +26,16 @@ import hdbscan
 from sklearn.preprocessing import StandardScaler
 from matplotlib.patches import Polygon
 from matplotlib.collections import PatchCollection
+from scipy.cluster.hierarchy import linkage, leaves_list
 
 
 CURRENT_DIR = Path(os.path.dirname(os.path.realpath(__file__)))
 PROJECT_ROOT = Path(CURRENT_DIR / "..").resolve()
 DEFAULT_ANALYSE_BIN = PROJECT_ROOT / "build" / "analyse"
+
+HDBSCAN_MIN_SAMPLES = 15
+HDBSCAN_MIN_CLUSTER_SIZE = 20
+
 
 def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl.colormaps["magma"]):
     fig, axs = plt.subplots(ncols=len(proteins_viz), nrows=1, figsize=(
@@ -87,7 +93,7 @@ def pca_cluster_plot(protein_states, cells, noise=0.0):
     return fig, axs
 
 
-def umap_cluster_plot(protein_states, cells, random_state=555):
+def umap_heatmap_cluster_plot(protein_states, cells, random_state=555):
     proteins_df = pd.DataFrame(protein_states)
 
     scaled_proteins = StandardScaler().fit_transform(proteins_df)
@@ -101,15 +107,17 @@ def umap_cluster_plot(protein_states, cells, random_state=555):
     ).fit_transform(scaled_proteins)
 
     labels = hdbscan.HDBSCAN(
-        min_samples=20,
-        min_cluster_size=16,
+        min_samples=HDBSCAN_MIN_SAMPLES,
+        min_cluster_size=HDBSCAN_MIN_CLUSTER_SIZE,
     ).fit_predict(clusterable_embedding)
 
-    fig, axs = plt.subplots(nrows=1, ncols=2, figsize=(5.3, 2.8), dpi=300)
+    fig = plt.figure(layout="constrained", dpi=300, figsize=(8, 7))
+
+    gs = GridSpec(2, 2, figure=fig, width_ratios=[1, 1], height_ratios=[1, 1])
 
     cmap_name = "Spectral"
 
-    ax = axs[0]
+    ax = fig.add_subplot(gs[0, 0])
 
     clustered = labels >= 0
 
@@ -130,7 +138,7 @@ def umap_cluster_plot(protein_states, cells, random_state=555):
     ax.set_xlabel("UMAP1")
     ax.set_ylabel("UMAP2")
 
-    ax_petal = axs.flat[1]
+    ax_petal = fig.add_subplot(gs[0, 1])
     cmap = mpl.colormaps[cmap_name]
     norm = mpl.colors.Normalize(vmin=0, vmax=np.max(labels))
 
@@ -151,9 +159,67 @@ def umap_cluster_plot(protein_states, cells, random_state=555):
     ax_petal.set_ylim(-5, 85)
     ax_petal.axis("off")
 
-    plt.tight_layout()
+    #### HEATMAP
+    ax_heatmap = fig.add_subplot(gs[1, :])
 
-    return fig, axs
+    proteins_df_clustered = pd.DataFrame(StandardScaler().fit_transform(proteins_df))
+    proteins_df_clustered["label"] = labels
+    # remove noise label
+    proteins_df_clustered = proteins_df_clustered[proteins_df_clustered["label"] != -1]
+
+    proteins_df_clustered = proteins_df_clustered.groupby("label").mean()
+    # remove all zero columns
+    proteins_df_clustered = proteins_df_clustered.loc[:, (proteins_df_clustered != 0).any(axis=0)]
+
+    cluster_order = leaves_list(linkage(proteins_df_clustered, optimal_ordering=True)).tolist()
+    gene_order = leaves_list(linkage(proteins_df_clustered.transpose(), optimal_ordering=True)).tolist()
+    gene_order_cols = proteins_df_clustered.columns.values[gene_order]
+    cluster_order = [proteins_df_clustered.index[x] for x in cluster_order]
+    proteins_df_clustered = proteins_df_clustered[gene_order_cols].reindex(cluster_order)
+
+    unique_labels = set(np.unique(labels))
+    unique_labels = unique_labels - set([-1])
+
+    sns.heatmap(proteins_df_clustered, cmap="coolwarm", center=0, annot=True,
+                ax=ax_heatmap)
+    plt.ylabel("Cluster")
+    plt.xlabel("Gene")
+
+    for ylabel in ax_heatmap.get_yticklabels():
+        label = int(ylabel.get_text())
+        ylabel.set_color(cmap(norm(label)))
+
+    for xlabel in ax_heatmap.get_xticklabels():
+        gene_id = int(xlabel.get_text())
+
+        facecolor = "grey"
+        textcolor = "white"
+
+        if gene_id == 0:
+            facecolor = "#E65C5C"
+        elif gene_id == 7:
+            facecolor = "#800080"
+        elif gene_id == 8:
+            facecolor = "#FFE699"
+            textcolor = "black"
+        else:
+            if 0 < gene_id <= 2:
+                # diffusing
+                facecolor = "#045893"
+            elif 2 < gene_id <= 5:
+                # signal
+                facecolor = "#DB6100"
+            else:
+                # immobile
+                facecolor = "#318E2D"
+
+        xlabel.set_color(textcolor)
+        xlabel.set_bbox(dict(facecolor=facecolor, edgecolor=facecolor, boxstyle="circle", pad=0.4))
+
+
+    ax_heatmap.set_yticklabels(["██████"] * len(unique_labels))
+
+    return fig, gs
 
 
 def pca_variable_factor_plot(protein_states):
@@ -388,8 +454,8 @@ def development_umap_plot(development, cells, n_genes=12, sample_freq=5, n_sampl
         tr = clusterable_embedding.transform(scaled_proteins_t)
 
         labels = hdbscan.HDBSCAN(
-            min_samples=20,
-            min_cluster_size=16,
+            min_samples=HDBSCAN_MIN_SAMPLES,
+            min_cluster_size=HDBSCAN_MIN_CLUSTER_SIZE,
         ).fit_predict(tr)
 
         norm = mpl.colors.Normalize(vmin=0, vmax=np.max(labels))
@@ -542,8 +608,8 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
         ).fit_transform(scaled_proteins)
 
         labels = hdbscan.HDBSCAN(
-            min_samples=20,
-            min_cluster_size=16,
+            min_samples=HDBSCAN_MIN_SAMPLES,
+            min_cluster_size=HDBSCAN_MIN_CLUSTER_SIZE,
         ).fit_predict(clusterable_embedding)
 
         clustered = (labels >= 0)
@@ -729,8 +795,8 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         plt.savefig(figures_path / f"proteins_{prefix}{best_agent['id']}.png", dpi=300)
 
         # Visualize umap and clusters
-        umap_cluster_plot(proteins, cells)
-        plt.savefig(figures_path / f"umap_cluster_{prefix}{best_agent['id']}.png", dpi=300)
+        umap_heatmap_cluster_plot(proteins, cells)
+        plt.savefig(figures_path / f"umap_heatmap_cluster_{prefix}{best_agent['id']}.png", dpi=300)
 
         # Visualize PCA and clusters
         pca_cluster_plot(proteins, cells)
