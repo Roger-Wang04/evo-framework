@@ -6,6 +6,7 @@ from helpers import \
     highlight_conserved_graphviz
 from pathlib import Path
 import os
+import json
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib as mpl
@@ -423,7 +424,8 @@ def development_timeseries_plot_compact(development, run_params, n_genes=12, sam
     return fig, ax
 
 
-def development_umap_plot(development, cells, n_genes=12, sample_freq=5, n_samples=10):
+def development_umap_plot(development, cells, n_genes=12, sample_freq=5,
+                          n_samples=10, random_state=555):
     ts = [x + (-x) % sample_freq for x in np.linspace(0, 700, n_samples, dtype=int)]
     samples = list(filter(lambda x: x[0] in ts, development["samples"]))
 
@@ -433,13 +435,13 @@ def development_umap_plot(development, cells, n_genes=12, sample_freq=5, n_sampl
     init_ps = pd.DataFrame(np.array(samples[-1][1]["protein_states"]).T)
     init_ps = StandardScaler().fit_transform(init_ps)
 
-    standard_embedding = umap.UMAP(random_state=42).fit(init_ps)
+    standard_embedding = umap.UMAP(random_state=random_state).fit(init_ps)
 
     clusterable_embedding = umap.UMAP(
         n_neighbors=30,
         min_dist=0.0,
         n_components=2,
-        random_state=42
+        random_state=random_state
     ).fit(init_ps)
 
     fig, axs = plt.subplots(figsize=(4.5 * n_samples, 2 * 4.25),
@@ -567,7 +569,7 @@ def conserved_grn_evolution_plot(ancestor_agents, ancestry, gens, conserved_As, 
 
 
 def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
-                             cmap_umap_name = "Spectral"):
+                             cmap_umap_name = "Spectral", random_state=555):
     fig, axs = plt.subplots(nrows=3, ncols=len(dev_ancestors),
                             figsize=(len(dev_ancestors) * 3.75, 3 * 3.4), dpi=300)
 
@@ -598,13 +600,13 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
 
         proteins_df = pd.DataFrame(np.array(dev["samples"][-1][1]["protein_states"]).T)
         scaled_proteins = StandardScaler().fit_transform(proteins_df)
-        standard_embedding = umap.UMAP(random_state=42).fit_transform(scaled_proteins)
+        standard_embedding = umap.UMAP(random_state=random_state).fit_transform(scaled_proteins)
 
         clusterable_embedding = umap.UMAP(
             n_neighbors=30,
             min_dist=0.0,
             n_components=2,
-            random_state=42
+            random_state=random_state
         ).fit_transform(scaled_proteins)
 
         labels = hdbscan.HDBSCAN(
@@ -657,21 +659,34 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
     return fig, axs
 
 
-def bullseye_size_plot(gens, ancestry, ancestor_agents):
+def bullseye_size_plot(ancestor_evo):
     fig, ax = plt.subplots(dpi=300)
 
+    gens = []
     rys = []
 
-    for agent in ancestor_agents:
-        rys.append(agent["phenotype"]["bp"][1])
+    for anc in ancestor_evo:
+        gens.append(anc["gen"])
+        rys.append(anc["agent"]["phenotype"]["bp"][1])
 
-    ax.plot(list(reversed(ancestry.keys())), rys, marker='o')
+    ax.plot(gens, rys, marker='o')
 
     ax.set_ylabel("$r_y$")
     ax.set_xlabel("Generation")
 
     return fig, ax
 
+
+def get_ancestor_fitness_evolution(ancestry, ancestor_agents):
+    ancestor_evo = []
+
+    for agent, gen in zip(ancestor_agents, list(reversed(ancestry.keys()))):
+        ancestor_evo.append({
+            "gen": gen,
+            "agent": agent
+        })
+
+    return ancestor_evo
 
 def get_conserved_ancestry(ancestor_agents, ancestry, step=50):
     samples_range = range(step, len(ancestor_agents), step)
@@ -710,7 +725,8 @@ def get_75_fitness_gen(run_path: Path, freq_save_data: int, n_gens: int):
 
 def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads: int = 12):
     run_name = run_path.stem
-    figures_path = PROJECT_ROOT / "analysis_output" / run_name / "figures"
+    run_output_path = PROJECT_ROOT / "analysis_output" / run_name
+    figures_path = run_output_path / "figures"
     figures_path.mkdir(parents=True, exist_ok=True)
 
     print(f"--- {run_name} ---")
@@ -725,7 +741,21 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
 
     # Get generation of 75% fitness
     first_75_fit_gen = get_75_fitness_gen(run_path, run_params["freq_save_data"], gen)
-    (PROJECT_ROOT / "analysis_output" / run_name / "75_fitness_gen.txt").write_text(str(first_75_fit_gen))
+    (run_output_path / "75_fitness_gen.txt").write_text(str(first_75_fit_gen))
+
+    # Develop all morphologies on the non-pruned genome
+    cmd = [
+        analyse_bin,
+        "develop",
+        "-a", str(best_agent["id"]),
+        "-g", str(gen),
+        "-R", run_path,
+        "-t", str(threads),
+        "-P", f'{{"morphology_database": "{database_path}"}}',
+        "-M"
+    ]
+    print(f"Running {cmd}")
+    subprocess.run(cmd, check=True)
 
     print("PRUNING")
     cmd = [
@@ -734,26 +764,15 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         "-a", str(best_agent["id"]),
         "-g", str(gen),
         "-R", run_path,
-        "-t", f"{threads}",
+        "-t", str(threads),
         "-P", f'{{"morphology_database": "{database_path}"}}'
     ]
     print(f"Running {cmd}")
     subprocess.run(cmd, check=True)
 
-    pruned_best_agent_path = PROJECT_ROOT / "analysis_output" / run_name / f"pruned_{best_agent['id']}.json"
+    pruned_best_agent_path = run_output_path / f"pruned_{best_agent['id']}.json"
 
-    print("DEVELOPING PRUNED")
-    cmd = [
-        analyse_bin,
-        "develop",
-        "-A", pruned_best_agent_path,
-        "-R", run_path,
-        "-P", f'{{"morphology_database": "{database_path}"}}'
-    ]
-    print(f"Running {cmd}")
-    subprocess.run(cmd, check=True)
-
-    # Develop all morphologies
+    # Develop all morphologies on the single morphology pruned genome
     cmd = [
         analyse_bin,
         "develop",
@@ -766,6 +785,68 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     print(f"Running {cmd}")
     subprocess.run(cmd, check=True)
 
+    morph_dist = load_json(
+        run_output_path / f"morphology_fitnesses_{best_agent['id']}.json")
+    fitnesses = [m["fitness"] for m in morph_dist["morphologies_measures"]]
+    avg_fitness = np.mean(fitnesses)
+
+    # Prune while sampling multiple morphologies
+    frac_prune_morphs = 0.95 * avg_fitness
+    frac_of_orig_fitness = frac_prune_morphs / best_agent["phenotype"]["fitness"]
+    n_morphs_prune = 10
+
+    print("PRUNING MULTIPLE MORPHOLOGIES")
+    cmd = [
+        analyse_bin,
+        "prune",
+        "-a", str(best_agent["id"]),
+        "-g", str(gen),
+        "-R", run_path,
+        "-t", str(threads),
+        "-N", str(n_morphs_prune),
+        "-f", str(frac_of_orig_fitness),
+        "-P", f'{{"morphology_database": "{database_path}"}}'
+    ]
+    print(f"Running {cmd}")
+    subprocess.run(cmd, check=True)
+
+    pruned_best_agent_morphs_path = run_output_path / f"pruned_morph{n_morphs_prune}_{best_agent['id']}.json"
+
+    # Develop all morphologies on the multiple morphology pruned genome
+    cmd = [
+        analyse_bin,
+        "develop",
+        "-A", pruned_best_agent_morphs_path,
+        "-R", run_path,
+        "-t", f"{threads}",
+        "-P", f'{{"morphology_database": "{database_path}"}}',
+        "-M"
+    ]
+    print(f"Running {cmd}")
+    subprocess.run(cmd, check=True)
+
+    print("DEVELOPING PRUNED")
+    cmd = [
+        analyse_bin,
+        "develop",
+        "-A", pruned_best_agent_path,
+        "-R", run_path,
+        "-P", f'{{"morphology_database": "{database_path}"}}'
+    ]
+    print(f"Running {cmd}")
+    subprocess.run(cmd, check=True)
+
+    print("DEVELOPING PRUNED MULTIPLE MORPHOLOGIES")
+    cmd = [
+        analyse_bin,
+        "develop",
+        "-A", pruned_best_agent_morphs_path,
+        "-R", run_path,
+        "-P", f'{{"morphology_database": "{database_path}"}}'
+    ]
+    print(f"Running {cmd}")
+    subprocess.run(cmd, check=True)
+
     print("Development and evolution plots...")
     # Visualise unpruned GRN
     grn = grn_from_chromosome(best_agent["genotype"]["chromosome"])
@@ -774,22 +855,40 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
 
     # Pruned grn
     best_agent_pruned = load_json(
-        PROJECT_ROOT / f"analysis_output" / run_name / f"pruned_{best_agent['id']}.json")
+        run_output_path / f"pruned_{best_agent['id']}.json")
     grn = grn_from_chromosome(best_agent_pruned["genotype"]["chromosome"])
     G = grn_to_graphviz(grn)
     G.write_pdf(figures_path / f"network_pruned_{best_agent['id']}.pdf")
 
+    # Pruned morphologies grn
+    best_agent_morphs_pruned = load_json(
+        run_output_path / f"pruned_morph{n_morphs_prune}_{best_agent['id']}.json")
+    grn = grn_from_chromosome(best_agent_morphs_pruned["genotype"]["chromosome"])
+    G = grn_to_graphviz(grn)
+    G.write_pdf(figures_path / f"network_pruned_morph{n_morphs_prune}_{best_agent['id']}.pdf")
+
     # Pruned agent protein states
     development_pruned = load_json(
-        PROJECT_ROOT / f"analysis_output" / run_name / f"development_pruned_{best_agent['id']}.json")
+        run_output_path / f"development_pruned_{best_agent['id']}.json")
     protein_states_pruned = np.array(development_pruned["samples"][-1][1]["protein_states"]).T
 
+    # Pruned with multiple morphologies agent protein states
+    development_morphs_pruned = load_json(
+        run_output_path / f"development_pruned_morph{n_morphs_prune}_{best_agent['id']}.json")
+    protein_states_morphs_pruned = np.array(
+        development_morphs_pruned["samples"][-1][1]["protein_states"]).T
+
+    # Unpruned protein states
     protein_states = np.array(best_agent["phenotype"]["protein_states"]).T
     morphology_id = best_agent["phenotype"]["morphology_id"]
+
     cells = load_json(
         PROJECT_ROOT / run_params['morphology_database'] / f"morphology_{morphology_id}.json")
 
-    for (proteins, prefix) in ((protein_states, ""), (protein_states_pruned, "pruned_")):
+    for (proteins, prefix) in (
+        (protein_states, ""), (protein_states_pruned, "pruned_"),
+        (protein_states_morphs_pruned, f"pruned_morph{n_morphs_prune}_")
+    ):
         # Visualize 2D phenotype
         visualize_proteins_plot(proteins, cells)
         plt.savefig(figures_path / f"proteins_{prefix}{best_agent['id']}.png", dpi=300)
@@ -806,21 +905,20 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         pca_variable_factor_plot(proteins)
         plt.savefig(figures_path / f"pca_corr_circle_{prefix}{best_agent['id']}.png", dpi=300)
 
-    # Visualize development timeseries
-    development = load_json(
-        PROJECT_ROOT / "analysis_output" / run_name / f"development_pruned_{best_agent['id']}.json")
-    development_timeseries_plot(development)
-    plt.savefig(figures_path / f"development_timeseries_{best_agent['id']}.png", dpi=300)
+    # development_timeseries_plot(development)
+    # plt.savefig(figures_path / f"development_timeseries_{best_agent['id']}.png", dpi=300)
 
-    development_timeseries_plot_compact(development, run_params)
-    plt.savefig(figures_path / f"development_timeseries_compact_{best_agent['id']}.png", dpi=300)
+    development_timeseries_plot_compact(development_pruned, run_params)
+    plt.savefig(figures_path / f"development_timeseries_compact_pruned_{best_agent['id']}.png", dpi=300)
 
     # Visualize umap and clusters over development
     development_umap_plot(development_pruned, cells)
     plt.savefig(figures_path / f"umap_development_pruned_{best_agent['id']}.png", dpi=300)
 
-    # Movie
-    make_movie(development, cells, figures_path / f"{run_name}.mp4")
+    # Movies
+    make_movie(development_pruned, cells, figures_path / "development_pruned.mp4")
+    make_movie(development_morphs_pruned, cells,
+               figures_path / f"development_morph{n_morphs_prune}_pruned.mp4")
 
     # Plot fitness/genome evolution
     fitness_genome_evolution_plot(run_path, gens=gen, step=500)
@@ -845,8 +943,15 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     conserved_grn_evolution_plot(ancestor_agents, ancestry, gens, conserved_As, samples_range)
     plt.savefig(figures_path / "conserved_grns_evo.pdf", dpi=300, bbox_inches="tight")
 
+    # Persist ancestor information
+    ancestor_evo = get_ancestor_fitness_evolution(ancestry, ancestor_agents)
+
+    with open(
+        run_output_path / f"ancestry_{best_agent['id']}_evolution.json", "w", encoding="utf-8") as f:
+        json.dump(ancestor_evo, f)
+
     # Bullseye size plot
-    bullseye_size_plot(gens, ancestry, ancestor_agents)
+    bullseye_size_plot(ancestor_evo)
     plt.savefig(figures_path / "bullseye_size_evolution.png", dpi=300)
 
     # Conserved interactions plot
@@ -857,7 +962,7 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     interaction_divergence_plot(ancestor_agents, ancestry)
     plt.savefig(figures_path / "interaction_divergence.png", dpi=300)
 
-    ancestry_samples = reversed(list(ancestry.items())[::20])
+    ancestry_samples = reversed(list(ancestry.items())[::10])
     dev_ancestors = {}
 
     print("Developing ancestors...")
@@ -874,9 +979,10 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         print(f"Running {cmd}")
         subprocess.run(cmd, check=True)
 
-        gen_ancestor = load_json(PROJECT_ROOT / "analysis_output" / run_name / f"development_{agent_id}.json")
+        gen_ancestor = load_json(run_output_path / f"development_{agent_id}.json")
         dev_ancestors[anc_gen] = gen_ancestor
 
+    print("Phenotype evolution plot...")
     phenotype_evolution_plot(dev_ancestors, run_params)
     plt.savefig(figures_path / "phenotype_evolution.png", dpi=300)
 

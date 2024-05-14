@@ -9,6 +9,7 @@ const double DEFAULT_FITNESS_FRAC = 0.95;
 class PruneCLIArgs : public BaseCLIArgs {
  public:
   double fitness_frac{DEFAULT_FITNESS_FRAC};
+  std::optional<std::size_t> n_sample_morphologies;
 
   PruneCLIArgs(int argc, char *argv[]);
 

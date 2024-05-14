@@ -30,10 +30,11 @@ void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &,
                                     const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:MSh";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:K:MSh";
   static struct option long_opts[] = {
     {"dev-time", required_argument, nullptr, 'T'},
     {"sample-frequency", required_argument, nullptr, 'F'},
+    {"knockout-genes", required_argument, nullptr, 'K'},
     {"all-morphologies", required_argument, nullptr, 'M'},
     {"protein-states", required_argument, nullptr, 'S'},
     {"help", no_argument, nullptr, 'h'},
@@ -62,6 +63,10 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
         this->sample_frequency = *parse_optional_integral<std::size_t>(optarg);
         break;
 
+      case 'K':  // -K or --knockout-genes
+        this->knockout_gene_types = this->parse_knockout_gene_types(optarg);
+        break;
+
       case 'M':  // -M or --all-morphologies
         this->all_morphologies = true;
         break;
@@ -79,6 +84,87 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
   }
 }
 
+std::unordered_set<std::size_t> DevelopCLIArgs::parse_knockout_gene_types(
+    const std::string &optarg) const {
+  const std::string delim = ",";
+  std::unordered_set<std::size_t> knockout_genes;
+
+  std::size_t start = 0;
+  std::size_t end;
+
+  while ((end = optarg.find(delim, start)) != std::string::npos) {
+    std::string gene_id_str = optarg.substr(start, end - start);
+    std::istringstream iss = std::istringstream(gene_id_str);
+    std::size_t gene_id{};
+
+    iss >> gene_id;
+
+    if (iss.fail()) {
+      std::cerr << "Invalid gene id '" << optarg << "'\n";
+      exit(1);
+    }
+
+    knockout_genes.insert(gene_id);
+
+    start = end + delim.length();
+  }
+
+  // Get the last remaining substring
+  std::string gene_id_str = optarg.substr(start);
+  std::istringstream iss = std::istringstream(gene_id_str);
+  std::size_t gene_id{};
+
+  iss >> gene_id;
+
+  if (iss.fail()) {
+    std::cerr << "Invalid gene id '" << optarg << "'\n";
+    exit(1);
+  }
+
+  knockout_genes.insert(gene_id);
+
+  return knockout_genes;
+}
+
+const std::string DevelopCLIArgs::get_knockout_filename_suffix() const {
+  if (auto ko_gene_types = this->knockout_gene_types) {
+    // Sort the gene types list
+    std::vector<std::size_t> ordered(ko_gene_types->begin(), ko_gene_types->end());
+    std::sort(ordered.begin(), ordered.end(), std::less<>());
+
+    std::stringstream suffix;
+
+    suffix << "_ko";
+
+    for (const auto gene_type : ordered) {
+      suffix << "_" + std::to_string(gene_type);
+    }
+
+    return suffix.str();
+  } else {
+    return "";
+  }
+}
+
+void knockout_genes(
+    LinearGenome &genotype,
+    const std::unordered_set<std::size_t> &knockout_gene_types) {
+  std::vector<std::size_t> deleted_gene_idxs;
+
+  for (std::size_t i = 0; i < genotype.chromosome.size(); i++) {
+    auto &gene = genotype.chromosome[i];
+
+    if (knockout_gene_types.find(gene.id) != knockout_gene_types.end()) {
+      deleted_gene_idxs.push_back(i);
+    }
+  }
+
+  // Sort genes in descending order for deletion
+  std::sort(deleted_gene_idxs.begin(), deleted_gene_idxs.end(), std::greater<>());
+
+  genotype.mutate_gene_delete(deleted_gene_idxs, true);
+}
+
 std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   cli_args.print_base_args(out);
 
@@ -88,6 +174,14 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   out << '\n';
 
   out << "sample_frequency: " << cli_args.sample_frequency << '\n';
+  out << "knockout-genes: ";
+  if (auto ko_gene_types = cli_args.knockout_gene_types) {
+    for (const auto gene_type : *ko_gene_types) {
+      out << gene_type << " ";
+    }
+  }
+  out << '\n';
+
   out << "all_morphologies: " << cli_args.all_morphologies << '\n';
 
   return out;
@@ -119,6 +213,16 @@ void develop_analysis(int argc, char *argv[]) {
   std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
   thread_pool::init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
 
+  // Remove knockout genes from loaded agent's genome
+  if (auto ko_gene_types = cli_args.knockout_gene_types) {
+    LOG_S(INFO) << "Knocking out following genes:";
+    for (const auto gene_type : *ko_gene_types) {
+      LOG_S(INFO) << gene_type;
+    }
+
+    knockout_genes(agent.genotype, *cli_args.knockout_gene_types);
+  }
+
   if (cli_args.all_morphologies) {
     develop_agent_all_morphologies(agent, params, cli_args);
   } else {
@@ -148,6 +252,8 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   // Then develop the original agent manually. We don't bother with fitness as
   // we we got that through calling `determine_fitness` on a copy of agent above
   auto &phenotype = agent.phenotype;
+  phenotype.fitness = agent_copy.phenotype.fitness;
+  phenotype.bullseye_proportions = agent_copy.phenotype.bullseye_proportions;
 
   // Set up development requirements
   PetalPhenotype::Solver solver;
@@ -188,7 +294,8 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 
   // Save sampled time points to file
   std::string develop_filename =
-      cli_args.generate_agent_filename_stem("development") + ".json";
+      cli_args.generate_agent_filename_stem("development") +
+      cli_args.get_knockout_filename_suffix() + ".json";
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
 }
 
@@ -197,16 +304,12 @@ template <class G>
 void develop_agent_all_morphologies(Agent<G, PetalPhenotype> &agent,
                                     const Parameters &params,
                                     const DevelopCLIArgs &cli_args) {
-  // Set up thread pool and RNGs
-  std::uint64_t rng_seed = rng::get_user_seed_or_use_unix_time(cli_args.seed);
-  thread_pool::init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
-
   BS::multi_future<json> futures = thread_pool::pool.submit_sequence(
       std::size_t{0}, params.n_morphologies, [&](std::size_t morphology_id) {
         auto agent_copy = agent;  // Copy agent
 
-        agent_copy.phenotype =
-            PetalPhenotype(agent_copy.genotype, params, thread_pool::thread_rng);
+        agent_copy.phenotype = PetalPhenotype(agent_copy.genotype, params,
+                                              thread_pool::thread_rng);
         agent_copy.phenotype.set_morphology(morphology_id, params);
         agent_copy.phenotype.determine_fitness(params, thread_pool::thread_rng);
 
@@ -230,9 +333,11 @@ void develop_agent_all_morphologies(Agent<G, PetalPhenotype> &agent,
   // Save morphologies fitnesses
   std::string develop_filename = [&]() {
     if (cli_args.all_morphologies_protein_states) {
-      return cli_args.generate_agent_filename_stem("morphology_protein_states") + ".json";
+      return cli_args.generate_agent_filename_stem("morphology_protein_states") +
+             cli_args.get_knockout_filename_suffix() + ".json";
     } else {
-      return cli_args.generate_agent_filename_stem("morphology_fitnesses") + ".json";
+      return cli_args.generate_agent_filename_stem("morphology_fitnesses") +
+             cli_args.get_knockout_filename_suffix() + ".json";
     }
   }();
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
@@ -247,6 +352,7 @@ void print_help_develop(const char *program_name) {
                "  -F, --sample-frequency <SAMPLE_FREQUENCY> [default: "
             << DEFAULT_SAMPLE_FREQUENCY
             << "]\n"
+               "  -K, --knockout-genes\n"
                "  -M, --all-morphologies\n"
                "  -S, --protein-states\n"
                "  -h, --help   Print help\n"
