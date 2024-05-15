@@ -22,6 +22,8 @@ class CLIArgs {
   std::optional<std::uint64_t> seed;
   std::optional<std::size_t> n_generations;
 
+  std::optional<std::string> petal_bee_fitness_file;
+
   CLIArgs(int argc, char* argv[]);
 
   void set_defaults();

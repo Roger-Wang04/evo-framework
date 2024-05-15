@@ -27,7 +27,7 @@ class Simulation {
   Simulation(const std::string &recover_run_dir,
              const std::optional<std::string> &parameter_file,
              const std::optional<json> &overwrite_parameters_json,
-             std::size_t n_threads, std::uint64_t seed);
+             std::size_t n_threads, std::uint64_t seed, bool advance_gen = true);
   void set_parameters_from_json_file(const fs::path &param_file_path);
   void load_parameters(const std::optional<std::string> &recover_run_dir,
                        const std::optional<std::string> &parameter_file,

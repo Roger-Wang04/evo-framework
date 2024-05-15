@@ -94,15 +94,15 @@ struct Parameters {
 
 inline Parameters::Parameters() {
   // Evolutionary parameters
-  this->pop_size = 1000;
-  this->n_generations = 30000;
-  this->freq_save_data = 100;
+  this->pop_size = 300;
+  this->n_generations = 1000;
+  this->freq_save_data = 10;
 
   // Development parameters
-  this->n_dev_steps = 700;
+  this->n_dev_steps = 300;
   this->fitness_n_dev_steps = 200;
   this->fitness_fixed_bullseye = false;
-  this->n_dev_cells = 320;
+  this->n_dev_cells = 51;
   this->diffusion_coeff = 5.0;
   this->protein_decay = 0.2;
   this->k_pigment = 50.0;
@@ -120,13 +120,12 @@ inline Parameters::Parameters() {
   }
   this->constitutive_gene_type = 0; // 0 is the morphogen gene
   this->constitutive_gene_conc = 600.0;
-  this->use_housekeeping_gene = true;
+  this->use_housekeeping_gene = false;
   this->housekeeping_gene_type = 11;
   this->housekeeping_gene_initial_conc = 200.0;
 
-  this->n_morphologies = 1000;
-  this->morphology_database =
-      PROJECT_SOURCE_DIR "/databases/petal_database_320_voronoi_n1000_gradient";
+  this->n_morphologies = 1;
+  this->morphology_database = ""; // unused for 1D petal phenotype
 
   // Petal morphology params
   this->c_x = 40;
@@ -139,7 +138,7 @@ inline Parameters::Parameters() {
   // Integration
   this->dt = 0.2;
 
-  this->n_gene_types = 12;
+  this->n_gene_types = 10;
   this->n_diff_gene_types = 3;
   this->n_signal_gene_types = 3;
   this->n_avg_initial_tfbs = 2;

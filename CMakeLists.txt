@@ -66,7 +66,7 @@ set(EVO_LIB_SOURCES
   # Phenotypes
   "${EVO_SRC_DIR}/phenotypes/morphology.cc"
 
-  "${EVO_SRC_DIR}/phenotypes/petal.cc"
+  "${EVO_SRC_DIR}/phenotypes/petal1d.cc"
 )
 add_library(evo_lib ${EVO_LIB_SOURCES})
 target_include_directories(evo_lib PRIVATE "${PROJECT_SOURCE_DIR}/include")
@@ -88,16 +88,16 @@ target_include_directories(evo PRIVATE "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(evo PRIVATE evo_lib loguru::loguru)
 
 # Analyse executable
-set(EVO_ANALYSE_SRC_DIR "${PROJECT_SOURCE_DIR}/src/analyse-bin")
-add_executable(analyse
-  "${EVO_ANALYSE_SRC_DIR}/main.cc"
-  "${EVO_ANALYSE_SRC_DIR}/cli.cc"
-  "${EVO_ANALYSE_SRC_DIR}/prune.cc"
-  "${EVO_ANALYSE_SRC_DIR}/develop.cc"
-  "${EVO_ANALYSE_SRC_DIR}/mutation_neighbourhood.cc"
-)
-target_include_directories(analyse PRIVATE "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(analyse PRIVATE evo_lib loguru::loguru)
+# set(EVO_ANALYSE_SRC_DIR "${PROJECT_SOURCE_DIR}/src/analyse-bin")
+# add_executable(analyse
+#   "${EVO_ANALYSE_SRC_DIR}/main.cc"
+#   "${EVO_ANALYSE_SRC_DIR}/cli.cc"
+#   "${EVO_ANALYSE_SRC_DIR}/prune.cc"
+#   "${EVO_ANALYSE_SRC_DIR}/develop.cc"
+#   "${EVO_ANALYSE_SRC_DIR}/mutation_neighbourhood.cc"
+# )
+# target_include_directories(analyse PRIVATE "${PROJECT_SOURCE_DIR}/include")
+# target_link_libraries(analyse PRIVATE evo_lib loguru::loguru)
 
 # Tests
 option(BUILD_TEST "Build the unit tests" OFF)

@@ -13,7 +13,7 @@ template <class T>
 std::optional<T> parse_optional_integral(const char *optarg);
 
 CLIArgs::CLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = "p:P:o:n:R:t:s:g:h";
+  const char *const short_opts = "p:P:o:n:R:t:s:g:F:h";
   static struct option long_opts[] = {
     {"parameter-file", required_argument, nullptr, 'p'},
     {"overwrite-parameters", required_argument, nullptr, 'P'},
@@ -23,6 +23,7 @@ CLIArgs::CLIArgs(int argc, char *argv[]) {
     {"n-threads", required_argument, nullptr, 't'},
     {"seed", required_argument, nullptr, 's'},
     {"n-generations", required_argument, nullptr, 'g'},
+    {"petal-bee-fitness-file", required_argument, nullptr, 'F'},
     {"help", no_argument, nullptr, 'h'},
     {nullptr, no_argument, nullptr, 0},
   };
@@ -67,6 +68,10 @@ CLIArgs::CLIArgs(int argc, char *argv[]) {
 
       case 'g':  // -g or --n-generations
         this->n_generations = parse_optional_integral<uint64_t>(optarg);
+        break;
+
+      case 'F':  // -F or --petal-bee-fitness-file
+        this->petal_bee_fitness_file = optarg;
         break;
 
       case 'h':  // -h or --help
@@ -132,6 +137,8 @@ std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args) {
   out << "overwrite_parameters: "
     << cli_args.overwrite_parameters_json.value_or("none") << '\n';
 
+  out << "petal_bee_fitness_file: " << cli_args.petal_bee_fitness_file.value_or("none") << '\n';
+
   return out;
 }
 
@@ -152,6 +159,7 @@ void print_help(const char *program_name) {
             << "]\n"
             "  -s, --seed <SEED>\n"
             "  -g, --n-generations <N_GENERATIONS>\n"
+            "  -F, --petal-bee-fitness-file <BEE_FITNESS_FILE>\n"
             "  -h, --help   Print help\n";
   exit(1);
 }

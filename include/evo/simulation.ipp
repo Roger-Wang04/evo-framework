@@ -69,7 +69,8 @@ Simulation<G, P>::Simulation(
     const std::optional<std::string> &parameter_file,
     const std::optional<json> &overwrite_parameters_json,
     std::size_t n_threads,
-    std::uint64_t seed)
+    std::uint64_t seed,
+    bool advance_gen)
     : serializer(Serializer(fs::path(recover_run_dir))) {
   if (!fs::is_directory(this->serializer.output_dir)) {
     LOG_S(ERROR) << "Invalid directory " << this->serializer.output_dir << '\n';
@@ -97,16 +98,21 @@ Simulation<G, P>::Simulation(
   this->population = Population<G, P>(this->params, n_threads, seed);
   from_json(population_json, this->population);
 
-  // Advance to next generation
-  this->population.update_ancestry();
-  this->population.selection(this->params);
-  this->population.mutate(this->params);
-  this->population.next_generation();
+  if (advance_gen) {
+    // Advance to next generation
+    this->population.update_ancestry();
+    this->population.selection(this->params);
+    this->population.mutate(this->params);
+    this->population.next_generation();
 
-  this->generation_start = last_run_gen + 1;
-  this->generation_end = this->params.n_generations;
+    this->generation_start = last_run_gen + 1;
+    this->generation_end = this->params.n_generations;
 
-  LOG_S(INFO) << "Continuing at generation " << this->generation_start;
+    LOG_S(INFO) << "Continuing at generation " << this->generation_start;
+  } else {
+    this->generation_start = last_run_gen;
+    this->generation_end = this->params.n_generations;
+  }
 }
 
 template <class G, class P>

@@ -3,26 +3,17 @@
 #include <loguru.hpp>
 
 /**
- * @brief Create a morphology from a JSON-formatted morphology.
+ * @brief Create a 1D morphology
  *
- * @param morphology_file Path to the morphology file
- * @param id Morphology id
  * @param params Parameters
  * @param diffusion_coeffs List of diffusion coefficients for each diffusion
  * Laplacian
  * @param n_diffusion_laplacians Number of unique diffusion Laplacians
  */
-Morphology::Morphology(const json &cells_json, std::size_t id,
-                       const Parameters &params,
+Morphology::Morphology(const Parameters &params,
                        const std::vector<double> &diffusion_coeffs,
-                       std::size_t n_diffusion_laplacians)
-    : id(id), cells(cells_json) {
-  if (this->cells.size() != params.n_dev_cells) {
-    LOG_S(ERROR) << "Mismatch between parameters cell numbers ("
-                 << params.n_dev_cells << ") and loaded morphology file ("
-                 << this->cells.size() << ")";
-    exit(1);
-  }
+                       std::size_t n_diffusion_laplacians) {
+  this->init_1d_tissue(params);
 
   // Determine interaction list (what cells interact and with what strength)
   this->init_interaction_list();
@@ -30,8 +21,33 @@ Morphology::Morphology(const json &cells_json, std::size_t id,
   // Initialise cell interaction matrices (diffusion and signalling)
   this->init_diffusion_laplacians(n_diffusion_laplacians, diffusion_coeffs,
                                   params);
+}
 
-  this->determine_cell_circumferences();
+void Morphology::init_1d_tissue(const Parameters &params) {
+  this->cells.reserve(params.n_dev_cells);
+
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    bool is_constitutive = n == 0;
+    double mult = 1.0 ? is_constitutive : 0.0;
+
+    this->cells.emplace_back(n, 1.0, is_constitutive, mult,
+        std::vector<std::size_t>(), std::vector<double>());
+  }
+
+  // Set up neighbours
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    auto &cell = this->cells[n];
+
+    if (n != 0) {
+      cell.neighbour_ids.push_back(n - 1);
+      cell.neighbour_interactions.push_back(1.0);
+    }
+
+    if (n != params.n_dev_cells - 1) {
+      cell.neighbour_ids.push_back(n + 1);
+      cell.neighbour_interactions.push_back(1.0);
+    }
+  }
 }
 
 void Morphology::init_interaction_list() {
@@ -116,23 +132,5 @@ void Morphology::set_diffusion_coeffs(
     }
 
     laplacian.makeCompressed();
-  }
-}
-
-void Morphology::determine_cell_circumferences() {
-  for (auto &cell : this->cells) {
-    std::size_t n_edges = cell.edges.size();
-
-    for (std::size_t i = 0; i < n_edges; i++) {
-      std::size_t j = (i + 1) % n_edges;
-
-      const auto &edge_i = cell.edges[i];
-      const auto &edge_j = cell.edges[j];
-
-      const double dist_x = std::get<0>(edge_i) - std::get<0>(edge_j);
-      const double dist_y = std::get<1>(edge_i) - std::get<1>(edge_j);
-
-      cell.circumference += std::sqrt(dist_x * dist_x + dist_y * dist_y);
-    }
   }
 }
