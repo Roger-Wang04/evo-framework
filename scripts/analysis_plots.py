@@ -27,6 +27,7 @@ import hdbscan
 from sklearn.preprocessing import StandardScaler
 from matplotlib.patches import Polygon
 from matplotlib.collections import PatchCollection
+from matplotlib.colors import ListedColormap
 from scipy.cluster.hierarchy import linkage, leaves_list
 
 
@@ -37,6 +38,17 @@ DEFAULT_ANALYSE_BIN = PROJECT_ROOT / "build" / "analyse"
 HDBSCAN_MIN_SAMPLES = 15
 HDBSCAN_MIN_CLUSTER_SIZE = 20
 
+CLUSTER_CMAP = ListedColormap([
+    (0.61960784313725492, 0.003921568627450980, 0.25882352941176473),
+    (0.83529411764705885, 0.24313725490196078 , 0.30980392156862746),
+    (0.95686274509803926, 0.42745098039215684 , 0.2627450980392157 ),
+    (0.99215686274509807, 0.68235294117647061 , 0.38039215686274508),
+
+#     (0.6705882352941176 , 0.8666666666666667  , 0.64313725490196083),
+    (0.4                , 0.76078431372549016 , 0.6470588235294118 ),
+    (0.19607843137254902, 0.53333333333333333 , 0.74117647058823533),
+    (0.36862745098039218, 0.30980392156862746 , 0.63529411764705879)
+])
 
 def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl.colormaps["magma"]):
     fig, axs = plt.subplots(ncols=len(proteins_viz), nrows=1, figsize=(
@@ -94,75 +106,7 @@ def pca_cluster_plot(protein_states, cells, noise=0.0):
     return fig, axs
 
 
-def umap_heatmap_cluster_plot(protein_states, cells, random_state=555):
-    proteins_df = pd.DataFrame(protein_states)
-
-    scaled_proteins = StandardScaler().fit_transform(proteins_df)
-    standard_embedding = umap.UMAP(random_state=random_state).fit_transform(scaled_proteins)
-
-    clusterable_embedding = umap.UMAP(
-        n_neighbors=30,
-        min_dist=0.0,
-        n_components=2,
-        random_state=random_state
-    ).fit_transform(scaled_proteins)
-
-    labels = hdbscan.HDBSCAN(
-        min_samples=HDBSCAN_MIN_SAMPLES,
-        min_cluster_size=HDBSCAN_MIN_CLUSTER_SIZE,
-    ).fit_predict(clusterable_embedding)
-
-    fig = plt.figure(layout="constrained", dpi=300, figsize=(8, 7))
-
-    gs = GridSpec(2, 2, figure=fig, width_ratios=[1, 1], height_ratios=[1, 1])
-
-    cmap_name = "Spectral"
-
-    ax = fig.add_subplot(gs[0, 0])
-
-    clustered = labels >= 0
-
-    # non-clustered
-    ax.scatter(standard_embedding[~clustered, 0],
-               standard_embedding[~clustered, 1],
-                color=(0.5, 0.5, 0.5),
-                s=5,
-                alpha=0.5,
-                zorder=100)
-
-    ax.scatter(standard_embedding[clustered, 0],
-               standard_embedding[clustered, 1],
-                c=labels[clustered],
-                s=5,
-                cmap=cmap_name)
-
-    ax.set_xlabel("UMAP1")
-    ax.set_ylabel("UMAP2")
-
-    ax_petal = fig.add_subplot(gs[0, 1])
-    cmap = mpl.colormaps[cmap_name]
-    norm = mpl.colors.Normalize(vmin=0, vmax=np.max(labels))
-
-    for i, cell in enumerate(cells):
-        linewidth = 0.1
-
-        label = labels[i]
-
-        if label >= 0:
-            color = cmap(norm(labels[i]))
-        else:
-            color = "grey"
-
-        ax_petal.fill(*zip(*cell["edges"]), fc=color, ec="white",
-                      linewidth=linewidth, alpha=1, zorder=3)
-
-    ax_petal.set_xlim(-5, 85)
-    ax_petal.set_ylim(-5, 85)
-    ax_petal.axis("off")
-
-    #### HEATMAP
-    ax_heatmap = fig.add_subplot(gs[1, :])
-
+def cluster_heatmap(proteins_df, labels, ax, norm):
     proteins_df_clustered = pd.DataFrame(StandardScaler().fit_transform(proteins_df))
     proteins_df_clustered["label"] = labels
     # remove noise label
@@ -181,16 +125,15 @@ def umap_heatmap_cluster_plot(protein_states, cells, random_state=555):
     unique_labels = set(np.unique(labels))
     unique_labels = unique_labels - set([-1])
 
-    sns.heatmap(proteins_df_clustered, cmap="coolwarm", center=0, annot=True,
-                ax=ax_heatmap)
+    sns.heatmap(proteins_df_clustered, cmap="coolwarm", center=0, ax=ax)
     plt.ylabel("Cluster")
     plt.xlabel("Gene")
 
-    for ylabel in ax_heatmap.get_yticklabels():
+    for ylabel in ax.get_yticklabels():
         label = int(ylabel.get_text())
-        ylabel.set_color(cmap(norm(label)))
+        ylabel.set_color(CLUSTER_CMAP(norm(label)))
 
-    for xlabel in ax_heatmap.get_xticklabels():
+    for xlabel in ax.get_xticklabels():
         gene_id = int(xlabel.get_text())
 
         facecolor = "grey"
@@ -215,10 +158,80 @@ def umap_heatmap_cluster_plot(protein_states, cells, random_state=555):
                 facecolor = "#318E2D"
 
         xlabel.set_color(textcolor)
-        xlabel.set_bbox(dict(facecolor=facecolor, edgecolor=facecolor, boxstyle="circle", pad=0.4))
+        xlabel.set_bbox(dict(facecolor=facecolor, edgecolor=facecolor,
+                             boxstyle="circle", pad=0.3))
 
 
-    ax_heatmap.set_yticklabels(["██████"] * len(unique_labels))
+    ax.set_yticklabels(["██████"] * len(unique_labels))
+
+
+def umap_heatmap_cluster_plot(protein_states, cells, random_state=555):
+    proteins_df = pd.DataFrame(protein_states)
+
+    scaled_proteins = StandardScaler().fit_transform(proteins_df)
+    standard_embedding = umap.UMAP(random_state=random_state).fit_transform(scaled_proteins)
+
+    clusterable_embedding = umap.UMAP(
+        n_neighbors=30,
+        min_dist=0.0,
+        n_components=2,
+        random_state=random_state
+    ).fit_transform(scaled_proteins)
+
+    labels = hdbscan.HDBSCAN(
+        min_samples=HDBSCAN_MIN_SAMPLES,
+        min_cluster_size=HDBSCAN_MIN_CLUSTER_SIZE,
+    ).fit_predict(clusterable_embedding)
+
+    fig = plt.figure(layout="constrained", dpi=300, figsize=(8, 7))
+
+    gs = GridSpec(2, 2, figure=fig, width_ratios=[1, 1], height_ratios=[1, 1])
+
+    ax = fig.add_subplot(gs[0, 0])
+
+    clustered = labels >= 0
+
+    # non-clustered
+    ax.scatter(standard_embedding[~clustered, 0],
+               standard_embedding[~clustered, 1],
+                color=(0.5, 0.5, 0.5),
+                s=5,
+                alpha=0.5,
+                zorder=100)
+
+    ax.scatter(standard_embedding[clustered, 0],
+               standard_embedding[clustered, 1],
+                c=labels[clustered],
+                s=5,
+                cmap=CLUSTER_CMAP)
+
+    ax.set_xlabel("UMAP1")
+    ax.set_ylabel("UMAP2")
+
+    ax_petal = fig.add_subplot(gs[0, 1])
+    norm = mpl.colors.Normalize(vmin=0, vmax=np.max(labels))
+
+    for i, cell in enumerate(cells):
+        linewidth = 0.1
+
+        label = labels[i]
+
+        if label >= 0:
+            color = CLUSTER_CMAP(norm(labels[i]))
+        else:
+            color = "grey"
+
+        ax_petal.fill(*zip(*cell["edges"]), fc=color, ec="white",
+                      linewidth=linewidth, alpha=1, zorder=3)
+
+    ax_petal.set_xlim(-5, 85)
+    ax_petal.set_ylim(-5, 85)
+    ax_petal.axis("off")
+
+    #### HEATMAP
+    ax_heatmap = fig.add_subplot(gs[1, :])
+
+    cluster_heatmap(proteins_df, labels, ax_heatmap, norm)
 
     return fig, gs
 
@@ -429,9 +442,6 @@ def development_umap_plot(development, cells, n_genes=12, sample_freq=5,
     ts = [x + (-x) % sample_freq for x in np.linspace(0, 700, n_samples, dtype=int)]
     samples = list(filter(lambda x: x[0] in ts, development["samples"]))
 
-    cmap_name = "Spectral"
-    cmap = mpl.colormaps[cmap_name]
-
     init_ps = pd.DataFrame(np.array(samples[-1][1]["protein_states"]).T)
     init_ps = StandardScaler().fit_transform(init_ps)
 
@@ -466,7 +476,7 @@ def development_umap_plot(development, cells, n_genes=12, sample_freq=5,
             label = labels[i]
 
             if label >= 0:
-                color = cmap(norm(label))
+                color = CLUSTER_CMAP(norm(label))
             else:
                 color = "grey"
 
@@ -492,7 +502,7 @@ def development_umap_plot(development, cells, n_genes=12, sample_freq=5,
                        st[clustered, 1],
                        c=labels[clustered],
                        s=20,
-                       cmap=cmap_name)
+                       cmap=CLUSTER_CMAP)
 
     plt.tight_layout()
 
@@ -568,12 +578,14 @@ def conserved_grn_evolution_plot(ancestor_agents, ancestry, gens, conserved_As, 
     return fig, axs
 
 
-def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
-                             cmap_umap_name = "Spectral", random_state=555):
-    fig, axs = plt.subplots(nrows=3, ncols=len(dev_ancestors),
-                            figsize=(len(dev_ancestors) * 3.75, 3 * 3.4), dpi=300)
+def phenotype_evolution_plot(dev_ancestors, run_params, cmap=mpl.cm.magma,
+                             random_state=555, every=2):
+    evo_samples = list(dev_ancestors.items())[::every]
 
-    for i, (gen, dev) in enumerate(dev_ancestors.items()):
+    fig, axs = plt.subplots(nrows=3, ncols=len(evo_samples),
+                            figsize=(len(evo_samples) * 3.75, 4 * 3.4), dpi=250)
+
+    for i, (gen, dev) in enumerate(evo_samples):
         cells = load_json(
             PROJECT_ROOT / f"{run_params['morphology_database']}"
             / f"morphology_{dev['agent']['phenotype']['morphology_id']}.json")
@@ -595,7 +607,8 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
 
         p.set_facecolor(cmap(norm(protein_states)))
 
-        ax.set_title(gen)
+        fitness = dev["samples"][0][1]["fitness"]
+        ax.set_title(f"{gen} (f: {fitness:.1f})")
         ax.axis("off")
 
         proteins_df = pd.DataFrame(np.array(dev["samples"][-1][1]["protein_states"]).T)
@@ -616,7 +629,7 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
 
         clustered = (labels >= 0)
 
-        ax2 = axs.flat[i + len(dev_ancestors)]
+        ax2 = axs.flat[i + len(evo_samples)]
 
         # non-clustered
         ax2.scatter(standard_embedding[~clustered, 0],
@@ -630,11 +643,10 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
                     standard_embedding[clustered, 1],
                     c=labels[clustered],
                     s=20,
-                    cmap=cmap_umap_name)
+                    cmap=CLUSTER_CMAP)
 
-        ax3 = axs.flat[i + 2 * len(dev_ancestors)]
+        ax3 = axs.flat[i + 2 * len(evo_samples)]
 
-        cmap_uname = mpl.colormaps[cmap_umap_name]
         norm = mpl.colors.Normalize(vmin=0, vmax=np.max(labels))
 
         for i, cell in enumerate(cells):
@@ -643,7 +655,7 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
             label = labels[i]
 
             if label >= 0:
-                color = cmap_uname(norm(label))
+                color = CLUSTER_CMAP(norm(label))
             else:
                 color = "grey"
 
@@ -653,6 +665,9 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap = mpl.cm.magma,
         ax3.set_xlim(-5, 85)
         ax3.set_ylim(-5, 85)
         ax3.axis("off")
+
+        ax4 = axs.flat[i + 3 * len(evo_samples)]
+        cluster_heatmap(proteins_df, labels, ax4, norm)
 
     plt.tight_layout()
 
@@ -791,7 +806,7 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     avg_fitness = np.mean(fitnesses)
 
     # Prune while sampling multiple morphologies
-    frac_prune_morphs = 0.95 * avg_fitness
+    frac_prune_morphs = 0.97 * avg_fitness
     frac_of_orig_fitness = frac_prune_morphs / best_agent["phenotype"]["fitness"]
     n_morphs_prune = 10
 
@@ -962,7 +977,7 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     interaction_divergence_plot(ancestor_agents, ancestry)
     plt.savefig(figures_path / "interaction_divergence.png", dpi=300)
 
-    ancestry_samples = reversed(list(ancestry.items())[::10])
+    ancestry_samples = reversed(list(ancestry.items())[::5])
     dev_ancestors = {}
 
     print("Developing ancestors...")
@@ -983,7 +998,7 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         dev_ancestors[anc_gen] = gen_ancestor
 
     print("Phenotype evolution plot...")
-    phenotype_evolution_plot(dev_ancestors, run_params)
+    phenotype_evolution_plot(dev_ancestors, run_params, every=4)
     plt.savefig(figures_path / "phenotype_evolution.png", dpi=300)
 
 
