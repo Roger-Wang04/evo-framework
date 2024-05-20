@@ -107,7 +107,9 @@ def pca_cluster_plot(protein_states, cells, noise=0.0):
 
 
 def cluster_heatmap(proteins_df, labels, ax, norm):
-    proteins_df_clustered = pd.DataFrame(StandardScaler().fit_transform(proteins_df))
+    proteins_df = proteins_df[proteins_df.columns[proteins_df.sum(axis=0) > 10.0]]
+    proteins_df_clustered = pd.DataFrame(StandardScaler().fit_transform(proteins_df),
+                                         columns=proteins_df.columns)
     proteins_df_clustered["label"] = labels
     # remove noise label
     proteins_df_clustered = proteins_df_clustered[proteins_df_clustered["label"] != -1]
@@ -167,8 +169,11 @@ def cluster_heatmap(proteins_df, labels, ax, norm):
 
 def umap_heatmap_cluster_plot(protein_states, cells, random_state=555):
     proteins_df = pd.DataFrame(protein_states)
+    proteins_df = proteins_df[proteins_df.columns[proteins_df.sum(axis=0) > 10.0]]
 
-    scaled_proteins = StandardScaler().fit_transform(proteins_df)
+    scaled_proteins = pd.DataFrame(StandardScaler().fit_transform(proteins_df),
+                                   columns=proteins_df.columns)
+
     standard_embedding = umap.UMAP(random_state=random_state).fit_transform(scaled_proteins)
 
     clusterable_embedding = umap.UMAP(
@@ -581,9 +586,10 @@ def conserved_grn_evolution_plot(ancestor_agents, ancestry, gens, conserved_As, 
 def phenotype_evolution_plot(dev_ancestors, run_params, cmap=mpl.cm.magma,
                              random_state=555, every=2):
     evo_samples = list(dev_ancestors.items())[::every]
+    n = len(evo_samples)
 
-    fig, axs = plt.subplots(nrows=3, ncols=len(evo_samples),
-                            figsize=(len(evo_samples) * 3.75, 4 * 3.4), dpi=250)
+    fig, axs = plt.subplots(nrows=4, ncols=n,
+                            figsize=(n * 3.75, 4 * 3.4), dpi=250)
 
     for i, (gen, dev) in enumerate(evo_samples):
         cells = load_json(
@@ -612,7 +618,9 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap=mpl.cm.magma,
         ax.axis("off")
 
         proteins_df = pd.DataFrame(np.array(dev["samples"][-1][1]["protein_states"]).T)
-        scaled_proteins = StandardScaler().fit_transform(proteins_df)
+        proteins_df = proteins_df[proteins_df.columns[proteins_df.sum(axis=0) > 10.0]]
+        scaled_proteins = pd.DataFrame(StandardScaler().fit_transform(proteins_df),
+                                       columns=proteins_df.columns)
         standard_embedding = umap.UMAP(random_state=random_state).fit_transform(scaled_proteins)
 
         clusterable_embedding = umap.UMAP(
@@ -629,7 +637,7 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap=mpl.cm.magma,
 
         clustered = (labels >= 0)
 
-        ax2 = axs.flat[i + len(evo_samples)]
+        ax2 = axs.flat[i + n]
 
         # non-clustered
         ax2.scatter(standard_embedding[~clustered, 0],
@@ -645,14 +653,12 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap=mpl.cm.magma,
                     s=20,
                     cmap=CLUSTER_CMAP)
 
-        ax3 = axs.flat[i + 2 * len(evo_samples)]
+        ax3 = axs.flat[i + 2 * n]
 
         norm = mpl.colors.Normalize(vmin=0, vmax=np.max(labels))
 
-        for i, cell in enumerate(cells):
+        for label, cell in zip(labels, cells):
             linewidth = 0.1
-
-            label = labels[i]
 
             if label >= 0:
                 color = CLUSTER_CMAP(norm(label))
@@ -666,7 +672,7 @@ def phenotype_evolution_plot(dev_ancestors, run_params, cmap=mpl.cm.magma,
         ax3.set_ylim(-5, 85)
         ax3.axis("off")
 
-        ax4 = axs.flat[i + 3 * len(evo_samples)]
+        ax4 = axs.flat[i + 3 * n]
         cluster_heatmap(proteins_df, labels, ax4, norm)
 
     plt.tight_layout()
