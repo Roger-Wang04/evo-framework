@@ -11,6 +11,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib as mpl
 from matplotlib.gridspec import GridSpec
+from mpl_toolkits.axes_grid1 import make_axes_locatable
 import pandas as pd
 import seaborn as sns
 import subprocess
@@ -51,8 +52,8 @@ CLUSTER_CMAP = ListedColormap([
 ])
 
 def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl.colormaps["magma"]):
-    fig, axs = plt.subplots(ncols=len(proteins_viz), nrows=1, figsize=(
-        5 * len(proteins_viz), 5), dpi=150)
+    fig, axs = plt.subplots(ncols=len(proteins_viz) // 2, nrows=2, figsize=(
+        5 * len(proteins_viz) / 2.0, 5.4 * 2.0), dpi=150)
 
     for j, protein_viz in enumerate(proteins_viz):
         ax = axs.flat[j]
@@ -65,12 +66,17 @@ def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl
             ax.fill(*zip(*cell["edges"]), fc=cmap(norm(proteins[protein_viz])), ec="white",
                     linewidth=linewidth, alpha=1, zorder=3)
 
-        ax.set_xlim(-5, 85)
-        ax.set_ylim(-5, 85)
+        ax.set_aspect('equal')
         ax.set_title(f"{protein_viz}")
         ax.axis("off")
 
+        divider = make_axes_locatable(ax)
+        cax = divider.append_axes('bottom', size='5%', pad=0.05)
+
+        fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax, orientation='horizontal')
+
     plt.tight_layout()
+
     return fig, axs
 
 
@@ -812,9 +818,9 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     avg_fitness = np.mean(fitnesses)
 
     # Prune while sampling multiple morphologies
-    frac_prune_morphs = 0.97 * avg_fitness
+    frac_prune_morphs = 0.95 * avg_fitness
     frac_of_orig_fitness = frac_prune_morphs / best_agent["phenotype"]["fitness"]
-    n_morphs_prune = 10
+    n_morphs_prune = 20
 
     print("PRUNING MULTIPLE MORPHOLOGIES")
     cmd = [
@@ -911,8 +917,10 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         (protein_states_morphs_pruned, f"pruned_morph{n_morphs_prune}_")
     ):
         # Visualize 2D phenotype
-        visualize_proteins_plot(proteins, cells)
+        visualize_proteins_plot(proteins, cells, proteins_viz=list(range(12)))
         plt.savefig(figures_path / f"proteins_{prefix}{best_agent['id']}.png", dpi=300)
+
+        plt.close("all")
 
         # Visualize umap and clusters
         umap_heatmap_cluster_plot(proteins, cells)
