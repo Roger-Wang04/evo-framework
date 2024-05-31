@@ -3,7 +3,7 @@
 #include <loguru.hpp>
 #include <regex>
 
-#include "evo-bin/simulation.hh"
+#include "evo/simulation.hh"
 #include "evo/gpm.hh"
 #include "evo/parameters.hh"
 

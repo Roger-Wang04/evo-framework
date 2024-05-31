@@ -3,9 +3,9 @@ import pandas.io.json
 import numpy as np
 from pathlib import Path
 
-db_path = "databases/petal_database_320_voronoi_n1000_gradient"
+db_path = "databases/4000ish_petal_gradient_json"
 
-for n in range(0, 1000):
+for n in range(0, 1):
     path = Path(db_path) / f"morphology_{n}.json"
 
     cells = json.load(path.open())

@@ -13,10 +13,13 @@ class DevelopCLIArgs : public BaseCLIArgs {
   bool all_morphologies_protein_states{false};
   std::optional<std::string> agent_file;
   std::optional<std::unordered_set<std::size_t>> knockout_gene_types;
+  std::optional<std::size_t> overexpress_gene_type;
+  std::optional<double> overexpress_gene_conc;
 
   DevelopCLIArgs(int argc, char *argv[]);
 
   const std::string get_knockout_filename_suffix() const;
+  const std::string get_overexpress_filename_suffix() const;
   friend std::ostream &operator<<(std::ostream &out,
                                   const DevelopCLIArgs &cli_args);
 private:

@@ -818,7 +818,7 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     avg_fitness = np.mean(fitnesses)
 
     # Prune while sampling multiple morphologies
-    frac_prune_morphs = 0.95 * avg_fitness
+    frac_prune_morphs = 0.97 * avg_fitness
     frac_of_orig_fitness = frac_prune_morphs / best_agent["phenotype"]["fitness"]
     n_morphs_prune = 20
 

@@ -30,11 +30,13 @@ void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &,
                                     const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:K:MSh";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:K:O:c:MSh";
   static struct option long_opts[] = {
     {"dev-time", required_argument, nullptr, 'T'},
     {"sample-frequency", required_argument, nullptr, 'F'},
     {"knockout-genes", required_argument, nullptr, 'K'},
+    {"overexpress-gene", required_argument, nullptr, 'O'},
+    {"overexpress-gene-conc", required_argument, nullptr, 'c'},
     {"all-morphologies", required_argument, nullptr, 'M'},
     {"protein-states", required_argument, nullptr, 'S'},
     {"help", no_argument, nullptr, 'h'},
@@ -65,6 +67,14 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
 
       case 'K':  // -K or --knockout-genes
         this->knockout_gene_types = this->parse_knockout_gene_types(optarg);
+        break;
+
+      case 'O':  // -O or --overexpress-gene
+        this->overexpress_gene_type = parse_optional_integral<std::size_t>(optarg);
+        break;
+
+      case 'c':  // -O or --overexpress-gene-conc
+        this->overexpress_gene_conc = parse_optional_integral<double>(optarg);
         break;
 
       case 'M':  // -M or --all-morphologies
@@ -146,6 +156,19 @@ const std::string DevelopCLIArgs::get_knockout_filename_suffix() const {
   }
 }
 
+const std::string DevelopCLIArgs::get_overexpress_filename_suffix() const {
+  if (auto overexpress_gene_type = this->overexpress_gene_type) {
+    std::stringstream suffix;
+
+    suffix << "_oe" << "_" << *overexpress_gene_type <<
+        "_" << *this->overexpress_gene_conc;
+
+    return suffix.str();
+  } else {
+    return "";
+  }
+}
+
 void knockout_genes(
     LinearGenome &genotype,
     const std::unordered_set<std::size_t> &knockout_gene_types) {
@@ -165,6 +188,21 @@ void knockout_genes(
   genotype.mutate_gene_delete(deleted_gene_idxs, true);
 }
 
+void overexpress_genes(PetalPhenotype &phenotype,
+                       std::size_t overexpress_gene_type,
+                       double overexpress_gene_conc,
+                       const Parameters &params) {
+  for (std::size_t i = 0; i < phenotype.mrna_states.size(); i++) {
+    std::size_t gene_type = phenotype.gene_types[i];
+
+    if (gene_type == overexpress_gene_type) {
+      for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+        phenotype.mrna_states[i][n] = overexpress_gene_conc;
+      }
+    }
+  }
+}
+
 std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   cli_args.print_base_args(out);
 
@@ -174,12 +212,20 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   out << '\n';
 
   out << "sample_frequency: " << cli_args.sample_frequency << '\n';
-  out << "knockout-genes: ";
+  out << "knockout_genes: ";
   if (auto ko_gene_types = cli_args.knockout_gene_types) {
     for (const auto gene_type : *ko_gene_types) {
       out << gene_type << " ";
     }
   }
+  out << '\n';
+
+  out << "overexpress_gene_type: ";
+  print_optional(out, cli_args.overexpress_gene_type);
+  out << '\n';
+
+  out << "overexpress_gene_conc: ";
+  print_optional(out, cli_args.overexpress_gene_conc);
   out << '\n';
 
   out << "all_morphologies: " << cli_args.all_morphologies << '\n';
@@ -193,6 +239,13 @@ void develop_analysis(int argc, char *argv[]) {
   if (ok == -1) {
     std::cout << '\n';
     print_help_develop(argv[0]);
+    exit(-1);
+  }
+
+  if ((cli_args.overexpress_gene_type && !cli_args.overexpress_gene_conc) ||
+      (cli_args.overexpress_gene_conc && !cli_args.overexpress_gene_type)) {
+    std::cerr << "Both overexpression gene type (-O) and the overexpression"
+        "concentration (-c) should be set for overexpression";
     exit(-1);
   }
 
@@ -239,6 +292,8 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
     dev_time = *cli_args.dev_time;
   }
 
+  bool overexpress_gene = cli_args.overexpress_gene_type.has_value();
+
   std::size_t morphology_id = agent.phenotype.morphology_id;
 
   agent.phenotype.reset(agent.genotype, params);
@@ -266,6 +321,10 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 
   // And develop
   phenotype.set_initial_gene_states(params);
+  if (overexpress_gene) {
+    overexpress_genes(phenotype, *cli_args.overexpress_gene_type,
+        *cli_args.overexpress_gene_conc, params);
+  }
 
   for (std::size_t i = 0; i <= dev_time; i++) {
     if (i % cli_args.sample_frequency == 0) {
@@ -277,6 +336,10 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 #else
     phenotype.intracellular_dynamics(params);
 #endif
+    if (overexpress_gene) {
+      overexpress_genes(phenotype, *cli_args.overexpress_gene_type,
+          *cli_args.overexpress_gene_conc, params);
+    }
 
     phenotype.diffusion(params, b, solver);
   }
@@ -295,7 +358,9 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   // Save sampled time points to file
   std::string develop_filename =
       cli_args.generate_agent_filename_stem("development") +
-      cli_args.get_knockout_filename_suffix() + ".json";
+      cli_args.get_knockout_filename_suffix() +
+      cli_args.get_overexpress_filename_suffix() +
+      ".json";
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
 }
 
@@ -353,6 +418,8 @@ void print_help_develop(const char *program_name) {
             << DEFAULT_SAMPLE_FREQUENCY
             << "]\n"
                "  -K, --knockout-genes\n"
+               "  -O, --overexpress-gene\n"
+               "  -c, --overexpress-gene-conc\n"
                "  -M, --all-morphologies\n"
                "  -S, --protein-states\n"
                "  -h, --help   Print help\n"

@@ -3,7 +3,7 @@
 #include <loguru.hpp>
 
 #include "evo-bin/cli.hh"
-#include "evo-bin/simulation.hh"
+#include "evo/simulation.hh"
 #include "evo/gpm.hh"
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
 #include "evo/rng.hh"

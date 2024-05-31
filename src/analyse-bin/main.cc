@@ -3,7 +3,7 @@
 
 #include "analyse-bin/agent_analysis.hh"
 #include "analyse-bin/cli.hh"
-#include "evo-bin/simulation.hh"
+#include "evo/simulation.hh"
 
 #include "analyse-bin/prune.hh"
 #include "analyse-bin/develop.hh"

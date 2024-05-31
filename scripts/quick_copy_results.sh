@@ -21,7 +21,7 @@ HPC_PATH="/home/${HPC_USER}/rds/hpc-work/evo-framework"
 HPC_HOST_FULL="cam"
 
 run_name=$1
-run_ids=$(seq 0 9)
+run_ids=$(seq 29 30)
 copy_files=(parameters.json best_agent_GEN.json population_GEN.cbor)
 
 for run_id in $run_ids; do
