@@ -216,9 +216,10 @@ double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
 
   // Develop and calculate fitness for `n_morphologies` different morphologies
   for (std::size_t r = 0; r < n_sample_morphologies; r++) {
-    // This constructor assigns a random morphology
     agent.phenotype = PetalPhenotype(agent.genotype, params,
         thread_pool::thread_rng);
+    // This constructor assigns a random morphology, overwrite with our non-repeating
+    // random morphology id
     agent.phenotype.set_morphology(morphology_ids[r], params);
     agent.phenotype.determine_fitness(params, thread_pool::thread_rng);
 

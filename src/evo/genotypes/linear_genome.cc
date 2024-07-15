@@ -52,7 +52,7 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
 
     const bool is_dimer = Gene::is_dimer(gene_id, params);
 
-    if (!is_dimer) {
+    if (!is_dimer && gene_id != 0) {
       // Generate random TFBSs for gene
       const auto rand_n_tfbs = n_tfbs_dist(rng);
 

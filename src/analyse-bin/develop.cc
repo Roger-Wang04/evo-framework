@@ -30,10 +30,11 @@ void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &,
                                     const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:K:O:c:MSh";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:K:k:O:c:MSh";
   static struct option long_opts[] = {
     {"dev-time", required_argument, nullptr, 'T'},
     {"sample-frequency", required_argument, nullptr, 'F'},
+    {"knockout-gene-idxs", required_argument, nullptr, 'k'},
     {"knockout-genes", required_argument, nullptr, 'K'},
     {"overexpress-gene", required_argument, nullptr, 'O'},
     {"overexpress-gene-conc", required_argument, nullptr, 'c'},
@@ -67,6 +68,10 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
 
       case 'K':  // -K or --knockout-genes
         this->knockout_gene_types = this->parse_knockout_gene_types(optarg);
+        break;
+
+      case 'k':  // -k or --knockout-gene-idxs
+        this->knockout_gene_idxs = this->parse_knockout_gene_types(optarg);
         break;
 
       case 'O':  // -O or --overexpress-gene
@@ -137,23 +142,33 @@ std::unordered_set<std::size_t> DevelopCLIArgs::parse_knockout_gene_types(
 }
 
 const std::string DevelopCLIArgs::get_knockout_filename_suffix() const {
-  if (auto ko_gene_types = this->knockout_gene_types) {
+  std::stringstream suffix;
+
+  if (const auto ko_gene_types = this->knockout_gene_types) {
     // Sort the gene types list
     std::vector<std::size_t> ordered(ko_gene_types->begin(), ko_gene_types->end());
     std::sort(ordered.begin(), ordered.end(), std::less<>());
-
-    std::stringstream suffix;
 
     suffix << "_ko";
 
     for (const auto gene_type : ordered) {
       suffix << "_" + std::to_string(gene_type);
     }
-
-    return suffix.str();
-  } else {
-    return "";
   }
+
+  if (const auto ko_gene_idxs = this->knockout_gene_idxs) {
+    // Sort the gene types list
+    std::vector<std::size_t> ordered(ko_gene_idxs->begin(), ko_gene_idxs->end());
+    std::sort(ordered.begin(), ordered.end(), std::less<>());
+
+    suffix << "_koidxs";
+
+    for (const auto gene_type : ordered) {
+      suffix << "_" + std::to_string(gene_type);
+    }
+  }
+
+  return suffix.str();
 }
 
 const std::string DevelopCLIArgs::get_overexpress_filename_suffix() const {
@@ -171,13 +186,18 @@ const std::string DevelopCLIArgs::get_overexpress_filename_suffix() const {
 
 void knockout_genes(
     LinearGenome &genotype,
-    const std::unordered_set<std::size_t> &knockout_gene_types) {
+    const std::optional<std::unordered_set<std::size_t>> &knockout_gene_types,
+    const std::optional<std::unordered_set<std::size_t>> &knockout_gene_idxs) {
   std::vector<std::size_t> deleted_gene_idxs;
+
+  bool check_gene_type = knockout_gene_types.has_value();
+  bool check_gene_idx = knockout_gene_idxs.has_value();
 
   for (std::size_t i = 0; i < genotype.chromosome.size(); i++) {
     auto &gene = genotype.chromosome[i];
 
-    if (knockout_gene_types.find(gene.id) != knockout_gene_types.end()) {
+    if ((check_gene_type && (knockout_gene_types->find(gene.id) != knockout_gene_types->end())) ||
+        (check_gene_idx && (knockout_gene_idxs->find(i) != knockout_gene_idxs->end()))) {
       deleted_gene_idxs.push_back(i);
     }
   }
@@ -216,6 +236,14 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   if (auto ko_gene_types = cli_args.knockout_gene_types) {
     for (const auto gene_type : *ko_gene_types) {
       out << gene_type << " ";
+    }
+  }
+  out << '\n';
+
+  out << "knockout_gene_idxs: ";
+  if (auto ko_gene_idxs = cli_args.knockout_gene_idxs) {
+    for (const auto gene_idx : *ko_gene_idxs) {
+      out << gene_idx << " ";
     }
   }
   out << '\n';
@@ -267,13 +295,25 @@ void develop_analysis(int argc, char *argv[]) {
   thread_pool::init_thread_pool_and_rngs(cli_args.n_threads, rng_seed, params);
 
   // Remove knockout genes from loaded agent's genome
-  if (auto ko_gene_types = cli_args.knockout_gene_types) {
-    LOG_S(INFO) << "Knocking out following genes:";
-    for (const auto gene_type : *ko_gene_types) {
-      LOG_S(INFO) << gene_type;
+  auto ko_gene_types = cli_args.knockout_gene_types;
+  auto ko_gene_idxs = cli_args.knockout_gene_idxs;
+  if (ko_gene_types || ko_gene_idxs) {
+    if (ko_gene_types) {
+      LOG_S(INFO) << "Knocking out following gene types:";
+      for (const auto gene_type : *ko_gene_types) {
+        LOG_S(INFO) << gene_type;
+      }
     }
 
-    knockout_genes(agent.genotype, *cli_args.knockout_gene_types);
+    if (ko_gene_idxs) {
+      LOG_S(INFO) << "Knocking out following gene indices:";
+      for (const auto gene_idx : *ko_gene_idxs) {
+        LOG_S(INFO) << gene_idx;
+      }
+    }
+
+    knockout_genes(agent.genotype, cli_args.knockout_gene_types,
+        cli_args.knockout_gene_idxs);
   }
 
   if (cli_args.all_morphologies) {
@@ -342,6 +382,9 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
     }
 
     phenotype.diffusion(params, b, solver);
+
+    // Track bullseye size over development
+    phenotype.determine_bullseye_targets(params);
   }
 
   // Copy fitness and bullseye_proportions over from copied agent that we
@@ -418,6 +461,7 @@ void print_help_develop(const char *program_name) {
             << DEFAULT_SAMPLE_FREQUENCY
             << "]\n"
                "  -K, --knockout-genes\n"
+               "  -k, --knockout-gene-idxs\n"
                "  -O, --overexpress-gene\n"
                "  -c, --overexpress-gene-conc\n"
                "  -M, --all-morphologies\n"
