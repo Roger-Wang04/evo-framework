@@ -1,8 +1,6 @@
 #pragma once
 
-#include <array>
 #include <cmath>
-#include "thirdparty/vectorclass/vectormath_exp.h"
 #include "thirdparty/vectorclass/vectormath_trig.h"
 
 #include "evo/rng.hh"

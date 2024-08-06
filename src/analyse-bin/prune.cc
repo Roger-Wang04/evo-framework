@@ -27,9 +27,10 @@ double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
 
 
 PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "f:N:h";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "f:rN:h";
   static struct option long_opts[] = {
     {"fitness-frac", required_argument, nullptr, 'f'},
+    {"rand-prune", no_argument, nullptr, 'r'},
     {"n-morphologies", required_argument, nullptr, 'N'},
     {"help", no_argument, nullptr, 'h'},
     BASE_LONG_OPTS,
@@ -53,6 +54,10 @@ PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
         this->fitness_frac = *parse_optional_integral<double>(optarg);
         break;
 
+      case 'r':  // -r or --rand-prune
+        this->rand_prune = true;
+        break;
+
       case 'N':  // -N or --n-morphologies
         this->n_sample_morphologies = parse_optional_integral<std::size_t>(optarg);
         break;
@@ -70,6 +75,8 @@ std::ostream &operator<<(std::ostream &out, const PruneCLIArgs &cli_args) {
   cli_args.print_base_args(out);
 
   out << "fitness_frac: " << cli_args.fitness_frac << '\n';
+
+  out << "rand_prune: " << cli_args.rand_prune << '\n';
 
   out << "n_morphologies: ";
   print_optional(out, cli_args.n_sample_morphologies);
@@ -122,7 +129,10 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 
   while (true) {
     auto prunes = agent.genotype.get_all_prunes();
-    // std::shuffle(prunes.begin(), prunes.end(), thread_pool::thread_rng);
+
+    if (cli_args.rand_prune) {
+      std::shuffle(prunes.begin(), prunes.end(), thread_pool::thread_rng);
+    }
 
     LOG_S(INFO) << prunes.size() << " possible prunes";
 
@@ -146,23 +156,47 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
     );
     std::vector<double> prune_fitnesses = futures.get();
 
-    // Apply the prune which keeps the maximum fitness
-    std::size_t max_fitness_idx = std::distance(
-        prune_fitnesses.cbegin(),
-        std::max_element(prune_fitnesses.cbegin(), prune_fitnesses.cend()));
+    if (cli_args.rand_prune) {
+      bool have_prune = false;
 
-    LOG_S(INFO) << "Max fitness prune: " << prune_fitnesses[max_fitness_idx];
+      // Pick one random possible prune
+      for (std::size_t i = 0; i < prune_fitnesses.size(); i++) {
+        if (prune_fitnesses[i] >= fitness_thresh) {
+          LOG_S(INFO) << "Rand fitness prune: " << prune_fitnesses[i];
 
-    const double max_fitness = prune_fitnesses[max_fitness_idx];
-    if (max_fitness < fitness_thresh) {
-      // If the prune which keeps maximum fitness is under the threshold, we are
-      // done with pruning, as no improvements can be made anymore without
-      // dipping below the fitness threshold
-      break;
+          agent.genotype.apply_prune(prunes[i]);
+          agent.phenotype.fitness = prune_fitnesses[i];
+
+          have_prune = true;
+          break;
+        }
+      }
+
+      if (!have_prune) {
+        // No prunes left above fitness threshold, done pruning
+        break;
+      }
+    } else {
+      // Pick the prune which keeps max fitness
+
+      // Find the prune which keeps the maximum fitness
+      std::size_t max_fitness_idx = std::distance(
+          prune_fitnesses.cbegin(),
+          std::max_element(prune_fitnesses.cbegin(), prune_fitnesses.cend()));
+
+      LOG_S(INFO) << "Max fitness prune: " << prune_fitnesses[max_fitness_idx];
+
+      const double max_fitness = prune_fitnesses[max_fitness_idx];
+      if (max_fitness < fitness_thresh) {
+        // If the prune which keeps maximum fitness is under the threshold, we are
+        // done with pruning, as no improvements can be made anymore without
+        // dipping below the fitness threshold
+        break;
+      }
+
+      agent.genotype.apply_prune(prunes[max_fitness_idx]);
+      agent.phenotype.fitness = max_fitness;
     }
-
-    agent.genotype.apply_prune(prunes[max_fitness_idx]);
-    agent.phenotype.fitness = max_fitness;
   }
 
   if (cli_args.n_sample_morphologies) {

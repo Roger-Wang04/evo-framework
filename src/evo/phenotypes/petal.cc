@@ -7,7 +7,6 @@
 #include "evo/math.hh"
 #include "evo/optimise.hh"
 #include "evo/parameters.hh"
-#include "evo/thread_pool.hh"
 
 void init_morphologies(const Parameters &params);
 Morphology get_morphology(std::size_t id, const Parameters &params);

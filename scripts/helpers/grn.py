@@ -141,7 +141,8 @@ def grn_to_graphviz(grn: nx.MultiDiGraph) -> pydot.core.Dot:
         edge.set("penwidth", 1.7)
         edge.set("arrowsize", 1)
 
-        if edge.get("weight") == "-1.0":
+        weight = float(edge.get("weight"))
+        if weight == -1.0:
             edge.set("arrowhead", "tee")
             edge.set("color", "#b01313")
         else:

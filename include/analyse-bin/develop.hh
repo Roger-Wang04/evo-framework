@@ -13,6 +13,7 @@ class DevelopCLIArgs : public BaseCLIArgs {
   bool all_morphologies_protein_states{false};
   std::optional<std::string> agent_file;
   std::optional<std::unordered_set<std::size_t>> knockout_gene_types;
+  std::optional<std::unordered_set<std::size_t>> knockout_gene_idxs;
   std::optional<std::size_t> overexpress_gene_type;
   std::optional<double> overexpress_gene_conc;
 
