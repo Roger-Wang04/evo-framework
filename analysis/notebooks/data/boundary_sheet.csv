@@ -1,128 +1,141 @@
-run_id,i,PD gradient,DP gradient,boundary,boundary after prune,boundary gene,boundary in evolution,mechanism,boundary mechanism,comments
-Narrow,0,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,Bad fitness
-Narrow,1,FALSE,TRUE,TRUE,TRUE,TRUE,TRUE,wave,1,Boundary early and often in evolution. Boundary gene expression dependent on prune randomness
-Narrow,2,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,paint in,,Boundary often in evolution
-Narrow,3,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Narrow,4,TRUE,FALSE,TRUE,TRUE,TRUE,TRUE,paint in,2,boundary gene gone after prune
-Narrow,5,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,,
-Narrow,6,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,weird incomplete boundary - gone after prune
-Narrow,7,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,wave,,
-Narrow,8,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Narrow,9,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,Incomplete asymmetric bullseye
-Narrow,10,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,"bad fitness, left-right bullseye"
-Narrow,11,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,,
-Narrow,12,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,wave,,
-Narrow,13,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,,Asymmetric patterns in regulating genes
-Narrow,14,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Narrow,15,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Narrow,16,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Narrow,17,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Narrow,18,FALSE,TRUE,TRUE,TRUE,FALSE,TRUE,wave,2,Conserved boundary cell type from generation 10_000
-Narrow,19,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Narrow,20,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,other,,Funky development
-Narrow,21,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Narrow,22,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,,
-Narrow,23,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Narrow,24,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,paint in,,Four quadrant cell types
-Narrow,25,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,other,,
-Narrow,26,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,bad fitness - no bullseye
-Narrow,27,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,bad fitness - no bullseye
-Narrow,28,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Narrow,29,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,right-left gradient
-Narrow,30,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Narrow,31,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Wide,0,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,Funky recapitulation
-Wide,1,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,bad fitness
-Wide,2,FALSE,TRUE,TRUE,TRUE,FALSE,TRUE,other,2,"funky development, messy bullseye"
-Wide,3,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Wide,4,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,,
-Wide,5,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,,
-Wide,6,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,wave,,
-Wide,7,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,Oscillatory genes (but not in phenotype genes)
-Wide,8,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,wave,,Temporal boundary expression in gene 4
-Wide,9,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,wave,,
-Wide,10,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,carve out,,
-Wide,11,TRUE,FALSE,TRUE,TRUE,TRUE,TRUE,other,2,
-Wide,12,TRUE,TRUE,TRUE,TRUE,FALSE,TRUE,paint in,2,
-Wide,13,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,other,,
-Wide,14,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,carve out,,
-Wide,15,TRUE,TRUE,TRUE,TRUE,FALSE,TRUE,carve out,2,
-Wide,16,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Wide,17,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,,funky development
-Wide,18,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,Bullseye size increased over evolution
-Wide,19,FALSE,FALSE,TRUE,FALSE,TRUE,TRUE,other,1,Boundary gene disappears after pruning
-Wide,20,TRUE,FALSE,TRUE,TRUE,FALSE,TRUE,wave,2,
-Wide,21,TRUE,FALSE,TRUE,TRUE,TRUE,TRUE,wave,1,"Boundary consistently present in evolution, boundary gene"
-Wide,22,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,,
-Wide,23,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Wide,24,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,wave,,Oscillation in DP gradient gene
-Wide,25,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,,
-Wide,26,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Wide,27,FALSE,TRUE,TRUE,TRUE,TRUE,TRUE,paint in,1,6 boundary gene in evolution as well
-Wide,28,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,very funky development
-Wide,29,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,other,,
-Gradient,0,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Gradient,1,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Gradient,2,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,other,,
-Gradient,3,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,carve out,,
-Gradient,4,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,Bullseye increased significantly when pruning for 10 morphologies -> due to deletion of a copy of gene 2
-Gradient,5,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Gradient,6,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Gradient,7,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,wave,,
-Gradient,8,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,wave,,
-Gradient,9,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Gradient,10,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Gradient,11,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Gradient,12,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,Slight boundary gene expression before pruning
-Gradient,13,FALSE,TRUE,TRUE,FALSE,FALSE,TRUE,paint in,3,
-Gradient,14,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Gradient,15,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Gradient,16,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Gradient,17,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Gradient,18,FALSE,FALSE,TRUE,TRUE,FALSE,TRUE,paint in,2,
-Gradient,19,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Gradient,20,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Gradient,21,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Gradient,22,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Gradient,23,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,carve out,,
-Gradient,24,FALSE,FALSE,TRUE,TRUE,TRUE,TRUE,paint in,1,Transient boundary gene expression (gene 5)
-Gradient,25,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Gradient,26,FALSE,FALSE,TRUE,FALSE,FALSE,TRUE,wave,1,Boundary cell type disappears after pruning
-Gradient,27,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,paint in,,Paints in bullseye from right to left!
-Gradient,28,TRUE,FALSE,TRUE,FALSE,FALSE,TRUE,paint in,2,Boundary cell type disappears after pruning
-Gradient,29,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,other,,
-Gradient,30,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,wave,,
-Gradient,31,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,Distal part edge cell type over evolution
-Symmetric,0,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,1,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,2,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,Bullseye size variable over evolution
-Symmetric,3,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,4,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Symmetric,5,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,6,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Symmetric,7,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,,
-Symmetric,8,TRUE,FALSE,TRUE,TRUE,FALSE,TRUE,other,2,"Develops larger bullseye first, then smaller bullseye"
-Symmetric,9,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,10,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,11,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,carve out,,
-Symmetric,12,TRUE,FALSE,TRUE,TRUE,FALSE,TRUE,other,2,
-Symmetric,13,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Symmetric,14,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,15,TRUE,FALSE,TRUE,TRUE,FALSE,TRUE,paint in,2,
-Symmetric,16,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,17,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,18,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,carve out,,
-Symmetric,19,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,other,,
-Symmetric,20,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,,
-Symmetric,21,TRUE,FALSE,TRUE,TRUE,FALSE,TRUE,paint in,2,Boundary gene expression disappears after pruning. boundary mechanism 1 and 2
-Symmetric,22,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,23,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,wave,,
-Symmetric,24,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,other,,
-Symmetric,25,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,26,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,other,,"Funky development, tissue edge cell types over evolution"
-Symmetric,27,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,28,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,other,,
-Symmetric,29,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,paint in,,
-Symmetric,30,TRUE,FALSE,TRUE,FALSE,FALSE,TRUE,other,2,Funky thick boundary gene expression
-Symmetric,31,TRUE,FALSE,TRUE,FALSE,TRUE,TRUE,paint in,1,Boundary gene expression disappears after pruning
-Symmetric,32,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,paint in,,
+run_id,i,PD gradient,DP gradient,boundary,boundary after prune,conserved boundary,boundary gene,boundary in evolution,mechanism,boundary mechanism 1,boundary mechanism 2,boundary mechanism,co-occurance boundary,boundary generation,comments
+Narrow,0,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,Bad fitness
+Narrow,1,FALSE,TRUE,TRUE,TRUE,FALSE,TRUE,TRUE,wave,TRUE,FALSE,1,FALSE,28000,re-evolution of boundary
+Narrow,2,FALSE,TRUE,FALSE,TRUE,TRUE,FALSE,TRUE,paint in,FALSE,TRUE,2,FALSE,26000,Boundary often in evolution
+Narrow,3,TRUE,TRUE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Narrow,4,TRUE,FALSE,TRUE,TRUE,FALSE,TRUE,TRUE,paint in,FALSE,TRUE,2,FALSE,6000,boundary gene gone after prune
+Narrow,5,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,TRUE,TRUE,2,TRUE,24000,
+Narrow,6,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,weird incomplete boundary - gone after prune
+Narrow,7,FALSE,TRUE,FALSE,TRUE,FALSE,FALSE,TRUE,wave,FALSE,TRUE,2,FALSE,16000,
+Narrow,8,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Narrow,9,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,Incomplete asymmetric bullseye
+Narrow,10,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,"bad fitness, left-right bullseye"
+Narrow,11,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,FALSE,TRUE,2,FALSE,22000,
+Narrow,12,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,
+Narrow,13,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,FALSE,TRUE,2,FALSE,22000,Asymmetric patterns in regulating genes
+Narrow,14,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Narrow,15,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Narrow,16,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Narrow,17,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Narrow,18,FALSE,TRUE,TRUE,TRUE,TRUE,FALSE,TRUE,wave,FALSE,TRUE,2,FALSE,30000,Conserved boundary cell type from generation 10_000
+Narrow,19,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Narrow,20,FALSE,TRUE,FALSE,TRUE,FALSE,FALSE,TRUE,other,TRUE,FALSE,1,FALSE,12000,Funky development
+Narrow,21,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Narrow,22,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,TRUE,TRUE,1,TRUE,28000,
+Narrow,23,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,TRUE,1,TRUE,22000,
+Narrow,24,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,Four quadrant cell types
+Narrow,25,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,other,TRUE,FALSE,1,FALSE,18000,
+Narrow,26,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,bad fitness - no bullseye
+Narrow,27,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,bad fitness - no bullseye
+Narrow,28,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Narrow,29,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,right-left gradient
+Narrow,30,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Narrow,31,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,FALSE,TRUE,2,FALSE,16000,
+Narrow,32,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,FALSE,1,FALSE,22000,
+Narrow,33,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,2,FALSE,22000,
+Narrow,34,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,TRUE,TRUE,2,TRUE,22000,
+Wide,0,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,Funky recapitulation
+Wide,1,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,bad fitness
+Wide,2,FALSE,TRUE,TRUE,TRUE,FALSE,FALSE,TRUE,other,FALSE,TRUE,2,FALSE,30000,"funky development, messy bullseye"
+Wide,3,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,FALSE,TRUE,2,FALSE,4000,
+Wide,4,TRUE,FALSE,FALSE,TRUE,FALSE,FALSE,TRUE,wave,FALSE,TRUE,2,FALSE,10000,
+Wide,5,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,questionable boundary
+Wide,6,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,
+Wide,7,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,Oscillatory genes (but not in phenotype genes)
+Wide,8,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,FALSE,TRUE,2,FALSE,18000,"Temporal boundary expression in gene 4, questionable boundary"
+Wide,9,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,
+Wide,10,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,carve out,FALSE,TRUE,2,FALSE,8000,
+Wide,11,TRUE,FALSE,TRUE,TRUE,FALSE,TRUE,TRUE,other,TRUE,TRUE,2,TRUE,28000,
+Wide,12,TRUE,TRUE,TRUE,TRUE,TRUE,FALSE,TRUE,paint in,TRUE,TRUE,1,TRUE,30000,
+Wide,13,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,other,FALSE,TRUE,2,FALSE,28000,
+Wide,14,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,carve out,,,,,,
+Wide,15,TRUE,TRUE,TRUE,TRUE,TRUE,FALSE,TRUE,carve out,FALSE,TRUE,2,FALSE,26000,
+Wide,16,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,TRUE,2,TRUE,14000,
+Wide,17,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,FALSE,TRUE,2,FALSE,6000,funky development
+Wide,18,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,Bullseye size increased over evolution
+Wide,19,FALSE,FALSE,TRUE,FALSE,FALSE,TRUE,TRUE,other,TRUE,TRUE,1,TRUE,20000,Boundary gene disappears after pruning
+Wide,20,TRUE,FALSE,TRUE,TRUE,TRUE,FALSE,TRUE,wave,FALSE,TRUE,2,FALSE,30000,
+Wide,21,TRUE,FALSE,TRUE,TRUE,TRUE,TRUE,TRUE,wave,TRUE,FALSE,1,FALSE,24000,"Boundary consistently present in evolution, boundary gene"
+Wide,22,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,questionable boundary
+Wide,23,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Wide,24,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,Oscillation in DP gradient gene
+Wide,25,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,TRUE,FALSE,1,FALSE,26000,
+Wide,26,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,FALSE,TRUE,2,FALSE,20000,
+Wide,27,FALSE,TRUE,TRUE,TRUE,FALSE,TRUE,TRUE,paint in,TRUE,FALSE,1,FALSE,28000,6 boundary gene in evolution as well
+Wide,28,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,very funky development
+Wide,29,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Wide,30,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Wide,31,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,incomplete bullseye
+Wide,32,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Wide,33,FALSE,TRUE,TRUE,TRUE,TRUE,FALSE,TRUE,wave,TRUE,FALSE,1,FALSE,22000,
+Wide,34,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Gradient,0,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,FALSE,1,FALSE,18000,
+Gradient,1,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,FALSE,1,FALSE,8000,Right to left bullseye
+Gradient,2,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,other,FALSE,TRUE,2,FALSE,26000,
+Gradient,3,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,carve out,,,,,,
+Gradient,4,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,Bullseye increased significantly when pruning for 10 morphologies -> due to deletion of a copy of gene 2
+Gradient,5,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Gradient,6,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Gradient,7,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,
+Gradient,8,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,
+Gradient,9,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Gradient,10,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Gradient,11,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Gradient,12,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,Slight boundary gene expression before pruning
+Gradient,13,FALSE,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,FALSE,1,FALSE,26000,re-evolution of boundary
+Gradient,14,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Gradient,15,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,TRUE,2,TRUE,28000,
+Gradient,16,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,FALSE,1,FALSE,12000,re-evolution of boundary
+Gradient,17,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,FALSE,1,FALSE,28000,
+Gradient,18,FALSE,FALSE,TRUE,TRUE,FALSE,FALSE,TRUE,paint in,FALSE,TRUE,2,FALSE,30000,re-evolution of boundary
+Gradient,19,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Gradient,20,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Gradient,21,FALSE,TRUE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Gradient,22,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,Right to left
+Gradient,23,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,carve out,,,,,,
+Gradient,24,FALSE,FALSE,TRUE,FALSE,FALSE,TRUE,TRUE,paint in,FALSE,TRUE,2,FALSE,16000,Transient boundary gene expression (gene 5)
+Gradient,25,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,Right to left
+Gradient,26,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,wave,TRUE,FALSE,1,FALSE,30000,Boundary cell type disappears after pruning
+Gradient,27,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,FALSE,TRUE,2,FALSE,16000,Paints in bullseye from right to left!
+Gradient,28,TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,TRUE,2,TRUE,30000,Right to left bullseye
+Gradient,29,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,other,FALSE,TRUE,2,FALSE,14000,
+Gradient,30,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,Right to left bullseye
+Gradient,31,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,"Right to left bullseye, Distal part edge cell type over evolution"
+Gradient,32,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,Right to left bullseye
+Gradient,33,FALSE,FALSE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,
+Gradient,34,FALSE,FALSE,FALSE,TRUE,TRUE,FALSE,TRUE,wave,FALSE,TRUE,2,FALSE,14000,
+Symmetric,0,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,1,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,2,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,Bullseye size variable over evolution
+Symmetric,3,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,4,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Symmetric,5,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,6,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Symmetric,7,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,FALSE,1,FALSE,14000,
+Symmetric,8,TRUE,FALSE,TRUE,TRUE,FALSE,FALSE,TRUE,other,FALSE,TRUE,2,FALSE,14000,"Develops larger bullseye first, then smaller bullseye"
+Symmetric,9,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,10,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,11,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,carve out,,,,,,
+Symmetric,12,TRUE,FALSE,TRUE,FALSE,TRUE,FALSE,TRUE,other,FALSE,TRUE,2,FALSE,30000,
+Symmetric,13,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Symmetric,14,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,15,TRUE,FALSE,TRUE,TRUE,TRUE,FALSE,TRUE,paint in,FALSE,TRUE,2,FALSE,24000,
+Symmetric,16,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,17,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,18,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,carve out,TRUE,TRUE,1,TRUE,2000,
+Symmetric,19,TRUE,FALSE,FALSE,TRUE,FALSE,FALSE,TRUE,other,TRUE,FALSE,1,FALSE,8000,
+Symmetric,20,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,TRUE,TRUE,2,TRUE,6000,
+Symmetric,21,TRUE,FALSE,TRUE,TRUE,TRUE,FALSE,TRUE,paint in,FALSE,TRUE,2,FALSE,18000,Boundary gene expression disappears after pruning. boundary mechanism 1 and 2
+Symmetric,22,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,23,TRUE,TRUE,FALSE,FALSE,,FALSE,FALSE,wave,,,,,,
+Symmetric,24,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,other,,,,,,
+Symmetric,25,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,26,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,other,FALSE,TRUE,2,FALSE,10000,"Funky development, tissue edge cell types over evolution"
+Symmetric,27,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,28,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,other,TRUE,FALSE,1,FALSE,10000,
+Symmetric,29,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,30,TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,other,FALSE,TRUE,2,FALSE,2000,Funky thick boundary gene expression
+Symmetric,31,TRUE,FALSE,TRUE,FALSE,FALSE,TRUE,TRUE,paint in,TRUE,FALSE,1,FALSE,30000,Boundary gene expression disappears after pruning
+Symmetric,32,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,paint in,TRUE,FALSE,1,FALSE,6000,
+Symmetric,33,TRUE,FALSE,FALSE,FALSE,,FALSE,FALSE,paint in,,,,,,
+Symmetric,34,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,wave,FALSE,TRUE,2,FALSE,2000,
