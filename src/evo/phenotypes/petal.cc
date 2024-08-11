@@ -42,20 +42,20 @@ void PetalPhenotype::pre_run_thread(const Parameters &params) {
 
 PetalPhenotype::PetalPhenotype(const Genotype &genotype,
                                const Parameters &params, rng::RNG &rng)
-    : mrna_states(genotype.n_genes,
+    : gene_type_copy_idxs(params.n_gene_types, std::vector<std::size_t>()),
+      mrna_states(genotype.n_genes,
                   std::vector<double>(params.n_dev_cells, 0.0)),
       protein_states(params.n_gene_types,
                      std::vector<double>(params.n_dev_cells, 0.0)),
+
       protein_states_k(params.n_gene_types + params.n_signal_gene_types,
                        std::vector<double>(params.n_dev_cells, 0.0)),
-
       k1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       k1_proteins(params.n_gene_types,
                   std::vector<double>(params.n_dev_cells, 0.0)),
       k2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       k2_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0)),
-      gene_type_copy_idxs(params.n_gene_types, std::vector<std::size_t>())
+                  std::vector<double>(params.n_dev_cells, 0.0))
 #ifdef USE_PIGMENT
       ,
       antho_pigments(params.n_dev_cells, 0.0),

@@ -29,6 +29,10 @@ class PetalPhenotype {
   std::size_t morphology_id;
   Morphology morphology;
 
+  std::vector<std::tuple<std::size_t, double>> constitutive_cells;
+  std::vector<std::size_t> unique_gene_ids;
+  std::vector<std::vector<std::size_t>> gene_type_copy_idxs;
+
   CellsConcentrations mrna_states;
   CellsConcentrations protein_states;
 #ifdef USE_PIGMENT
@@ -153,10 +157,6 @@ class PetalPhenotype {
 #endif
 
   std::unordered_map<int, std::tuple<double, double>> bullseye_targets;
-
-  std::vector<std::tuple<std::size_t, double>> constitutive_cells;
-  std::vector<std::size_t> unique_gene_ids;
-  std::vector<std::vector<std::size_t>> gene_type_copy_idxs;
 
   std::vector<std::size_t> genes_n_tfbs;
   std::vector<std::size_t> gene_types;

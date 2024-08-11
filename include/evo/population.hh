@@ -5,7 +5,6 @@
 
 #include "evo/agent.hh"
 #include "evo/aggregate.hh"
-#include "evo/serializer.hh"
 
 template <class G, class P>
   requires gpm::GPM<G, P>
