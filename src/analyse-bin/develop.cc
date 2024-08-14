@@ -78,7 +78,7 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
         this->overexpress_gene_type = parse_optional_integral<std::size_t>(optarg);
         break;
 
-      case 'c':  // -O or --overexpress-gene-conc
+      case 'c':  // -c or --overexpress-gene-conc
         this->overexpress_gene_conc = parse_optional_integral<double>(optarg);
         break;
 

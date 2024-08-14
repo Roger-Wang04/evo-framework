@@ -1,7 +1,5 @@
-#include <filesystem>
 #include <iostream>
 
-#include "analyse-bin/agent_analysis.hh"
 #include "analyse-bin/cli.hh"
 #include "evo/simulation.hh"
 

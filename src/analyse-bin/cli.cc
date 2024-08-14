@@ -2,7 +2,6 @@
 
 #include <iostream>
 #include <loguru.hpp>
-#include <sstream>
 
 #include "evo-bin/cli.hh"
 #include "evo/rng.hh"

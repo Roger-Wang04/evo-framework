@@ -2,7 +2,6 @@
 
 #include <thirdparty/json.hpp>
 
-#include "evo/genotypes/linear_genome.hh"
 #include "evo/gpm.hh"
 
 using json = nlohmann::json;

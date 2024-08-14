@@ -1,8 +1,6 @@
 #pragma once
 
-#include <iostream>
 #include <thirdparty/json.hpp>
-#include <type_traits>
 
 #include "evo/parameters.hh"
 #include "evo/rng.hh"
