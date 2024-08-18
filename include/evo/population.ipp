@@ -1,8 +1,5 @@
 #pragma once
 
-#include <iostream>
-#include <iterator>
-
 #include "evo/gpm.hh"
 #include "evo/population.hh"
 #include "evo/rng.hh"

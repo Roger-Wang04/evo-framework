@@ -1,7 +1,6 @@
 #include "evo/genotypes/linear_genome.hh"
 
 #include <algorithm>
-#include <iostream>
 #include <numeric>
 #include <random>
 
