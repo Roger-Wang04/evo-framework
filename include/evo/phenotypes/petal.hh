@@ -31,17 +31,56 @@ class PetalPhenotype {
 
   std::vector<std::tuple<std::size_t, double>> constitutive_cells;
   std::vector<std::size_t> unique_gene_ids;
+  std::vector<std::size_t> diffusing_gene_ids;
   std::vector<std::vector<std::size_t>> gene_type_copy_idxs;
+
+  std::unordered_map<int, std::tuple<double, double>> bullseye_targets;
+  std::vector<std::size_t> genes_n_tfbs;
+  std::vector<std::size_t> gene_types;
+  std::vector<double> genes_max_exprs;
+  std::vector<double> genes_decay_rates;
+  std::vector<std::size_t> tfbs_types;
+  std::vector<double> tfbs_weights;
+  std::vector<double> tfbs_binding_affinities2;
+
 
   CellsConcentrations mrna_states;
   CellsConcentrations protein_states;
+
+  // Runge-Kutta integration variables
+  // mRNA and protein values at various sampled value
+  CellsConcentrations mrna_states_k;
+  CellsConcentrations protein_states_k;
+
+  // mRNA and protein slopes at beginning (k1) and midpoint (k2) of interval
+  CellsConcentrations k1_mrnas;
+  CellsConcentrations k1_proteins;
+  CellsConcentrations k2_mrnas;
+  CellsConcentrations k2_proteins;
+
+#ifdef USE_STOCHASTIC_DIFF
+  CellsConcentrations G1_mrnas;
+  CellsConcentrations G1_proteins;
+  CellsConcentrations G2_mrnas;
+  CellsConcentrations G2_proteins;
+
+  // Random numbers
+  std::vector<std::vector<double>> Ws_mrna;
+  std::vector<std::vector<double>> Ws_protein;
+#endif
+
 #ifdef USE_PIGMENT
   std::vector<double> antho_pigments;
   std::vector<double> flavo_pigments;
   std::vector<double> substrate;
-#endif
 
-  std::vector<std::size_t> diffusing_gene_ids;
+  // Runge-Kutta integration variables
+  std::vector<double> substrate_k;
+  std::vector<double> k1_anthos;
+  std::vector<double> k1_flavos;
+  std::vector<double> k2_anthos;
+  std::vector<double> k2_flavos;
+#endif
 
   PetalPhenotype() = default;
 
@@ -108,37 +147,7 @@ class PetalPhenotype {
   double dprotein_dt(std::size_t protein_i,
                      const std::vector<std::size_t> &gene_copies, std::size_t n,
                      const Parameters &params) const;
-
-  // Runge-Kutta integration variables
-  // mRNA and protein values at various sampled value
-  CellsConcentrations mrna_states_k;
-  CellsConcentrations protein_states_k;
-
-  // mRNA and protein slopes at beginning (k1) and midpoint (k2) of interval
-  CellsConcentrations k1_mrnas;
-  CellsConcentrations k1_proteins;
-  CellsConcentrations k2_mrnas;
-  CellsConcentrations k2_proteins;
-
-#ifdef USE_STOCHASTIC_DIFF
-  CellsConcentrations G1_mrnas;
-  CellsConcentrations G1_proteins;
-  CellsConcentrations G2_mrnas;
-  CellsConcentrations G2_proteins;
-
-  // Random numbers
-  std::vector<std::vector<double>> Ws_mrna;
-  std::vector<std::vector<double>> Ws_protein;
-#endif
-
 #ifdef USE_PIGMENT
-  std::vector<double> substrate_k;
-
-  std::vector<double> k1_anthos;
-  std::vector<double> k1_flavos;
-  std::vector<double> k2_anthos;
-  std::vector<double> k2_flavos;
-
   void update_pigment_states(const Parameters &params);
   void prepare_rk_pigment_states(const std::vector<double> &antho_ks,
                                  std::vector<double> &flavo_ks, double mult,
@@ -155,16 +164,6 @@ class PetalPhenotype {
   void update_dimer_states(const Parameters &params);
   double heterodimer_change(double a, double b, double ab, double k_eq) const;
 #endif
-
-  std::unordered_map<int, std::tuple<double, double>> bullseye_targets;
-
-  std::vector<std::size_t> genes_n_tfbs;
-  std::vector<std::size_t> gene_types;
-  std::vector<double> genes_max_exprs;
-  std::vector<double> genes_decay_rates;
-  std::vector<std::size_t> tfbs_types;
-  std::vector<double> tfbs_weights;
-  std::vector<double> tfbs_binding_affinities2;
 
   void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);
   void get_diffusing_gene_ids(const Genotype &genotype,

@@ -354,8 +354,8 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   const auto &[r_x, r_y] = this->bullseye_proportions;
 
 #ifdef USE_PIGMENT
-  return bullseye_fitness(this->morphology, this->antho_states,
-                          this->flavo_states, params, r_x, r_y);
+  return bullseye_fitness(this->morphology, this->antho_pigments,
+                          this->flavo_pigments, params, r_x, r_y);
 #else
   return bullseye_fitness(this->morphology, this->protein_states, params, r_x,
                           r_y);
@@ -380,8 +380,8 @@ void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
 #ifdef USE_PIGMENT
     std::function<double(double)> opt_f = [&](double r_y) {
       const double r_x = 1.02 * r_y;
-      return -bullseye_fitness(this->morphology, this->antho_states,
-                               this->flavo_states, params, r_x, r_y);
+      return -bullseye_fitness(this->morphology, this->antho_pigments,
+                               this->flavo_pigments, params, r_x, r_y);
     };
 #else
     std::function<double(double)> opt_f = [&](double r_y) {
