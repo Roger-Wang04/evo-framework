@@ -37,8 +37,22 @@ add_compile_options(
   "$<$<CONFIG:DEBUG>:-Og;-g2;-ggdb>"
 )
 
+option(STOCH "Build code with stochastic integration" OFF)
+if(STOCH)
+  add_compile_definitions(USE_STOCHASTIC_DIFF)
+endif()
+
+option(PIGMENT "Build code with pigments" OFF)
+if(PIGMENT)
+  add_compile_definitions(USE_PIGMENT)
+endif()
+
+MESSAGE(STATUS "============= USER VARIABLES ===========")
 MESSAGE(STATUS "Architecture type: " ${ARCH})
 MESSAGE(STATUS "Build type: " ${CMAKE_BUILD_TYPE})
+MESSAGE(STATUS "Stochstic integration: " ${STOCH})
+MESSAGE(STATUS "Pigments: " ${PIGMENT})
+MESSAGE(STATUS "========================================")
 
 # External libraries
 # Logging library
