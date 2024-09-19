@@ -50,7 +50,7 @@ endif()
 MESSAGE(STATUS "============= USER VARIABLES ===========")
 MESSAGE(STATUS "Architecture type: " ${ARCH})
 MESSAGE(STATUS "Build type: " ${CMAKE_BUILD_TYPE})
-MESSAGE(STATUS "Stochstic integration: " ${STOCH})
+MESSAGE(STATUS "Stochastic integration: " ${STOCH})
 MESSAGE(STATUS "Pigments: " ${PIGMENT})
 MESSAGE(STATUS "========================================")
 
