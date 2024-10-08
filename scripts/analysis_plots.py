@@ -1063,9 +1063,10 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         gen_ancestor = load_json(run_output_path / f"development_{agent_id}.json")
         dev_ancestors[anc_gen] = gen_ancestor
 
-    print("Phenotype evolution plot...")
-    phenotype_evolution_plot(dev_ancestors, run_params, every=4)
-    plt.savefig(figures_path / "phenotype_evolution.png", dpi=300)
+    if not args.phenotype_1d:
+        print("Phenotype evolution plot...")
+        phenotype_evolution_plot(dev_ancestors, run_params, every=4)
+        plt.savefig(figures_path / "phenotype_evolution.png", dpi=300)
 
 
 if __name__ == "__main__":
