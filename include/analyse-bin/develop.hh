@@ -10,6 +10,7 @@ class DevelopCLIArgs : public BaseCLIArgs {
   std::optional<std::size_t> dev_time;
   std::optional<std::string> output_file;
   std::size_t sample_frequency{DEFAULT_SAMPLE_FREQUENCY};
+  std::optional<std::size_t> morphology_id;
   bool all_morphologies{false};
   bool all_morphologies_protein_states{false};
   std::optional<std::string> agent_file;
@@ -20,6 +21,7 @@ class DevelopCLIArgs : public BaseCLIArgs {
 
   DevelopCLIArgs(int argc, char *argv[]);
 
+  const std::string get_morphology_id_filename_suffix() const;
   const std::string get_knockout_filename_suffix() const;
   const std::string get_overexpress_filename_suffix() const;
   friend std::ostream &operator<<(std::ostream &out,

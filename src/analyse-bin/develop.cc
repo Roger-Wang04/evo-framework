@@ -30,7 +30,7 @@ void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &,
                                     const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "T:f:F:K:k:O:c:MSh";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:f:F:K:k:O:c:m:MSh";
   static struct option long_opts[] = {
     {"dev-time", required_argument, nullptr, 'T'},
     {"output-file", required_argument, nullptr, 'f'},
@@ -39,8 +39,9 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
     {"knockout-genes", required_argument, nullptr, 'K'},
     {"overexpress-gene", required_argument, nullptr, 'O'},
     {"overexpress-gene-conc", required_argument, nullptr, 'c'},
-    {"all-morphologies", required_argument, nullptr, 'M'},
-    {"protein-states", required_argument, nullptr, 'S'},
+    {"morphology-id", required_argument, nullptr, 'm'},
+    {"all-morphologies", no_argument, nullptr, 'M'},
+    {"protein-states", no_argument, nullptr, 'S'},
     {"help", no_argument, nullptr, 'h'},
     BASE_LONG_OPTS,
     {nullptr, no_argument, nullptr, 0},
@@ -85,6 +86,10 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
 
       case 'c':  // -c or --overexpress-gene-conc
         this->overexpress_gene_conc = parse_optional_integral<double>(optarg);
+        break;
+
+      case 'm':  // -M or --all-morphologies
+        this->morphology_id = parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'M':  // -M or --all-morphologies
@@ -144,6 +149,18 @@ std::unordered_set<std::size_t> DevelopCLIArgs::parse_knockout_gene_types(
   knockout_genes.insert(gene_id);
 
   return knockout_genes;
+}
+
+const std::string DevelopCLIArgs::get_morphology_id_filename_suffix() const {
+  std::stringstream suffix;
+
+  if (const auto morphology_id = this->morphology_id) {
+    suffix << "_morphid";
+
+    suffix << "" + std::to_string(*morphology_id);
+  }
+
+  return suffix.str();
 }
 
 const std::string DevelopCLIArgs::get_knockout_filename_suffix() const {
@@ -265,6 +282,10 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   print_optional(out, cli_args.overexpress_gene_conc);
   out << '\n';
 
+  out << "morphology_id: ";
+  print_optional(out, cli_args.morphology_id);
+  out << '\n';
+
   out << "all_morphologies: " << cli_args.all_morphologies << '\n';
 
   return out;
@@ -344,6 +365,9 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   bool overexpress_gene = cli_args.overexpress_gene_type.has_value();
 
   std::size_t morphology_id = agent.phenotype.morphology_id;
+  if (cli_args.morphology_id) {
+    morphology_id = *(cli_args.morphology_id);
+  }
 
   agent.phenotype.reset(agent.genotype, params);
   agent.phenotype.set_morphology(morphology_id, params);
@@ -413,6 +437,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
       return *(cli_args.output_file);
     } else {
       return cli_args.generate_agent_filename_stem("development") +
+             cli_args.get_morphology_id_filename_suffix() +
              cli_args.get_knockout_filename_suffix() +
              cli_args.get_overexpress_filename_suffix() +
              ".json";

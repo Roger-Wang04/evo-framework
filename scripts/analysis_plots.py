@@ -80,6 +80,40 @@ def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl
     return fig, axs
 
 
+def visualize_development_1d_plot(development, cells, proteins_viz=list(range(12)), cmap=mpl.colormaps["magma"]):
+    devs = [s[1]["protein_states"] for s in development["samples"]]
+    protein_timeseries = [
+        np.array([dev[i] for dev in devs])
+        for i in range(12)
+    ]
+
+    fig, axs = plt.subplots(ncols=6, nrows=2, figsize=(5, 6), dpi=150)
+
+    for j, timeseries in enumerate(protein_timeseries):
+        ax = axs.flat[j]
+        max_protein = np.max(timeseries)
+        if max_protein == 0.0:
+            max_protein = 1.0
+
+        norm = mpl.colors.Normalize(vmin=0, vmax=max_protein)
+
+        ax.imshow(timeseries, origin="lower", cmap=mpl.colormaps["magma"], norm=norm, aspect="auto",
+                  interpolation='none')
+
+
+        ax.set_title(f"{j}")
+        ax.axis("off")
+
+        divider = make_axes_locatable(ax)
+        cax = divider.append_axes('bottom', size='5%', pad=0.05)
+
+        fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax, orientation='horizontal')
+
+    plt.tight_layout()
+
+    return fig, axs
+
+
 def pca_cluster_plot(protein_states, cells, noise=0.0):
     proteins_df = pd.DataFrame(protein_states)
     pca, df_pca = cell_pca(proteins_df, proteins_df)
@@ -761,7 +795,7 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     gen = get_last_generation(run_path)
     run_params = load_run_params(run_path)
     best_agent = load_best_agent_at_gen(run_path, gen)
-    database_path = PROJECT_ROOT / Path(run_params["morphology_database"])
+    database_path = PROJECT_ROOT / run_params["morphology_database"]
 
     print(
         f"Best agent fitness: {best_agent['phenotype']['fitness']} ({best_agent['id']})")
@@ -769,6 +803,18 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     # Get generation of 75% fitness
     first_75_fit_gen = get_75_fitness_gen(run_path, run_params["freq_save_data"], gen)
     (run_output_path / "75_fitness_gen.txt").write_text(str(first_75_fit_gen))
+
+    print("DEVELOPING UNPRUNED")
+    cmd = [
+        analyse_bin,
+        "develop",
+        "-a", str(best_agent['id']),
+        "-g", str(gen),
+        "-R", run_path,
+        "-P", f'{{"morphology_database": "{database_path}"}}'
+    ]
+    print(f"Running {cmd}")
+    subprocess.run(cmd, check=True)
 
     # Develop all morphologies on the non-pruned genome
     cmd = [
@@ -894,6 +940,10 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     G = grn_to_graphviz(grn)
     G.write_pdf(figures_path / f"network_pruned_morph{n_morphs_prune}_{best_agent['id']}.pdf")
 
+    # Unpruned agent development
+    development = load_json(
+        run_output_path / f"development_{best_agent['id']}.json")
+
     # Pruned agent protein states
     development_pruned = load_json(
         run_output_path / f"development_pruned_{best_agent['id']}.json")
@@ -923,16 +973,17 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         plt.close("all")
 
         # Visualize umap and clusters
-        umap_heatmap_cluster_plot(proteins, cells)
-        plt.savefig(figures_path / f"umap_heatmap_cluster_{prefix}{best_agent['id']}.png", dpi=300)
+        if not args.phenotype_1d:
+            umap_heatmap_cluster_plot(proteins, cells)
+            plt.savefig(figures_path / f"umap_heatmap_cluster_{prefix}{best_agent['id']}.png", dpi=300)
 
-        # Visualize PCA and clusters
-        # pca_cluster_plot(proteins, cells)
-        # plt.savefig(figures_path / f"pca_cluster_{prefix}{best_agent['id']}.png", dpi=300)
-
-        # PCA Variable factor plot
-        # pca_variable_factor_plot(proteins)
-        # plt.savefig(figures_path / f"pca_corr_circle_{prefix}{best_agent['id']}.png", dpi=300)
+    if args.phenotype_1d:
+        for (dev, prefix) in (
+            (development, ""), (development_pruned, "pruned_"),
+            (development_morphs_pruned, f"pruned_morph{n_morphs_prune}_")
+        ):
+            visualize_development_1d_plot(dev, cells)
+            plt.savefig(figures_path / f"development_{prefix}{best_agent['id']}.png", dpi=300)
 
     # development_timeseries_plot(development)
     # plt.savefig(figures_path / f"development_timeseries_{best_agent['id']}.png", dpi=300)
@@ -941,10 +992,11 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
     plt.savefig(figures_path / f"development_timeseries_compact_pruned_{best_agent['id']}.png", dpi=300)
 
     # Visualize umap and clusters over development
-    development_umap_plot(development_pruned, cells)
-    plt.savefig(figures_path / f"umap_development_pruned_{best_agent['id']}.png", dpi=300)
+    # development_umap_plot(development_pruned, cells)
+    # plt.savefig(figures_path / f"umap_development_pruned_{best_agent['id']}.png", dpi=300)
 
     # Movies
+    make_movie(development, cells, figures_path / "development.mp4")
     make_movie(development_pruned, cells, figures_path / "development_pruned.mp4")
     make_movie(development_morphs_pruned, cells,
                figures_path / f"development_morph{n_morphs_prune}_pruned.mp4")
@@ -1023,6 +1075,7 @@ if __name__ == "__main__":
                         help="number of threads passed to analyse")
     parser.add_argument("-p", "--n-parallel", type=int, default=4,
                         help="number of analyses to run in parallel")
+    parser.add_argument("--phenotype-1d", action="store_true")
     parser.add_argument("-b", "--analyse-bin", type=str,
                         default=DEFAULT_ANALYSE_BIN,
                         help="location of analyse binary")
