@@ -1,6 +1,5 @@
 #pragma once
 
-#include <map>
 #include <thirdparty/BS_thread_pool.hpp>
 
 #include "evo/agent.hh"

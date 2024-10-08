@@ -8,6 +8,7 @@ const std::size_t DEFAULT_SAMPLE_FREQUENCY = 5;
 class DevelopCLIArgs : public BaseCLIArgs {
  public:
   std::optional<std::size_t> dev_time;
+  std::optional<std::string> output_file;
   std::size_t sample_frequency{DEFAULT_SAMPLE_FREQUENCY};
   bool all_morphologies{false};
   bool all_morphologies_protein_states{false};

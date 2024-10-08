@@ -30,9 +30,10 @@ void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &,
                                     const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "T:F:K:k:O:c:MSh";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:f:F:K:k:O:c:MSh";
   static struct option long_opts[] = {
     {"dev-time", required_argument, nullptr, 'T'},
+    {"output-file", required_argument, nullptr, 'f'},
     {"sample-frequency", required_argument, nullptr, 'F'},
     {"knockout-gene-idxs", required_argument, nullptr, 'k'},
     {"knockout-genes", required_argument, nullptr, 'K'},
@@ -60,6 +61,10 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
     switch (opt) {
       case 'T':  // -T or --dev-time
         this->dev_time = parse_optional_integral<std::size_t>(optarg);
+        break;
+
+      case 'f':  // -f or --output-file
+        this->output_file = optarg;
         break;
 
       case 'F':  // -F or --sample-frequency
@@ -231,6 +236,10 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   print_optional(out, cli_args.dev_time);
   out << '\n';
 
+  out << "output_file: ";
+  print_optional(out, cli_args.output_file);
+  out << '\n';
+
   out << "sample_frequency: " << cli_args.sample_frequency << '\n';
   out << "knockout_genes: ";
   if (auto ko_gene_types = cli_args.knockout_gene_types) {
@@ -399,11 +408,16 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   result["samples"] = samples;
 
   // Save sampled time points to file
-  std::string develop_filename =
-      cli_args.generate_agent_filename_stem("development") +
-      cli_args.get_knockout_filename_suffix() +
-      cli_args.get_overexpress_filename_suffix() +
-      ".json";
+  std::string develop_filename = [&]() {
+    if (cli_args.output_file) {
+      return *(cli_args.output_file);
+    } else {
+      return cli_args.generate_agent_filename_stem("development") +
+             cli_args.get_knockout_filename_suffix() +
+             cli_args.get_overexpress_filename_suffix() +
+             ".json";
+    }
+  }();
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
 }
 

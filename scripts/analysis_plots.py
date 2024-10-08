@@ -927,12 +927,12 @@ def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads:
         plt.savefig(figures_path / f"umap_heatmap_cluster_{prefix}{best_agent['id']}.png", dpi=300)
 
         # Visualize PCA and clusters
-        pca_cluster_plot(proteins, cells)
-        plt.savefig(figures_path / f"pca_cluster_{prefix}{best_agent['id']}.png", dpi=300)
+        # pca_cluster_plot(proteins, cells)
+        # plt.savefig(figures_path / f"pca_cluster_{prefix}{best_agent['id']}.png", dpi=300)
 
         # PCA Variable factor plot
-        pca_variable_factor_plot(proteins)
-        plt.savefig(figures_path / f"pca_corr_circle_{prefix}{best_agent['id']}.png", dpi=300)
+        # pca_variable_factor_plot(proteins)
+        # plt.savefig(figures_path / f"pca_corr_circle_{prefix}{best_agent['id']}.png", dpi=300)
 
     # development_timeseries_plot(development)
     # plt.savefig(figures_path / f"development_timeseries_{best_agent['id']}.png", dpi=300)

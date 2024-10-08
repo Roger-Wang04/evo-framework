@@ -16,8 +16,8 @@ namespace math {
  */
 inline double hill(double x, double k) { return x / (x + k); }
 
-const rng::Xoshiro256PlusPlus::simd_double_type TWOPI(2.0 * M_PI);
-const rng::Xoshiro256PlusPlus::simd_double_type MINUSTWOS(-2.0);
+const thread_local rng::Xoshiro256PlusPlus::simd_double_type TWOPI(2.0 * M_PI);
+const thread_local rng::Xoshiro256PlusPlus::simd_double_type MINUSTWOS(-2.0);
 
 /**
  * @brief Use the Box–Muller transform to generate 8 normally distributed
