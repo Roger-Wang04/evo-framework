@@ -30,7 +30,7 @@ void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &,
                                     const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "T:f:F:K:k:O:c:m:MSh";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:f:F:K:k:O:c:m:rMSh";
   static struct option long_opts[] = {
     {"dev-time", required_argument, nullptr, 'T'},
     {"output-file", required_argument, nullptr, 'f'},
@@ -40,6 +40,7 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
     {"overexpress-gene", required_argument, nullptr, 'O'},
     {"overexpress-gene-conc", required_argument, nullptr, 'c'},
     {"morphology-id", required_argument, nullptr, 'm'},
+    {"save-mrna", no_argument, nullptr, 'r'},
     {"all-morphologies", no_argument, nullptr, 'M'},
     {"protein-states", no_argument, nullptr, 'S'},
     {"help", no_argument, nullptr, 'h'},
@@ -88,8 +89,12 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
         this->overexpress_gene_conc = parse_optional_integral<double>(optarg);
         break;
 
-      case 'm':  // -M or --all-morphologies
+      case 'm':  // -m or --morphology-id
         this->morphology_id = parse_optional_integral<std::size_t>(optarg);
+        break;
+
+      case 'r':  // -r or --save-mrna
+        this->save_mrna_states = true;
         break;
 
       case 'M':  // -M or --all-morphologies
@@ -286,6 +291,7 @@ std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args) {
   print_optional(out, cli_args.morphology_id);
   out << '\n';
 
+  out << "save_mrna: " << cli_args.save_mrna_states << '\n';
   out << "all_morphologies: " << cli_args.all_morphologies << '\n';
 
   return out;
@@ -401,7 +407,13 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 
   for (std::size_t i = 0; i <= dev_time; i++) {
     if (i % cli_args.sample_frequency == 0) {
-      samples.push_back({i, phenotype.json_verbose()});
+      json phenotype_sample = phenotype.json_verbose();
+
+      if (cli_args.save_mrna_states) {
+        phenotype_sample["mrna_states"] = phenotype.mrna_states;
+      }
+
+      samples.push_back({i, phenotype_sample});
     }
 
 #ifdef USE_STOCHASTIC_DIFF
@@ -496,6 +508,7 @@ void print_help_develop(const char *program_name) {
                "\n"
                "Options:\n"
                "  -T, --dev-time <N_DEV_TIME_STEPS>\n"
+               "  -f, --output-file <FILE>\n"
                "  -F, --sample-frequency <SAMPLE_FREQUENCY> [default: "
             << DEFAULT_SAMPLE_FREQUENCY
             << "]\n"

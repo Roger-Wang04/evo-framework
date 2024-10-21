@@ -39,7 +39,7 @@ const std::string DEFAULT_ANALYSIS_OUTPUT_DIR =
 
 namespace fs = std::filesystem;
 
-enum class AnalysisType { Develop, Prune, DeleteGene, MutationNeighbourhood };
+enum class AnalysisType { Develop, Jacobian, Prune, MutationNeighbourhood };
 
 class BaseCLIArgs {
  public:

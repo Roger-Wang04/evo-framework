@@ -195,3 +195,6 @@ inline void from_json(const json &j, PetalPhenotype &petal) {
   // development, but deserializing this is useful for analysis
   j.at("bp").get_to(petal.bullseye_proportions);
 }
+
+[[nodiscard]] bool is_signalling_gene_type(std::size_t gene_type,
+                                           const Parameters &params);

@@ -11,6 +11,7 @@ class DevelopCLIArgs : public BaseCLIArgs {
   std::optional<std::string> output_file;
   std::size_t sample_frequency{DEFAULT_SAMPLE_FREQUENCY};
   std::optional<std::size_t> morphology_id;
+  bool save_mrna_states{false};
   bool all_morphologies{false};
   bool all_morphologies_protein_states{false};
   std::optional<std::string> agent_file;

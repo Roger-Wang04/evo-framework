@@ -14,7 +14,7 @@ namespace math {
  * @param k Dissociation constant
  * @return Fraction of the protein bound by ligand x
  */
-inline double hill(double x, double k) { return x / (x + k); }
+[[nodiscard]] inline double hill(double x, double k) { return x / (x + k); }
 
 const thread_local rng::Xoshiro256PlusPlus::simd_double_type TWOPI(2.0 * M_PI);
 const thread_local rng::Xoshiro256PlusPlus::simd_double_type MINUSTWOS(-2.0);

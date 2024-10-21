@@ -108,6 +108,7 @@ add_executable(analyse
   "${EVO_ANALYSE_SRC_DIR}/cli.cc"
   "${EVO_ANALYSE_SRC_DIR}/prune.cc"
   "${EVO_ANALYSE_SRC_DIR}/develop.cc"
+  "${EVO_ANALYSE_SRC_DIR}/jacobian.cc"
   "${EVO_ANALYSE_SRC_DIR}/mutation_neighbourhood.cc"
 )
 target_include_directories(analyse PRIVATE "${PROJECT_SOURCE_DIR}/include")

@@ -1127,16 +1127,16 @@ void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype,
 #endif
 
     for (const auto &tfbs : gene.tfbss) {
-      std::size_t tfbs_type;
-
-      if (is_signalling_gene_type(tfbs.gene_id, params)) {
-        // This will make sure transcription uses the summed concentrations from
-        // neighbouring cells for signalling genes
-        const std::size_t signal_idx = tfbs.gene_id - params.n_diff_gene_types;
-        tfbs_type = params.n_gene_types + signal_idx;
-      } else {
-        tfbs_type = tfbs.gene_id;
-      }
+      std::size_t tfbs_type = [&]() {
+        if (is_signalling_gene_type(tfbs.gene_id, params)) {
+          // This will make sure transcription uses the summed concentrations from
+          // neighbouring cells for signalling genes
+          const std::size_t signal_idx = tfbs.gene_id - params.n_diff_gene_types;
+          return params.n_gene_types + signal_idx;
+        } else {
+          return tfbs.gene_id;
+        }
+      }();
 
       this->tfbs_types.push_back(tfbs_type);
       this->tfbs_weights.push_back(tfbs.weight);

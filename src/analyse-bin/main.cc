@@ -1,6 +1,7 @@
 #include <iostream>
 
 #include "analyse-bin/cli.hh"
+#include "analyse-bin/jacobian.hh"
 #include "evo/simulation.hh"
 
 #include "analyse-bin/prune.hh"
@@ -13,8 +14,8 @@
  */
 const std::map<std::string, AnalysisType> analysis_type_map = {
   {"develop", AnalysisType::Develop},
+  {"jacobian", AnalysisType::Jacobian},
   {"prune", AnalysisType::Prune},
-  {"delete_gene", AnalysisType::DeleteGene},
   {"mutation_neighbourhood", AnalysisType::MutationNeighbourhood},
 };
 
@@ -46,11 +47,11 @@ int main(int argc, char *argv[]) {
     case AnalysisType::Develop:
       develop_analysis(argc, argv);
       break;
+    case AnalysisType::Jacobian:
+      jacobian_analysis(argc, argv);
+      break;
     case AnalysisType::Prune:
       prune_analysis(argc, argv);
-      break;
-    case AnalysisType::DeleteGene:
-      // delete_gene_analysis(argc, argv);
       break;
     case AnalysisType::MutationNeighbourhood:
       mutation_neighbourhood_analysis(argc, argv);
