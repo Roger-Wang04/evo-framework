@@ -148,7 +148,7 @@ void print_help(const char *program_name) {
             "Options:\n"
             "  -p, --parameter-file <PARAMETER_FILE>\n"
             "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"
-            "  -C, --overwrite-outpit-dir\n"
+            "  -C, --overwrite-output-dir\n"
             "  -o, --output-dir <OUTPUT_DIR> [default: "
             << DEFAULT_OUTPUT_DIR
             << "]\n"
