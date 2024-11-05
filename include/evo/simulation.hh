@@ -23,6 +23,7 @@ class Simulation {
   Simulation(const std::string &output_dir, const std::string &run_name,
              const std::optional<std::string> &parameter_file,
              const std::optional<json> &overwrite_parameters_json,
+             bool overwrite_output_dir,
              std::size_t n_threads, std::uint64_t seed);
   Simulation(const std::string &recover_run_dir,
              const std::optional<std::string> &parameter_file,

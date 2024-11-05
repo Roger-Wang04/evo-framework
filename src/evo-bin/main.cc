@@ -1,4 +1,5 @@
 #include <chrono>
+#include <filesystem>
 #include <iostream>
 #include <loguru.hpp>
 
@@ -44,7 +45,8 @@ int main(int argc, char *argv[]) {
 
       return Simulation<Genotype, Phenotype>(
           *cli_args.output_dir, *cli_args.run_name, cli_args.parameter_file,
-          cli_args.overwrite_parameters_json, *cli_args.n_threads, rng_seed);
+          cli_args.overwrite_parameters_json, cli_args.overwrite_output_dir,
+          *cli_args.n_threads, rng_seed);
     }
   }();
 

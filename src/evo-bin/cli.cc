@@ -13,10 +13,11 @@ template <class T>
 std::optional<T> parse_optional_integral(const char *optarg);
 
 CLIArgs::CLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = "p:P:o:n:R:t:s:g:h";
+  const char *const short_opts = "p:P:Co:n:R:t:s:g:h";
   static struct option long_opts[] = {
     {"parameter-file", required_argument, nullptr, 'p'},
     {"overwrite-parameters", required_argument, nullptr, 'P'},
+    {"overwrite-output-dir", no_argument, nullptr, 'C'},
     {"output-dir", required_argument, nullptr, 'o'},
     {"run-name", required_argument, nullptr, 'n'},
     {"recover-run", required_argument, nullptr, 'R'},
@@ -47,6 +48,10 @@ CLIArgs::CLIArgs(int argc, char *argv[]) {
 
       case 'o':  // -o or --output-dir
         this->output_dir = optarg;
+        break;
+
+      case 'C':  // -C or --overwrite-output-dir
+        this->overwrite_output_dir = true;
         break;
 
       case 'n':  // -n or --run-name
@@ -114,6 +119,7 @@ void CLIArgs::set_defaults() {
 std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args) {
   out << "parameter_file: " << cli_args.parameter_file.value_or("none") << '\n';
   out << "output_dir: " << cli_args.output_dir.value_or("none") << '\n';
+  out << "overwrite_output_dir: " << cli_args.overwrite_output_dir << '\n';
   out << "run_name: " << cli_args.run_name.value_or("none") << '\n';
   out << "recover_run: " << cli_args.recover_run.value_or("none") << '\n';
 
@@ -142,6 +148,7 @@ void print_help(const char *program_name) {
             "Options:\n"
             "  -p, --parameter-file <PARAMETER_FILE>\n"
             "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"
+            "  -C, --overwrite-outpit-dir\n"
             "  -o, --output-dir <OUTPUT_DIR> [default: "
             << DEFAULT_OUTPUT_DIR
             << "]\n"

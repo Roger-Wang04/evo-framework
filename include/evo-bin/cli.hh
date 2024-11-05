@@ -15,6 +15,7 @@ class CLIArgs {
  public:
   std::optional<std::string> parameter_file;
   std::optional<json> overwrite_parameters_json;
+  bool overwrite_output_dir{false};
   std::optional<std::string> output_dir;
   std::optional<std::string> run_name;
   std::optional<std::string> recover_run;

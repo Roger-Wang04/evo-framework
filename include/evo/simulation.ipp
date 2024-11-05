@@ -16,6 +16,7 @@
  * @param run_name Run name
  * @param parameter_file Optional path to parameter file
  * @param overwrite_parameters_json Optional JSON patch of parameters to overwrite
+ * @param overwrite_output_dir Whether or not to overwrite existing simulation data
  * @param n_threads Number of threads to use
  * @param seed RNG seed
  */
@@ -26,10 +27,23 @@ Simulation<G, P>::Simulation(
     const std::string &run_name,
     const std::optional<std::string> &parameter_file,
     const std::optional<json> &overwrite_parameters_json,
+    bool overwrite_output_dir,
     std::size_t n_threads,
     std::uint64_t seed)
     : serializer(Serializer(fs::path(output_dir) / fs::path(run_name))),
       generation_start(0) {
+  // Make sure we don't overwrite existing simulation data by default
+  if (fs::is_directory(this->serializer.output_dir)) {
+    if (overwrite_output_dir) {
+      LOG_S(WARNING) << "Output directory "
+        << this->serializer.output_dir << " already exists, but overwrite flag given so overwriting contents of directory.";
+    } else {
+      LOG_S(ERROR) << "Output directory "
+        << this->serializer.output_dir << " already exists, exiting.";
+      exit(1);
+    }
+  }
+
   fs::create_directories(this->serializer.output_dir);
   LOG_S(INFO) << "Creating run output directory "
               << this->serializer.output_dir;
