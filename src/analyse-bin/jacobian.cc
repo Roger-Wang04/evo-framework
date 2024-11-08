@@ -207,7 +207,7 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
 
 
   // And develop
-  phenotype.set_initial_gene_states(params);
+  phenotype.set_initial_gene_states(params, thread_pool::thread_rng);
 
   for (std::size_t i = 0; i <= dev_time; i++) {
     if (i % cli_args.sample_frequency == 0) {

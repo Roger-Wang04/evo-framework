@@ -109,7 +109,7 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
 
 void PetalPhenotype::determine_fitness(const Parameters &params,
                                        [[maybe_unused]] rng::RNG &rng) {
-  this->set_initial_gene_states(params);
+  this->set_initial_gene_states(params, rng);
 
   Solver solver;
   this->configure_solver(solver);
@@ -150,7 +150,8 @@ void PetalPhenotype::determine_fitness(const Parameters &params,
  *
  * @param params Parameters
  */
-void PetalPhenotype::set_initial_gene_states(const Parameters &params) {
+void PetalPhenotype::set_initial_gene_states(const Parameters &params,
+    [[maybe_unused]] rng::RNG &rng) {
   // Set constitutively expressed genes and housekeeping gene
   for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
     const std::size_t gene_id = this->gene_types[gene_i];
@@ -164,7 +165,16 @@ void PetalPhenotype::set_initial_gene_states(const Parameters &params) {
       // Is the gene the housekeeping gene?
       if (gene_id == params.housekeeping_gene_type) {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+
+#ifdef USE_STOCHASTIC_DIFF
+          static thread_local std::normal_distribution<double>
+              housekeeping_normal(0.0, std::sqrt(params.housekeeping_gene_initial_conc));
+
+          const double r = housekeeping_normal(rng);
+          this->mrna_states[gene_i][n] = params.housekeeping_gene_initial_conc + r;
+#else
           this->mrna_states[gene_i][n] = params.housekeeping_gene_initial_conc;
+#endif
         }
       }
     }

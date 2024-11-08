@@ -89,7 +89,7 @@ class PetalPhenotype {
   static void pre_run(const Parameters &params);
   static void pre_run_thread(const Parameters &params);
   void determine_fitness(const Parameters &params, rng::RNG &rng);
-  void set_initial_gene_states(const Parameters &params);
+  void set_initial_gene_states(const Parameters &params,  rng::RNG &rng);
   json json_verbose() const;
 
   void reset(const Genotype &genotype, const Parameters &params);

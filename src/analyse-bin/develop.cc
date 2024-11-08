@@ -399,7 +399,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   std::vector<std::tuple<std::size_t, json>> samples;
 
   // And develop
-  phenotype.set_initial_gene_states(params);
+  phenotype.set_initial_gene_states(params, thread_pool::thread_rng);
   if (overexpress_gene) {
     overexpress_genes(phenotype, *cli_args.overexpress_gene_type,
         *cli_args.overexpress_gene_conc, params);
