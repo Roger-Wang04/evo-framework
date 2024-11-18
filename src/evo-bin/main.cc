@@ -38,7 +38,9 @@ int main(int argc, char *argv[]) {
 
       return Simulation<Genotype, Phenotype>(
           *cli_args.recover_run, cli_args.parameter_file,
-          cli_args.overwrite_parameters_json, *cli_args.n_threads, rng_seed);
+          cli_args.overwrite_parameters_json,
+          cli_args.init_population_file,
+          *cli_args.n_threads, rng_seed);
     } else {
       // Initialise a new run
       LOG_S(INFO) << "Initialising new run";
@@ -46,6 +48,7 @@ int main(int argc, char *argv[]) {
       return Simulation<Genotype, Phenotype>(
           *cli_args.output_dir, *cli_args.run_name, cli_args.parameter_file,
           cli_args.overwrite_parameters_json, cli_args.overwrite_output_dir,
+          cli_args.init_population_file,
           *cli_args.n_threads, rng_seed);
     }
   }();

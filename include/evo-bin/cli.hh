@@ -21,6 +21,7 @@ class CLIArgs {
   std::optional<std::string> recover_run;
   std::optional<std::size_t> n_threads;
   std::optional<std::uint64_t> seed;
+  std::optional<std::string> init_population_file;
   std::optional<std::size_t> n_generations;
 
   CLIArgs(int argc, char* argv[]);

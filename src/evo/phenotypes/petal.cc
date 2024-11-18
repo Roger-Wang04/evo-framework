@@ -165,7 +165,6 @@ void PetalPhenotype::set_initial_gene_states(const Parameters &params,
       // Is the gene the housekeeping gene?
       if (gene_id == params.housekeeping_gene_type) {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-
 #ifdef USE_STOCHASTIC_DIFF
           static thread_local std::normal_distribution<double>
               housekeeping_normal(0.0, std::sqrt(params.housekeeping_gene_initial_conc));

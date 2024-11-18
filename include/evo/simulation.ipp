@@ -17,6 +17,7 @@
  * @param parameter_file Optional path to parameter file
  * @param overwrite_parameters_json Optional JSON patch of parameters to overwrite
  * @param overwrite_output_dir Whether or not to overwrite existing simulation data
+ * @param init_population_file Optional path to initial population
  * @param n_threads Number of threads to use
  * @param seed RNG seed
  */
@@ -28,6 +29,7 @@ Simulation<G, P>::Simulation(
     const std::optional<std::string> &parameter_file,
     const std::optional<json> &overwrite_parameters_json,
     bool overwrite_output_dir,
+    const std::optional<std::string> &init_population_file,
     std::size_t n_threads,
     std::uint64_t seed)
     : serializer(Serializer(fs::path(output_dir) / fs::path(run_name))),
@@ -58,10 +60,16 @@ Simulation<G, P>::Simulation(
   // Prerun callback _before_ population gets created
   P::pre_run(this->params);
 
-  // Initialize random initial population
-  this->population = Population<G, P>(this->params, n_threads, seed);
-  this->population.init_random_population(this->params);
+  if (const auto pop_file = init_population_file) {
+    this->set_population_from_file(*pop_file, n_threads, seed);
+  } else {
+    // Initialize random initial population
+    this->population = Population<G, P>(this->params, n_threads, seed);
+    this->population.init_random_population(this->params);
+  }
 
+  this->population.generation = 0;
+  this->generation_start = 0;
   this->generation_end = this->params.n_generations;
 }
 
@@ -73,6 +81,7 @@ Simulation<G, P>::Simulation(
  * @param recover_run_dir Path to saved run directory
  * @param parameter_file Optional path to parameter file
  * @param overwrite_parameters_json Optional JSON patch of parameters to overwrite
+ * @param init_population_file Optional path to initial population
  * @param n_threads Number of threads to use
  * @param seed RNG seed
  */
@@ -82,6 +91,7 @@ Simulation<G, P>::Simulation(
     const std::string &recover_run_dir,
     const std::optional<std::string> &parameter_file,
     const std::optional<json> &overwrite_parameters_json,
+    const std::optional<std::string> &init_population_file,
     std::size_t n_threads,
     std::uint64_t seed)
     : serializer(Serializer(fs::path(recover_run_dir))) {
@@ -99,23 +109,29 @@ Simulation<G, P>::Simulation(
 
   // Find the population of the last generation
   std::size_t last_run_gen =
-      find_run_last_generation(this->serializer.output_dir);
-  LOG_S(INFO) << "Recovering from generation " << last_run_gen;
+    find_run_last_generation(this->serializer.output_dir);
 
-  std::string pop_file_name =
+  if (const auto pop_file = init_population_file) {
+    LOG_S(WARNING) <<
+      "Recovering population from file with recover run argument, usually you don't want this."
+      "Please double check if this is desired behaviour.";
+
+    this->set_population_from_file(*pop_file, n_threads, seed);
+    this->population.generation = last_run_gen + 1;
+  } else {
+    LOG_S(INFO) << "Recovering population from generation " << last_run_gen;
+
+    std::string recover_pop_file =
       "population_" + std::to_string(last_run_gen) + ".cbor";
 
-  json population_json =
-      this->serializer.load_cbor(this->serializer.output_dir / pop_file_name);
+    this->set_population_from_file(
+        this->serializer.output_dir / recover_pop_file, n_threads, seed);
 
-  this->population = Population<G, P>(this->params, n_threads, seed);
-  from_json(population_json, this->population);
-
-  // Advance to next generation
-  this->population.update_ancestry();
-  this->population.selection(this->params);
-  this->population.mutate(this->params);
-  this->population.next_generation();
+    // Advance to next generation
+    this->population.selection(this->params);
+    this->population.mutate(this->params);
+    this->population.next_generation();
+  }
 
   this->generation_start = last_run_gen + 1;
   this->generation_end = this->params.n_generations;
@@ -129,6 +145,21 @@ void Simulation<G, P>::set_parameters_from_json_file(
     const fs::path &param_file_path) {
   json params_json = this->serializer.load_json(param_file_path);
   this->params = params_json.template get<Parameters>();
+}
+
+template <class G, class P>
+  requires gpm::GPM<G, P>
+void Simulation<G, P>::set_population_from_file(
+    const fs::path &population_file, std::size_t n_threads, std::uint64_t seed) {
+  LOG_S(INFO) << "Recovering population from file " << population_file;
+
+  json population_json = this->serializer.load_cbor(population_file);
+
+  this->population = Population<G, P>(this->params, n_threads, seed);
+  from_json(population_json, this->population);
+
+  // Initialise ancestry
+  this->population.update_ancestry();
 }
 
 template <class G, class P>
