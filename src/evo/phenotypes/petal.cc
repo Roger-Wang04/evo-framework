@@ -34,7 +34,7 @@ static std::mutex morphologies_write_lock;
 
 static thread_local rng::Xoshiro256PlusPlus::simd_double_type sqrt_dt_vec;
 
-void PetalPhenotype::pre_run(const Parameters &) {
+void PetalPhenotype::pre_run(const Parameters &params) {
 #ifdef USE_DIMERS
   LOG_S(INFO) << "!!!! Using dimers";
 #endif
@@ -44,6 +44,9 @@ void PetalPhenotype::pre_run(const Parameters &) {
 #ifdef USE_STOCHASTIC_DIFF
   LOG_S(INFO) << "!!!! Using stochastic differential equations";
 #endif
+
+  // Also run pre run thread function in main thread
+  PetalPhenotype::pre_run_thread(params);
 }
 
 void PetalPhenotype::pre_run_thread(const Parameters &params) {

@@ -51,7 +51,7 @@ CLUSTER_CMAP = ListedColormap([
     (0.36862745098039218, 0.30980392156862746 , 0.63529411764705879)
 ])
 
-def visualize_proteins_plot(protein_states, cells, proteins_viz=(7, 8), cmap=mpl.colormaps["magma"]):
+def visualize_proteins_plot(protein_states, cells, proteins_viz=list(range(12)), cmap=mpl.colormaps["magma"]):
     fig, axs = plt.subplots(ncols=len(proteins_viz) // 2, nrows=2, figsize=(
         5 * len(proteins_viz) / 2.0, 5.4 * 2.0), dpi=150)
 
