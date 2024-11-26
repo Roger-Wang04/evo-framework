@@ -96,8 +96,7 @@ void Population<G, P>::linear_rank_selection(const Parameters &params) {
   // selection
   std::sort(this->agents.begin(), this->agents.end(),
             [&](const auto &agent_a, const auto &agent_b) {
-              return agent_a.phenotype.fitness >
-                     agent_b.phenotype.fitness;
+              return agent_a.phenotype.fitness > agent_b.phenotype.fitness;
             });
 
   // Now that we sorted the agents, we create create an agent id -> rank map

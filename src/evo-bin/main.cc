@@ -75,11 +75,8 @@ int main(int argc, char *argv[]) {
     std::chrono::duration<double> elapsed = t2 - t1;
 
     if (t % 5 == 0) {
-      LOG_F(INFO,
-            "[Gen %lu] Fitness: Max: %.4g (%lu), Min: %.3g, Mean: %.3g ± %.3g "
-            "| Time: %.2fs",
-            t, fitness_agg.max, fitness_agg.max_idx, fitness_agg.min,
-            fitness_agg.mean, fitness_agg.stddev, elapsed.count());
+      LOG_S(INFO) << "[Gen " << t << "] Fitness: " << fitness_agg
+                  << " | Time: " << std::setprecision(3) << elapsed.count() << "s";
     }
 
     if (t % s.params.freq_save_data == 0) {

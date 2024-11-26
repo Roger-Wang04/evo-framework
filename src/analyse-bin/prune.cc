@@ -271,6 +271,7 @@ void print_help_prune(const char *program_name) {
                "  -f, --fitness-frac <FRAC> [default: "
             << DEFAULT_FITNESS_FRAC
             << "]\n"
+               "  -r, --rand-prune\n"
                "  -N, --n-morphologies <N_MORPHOLOGIES>\n"
                "  -h, --help   Print help\n"
             << BASE_OPTIONS_HELP;
