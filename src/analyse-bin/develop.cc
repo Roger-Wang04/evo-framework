@@ -516,6 +516,7 @@ void print_help_develop(const char *program_name) {
                "  -k, --knockout-gene-idxs\n"
                "  -O, --overexpress-gene\n"
                "  -c, --overexpress-gene-conc\n"
+               "  -m, --morphology-id <ID>\n"
                "  -r, --save-mrna\n"
                "  -M, --all-morphologies\n"
                "  -S, --protein-states\n"
