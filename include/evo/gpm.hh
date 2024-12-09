@@ -52,10 +52,8 @@ concept EvolvableGenotype =
  * @tparam G Genotype
  */
 template <class P, class G>
-concept Phenotype = requires(P phenotype, const G &genotype,
-                             const Parameters &params, rng::RNG &rng) {
-  { phenotype.fitness } -> std::same_as<double &>;
-
+concept BasePhenotype = requires(P phenotype, const G &genotype,
+                                 const Parameters &params, rng::RNG &rng) {
   /**
    * @brief Function that will be called before the evolutionary loop
    * starts. Things such as caches can be initialized within this function.
@@ -105,6 +103,56 @@ concept Phenotype = requires(P phenotype, const G &genotype,
    */
   { phenotype.json_verbose() } -> std::same_as<json>;
 };
+
+
+/**
+ * @brief Single objective phenotype with single fitness criterion.
+ *
+ * @tparam P Phenotype
+ * @tparam G Genotype
+ */
+template <class P, class G>
+concept SingleObjectivePhenotype = BasePhenotype<P, G> && requires(P phenotype) {
+  { phenotype.fitness } -> std::same_as<double &>;
+};
+
+/**
+ * @brief Multi objective phenotype for multiple fitness criteria.
+ *
+ * @tparam P Phenotype
+ * @tparam G Genotype
+ */
+template <class P, class G>
+concept MultiObjectivePhenotype = BasePhenotype<P, G> && requires(P phenotype) {
+  { P::N_OBJECTIVES } -> std::same_as<const std::size_t &>;
+  { phenotype.fitness } -> std::same_as<std::array<double, P::N_OBJECTIVES> &>;
+};
+
+/**
+ * @brief Calculate the average fitness for a multi objective phenotype. Or, in
+ * other words, linearly scalarise the objective fitnesses with equal weights.
+ *
+ * @tparam P MultiObjectivePhenotype
+ * @tparam G Genotype
+ * @param phenotype Phenotype
+ * @return Average fitness for all objectives
+ */
+template <class P, class G>
+  requires MultiObjectivePhenotype<P, G>
+inline double avg_multiobjective_fitness(const P &phenotype) {
+  double fitness_sum = std::accumulate(phenotype.fitness.cbegin(),
+                                       phenotype.fitness.cend(), 0.0);
+  return fitness_sum / (double)phenotype.N_OBJECTIVES;
+}
+
+/**
+ * @brief A phenotype is either a single or multi objective phenotype.
+ *
+ * @tparam P Phenotype
+ * @tparam G Genotype
+ */
+template <class P, class G>
+concept Phenotype = SingleObjectivePhenotype<P, G> || MultiObjectivePhenotype<P, G>;
 
 /**
  * @brief A genotype-phenotype map should implement the `EvolvableGenotype`

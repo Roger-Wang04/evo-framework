@@ -21,8 +21,15 @@ class Population {
   void init_random_population(const Parameters &params);
   Aggregate<double> evaluate_agents_parallel(const Parameters &params);
   void selection(const Parameters &params);
-  void roulette_wheel_selection(const Parameters &params);
-  void linear_rank_selection(const Parameters &params);
+  void selection_single_objective(const Parameters &params);
+  void selection_multi_objective(const Parameters &params);
+  void selection_multi_objective_avg(const Parameters &params);
+  void selection_multi_objective_pareto(const Parameters &params);
+  void roulette_wheel_selection(const Parameters &params,
+                                const std::vector<double> &agent_fitnesses);
+
+  void linear_rank_selection(const Parameters &params,
+                             const std::vector<double> &agent_fitnesses);
   void mutate(const Parameters &params);
   void next_generation();
   void update_ancestry();

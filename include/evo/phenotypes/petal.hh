@@ -174,6 +174,8 @@ class PetalPhenotype {
   void determine_bullseye_targets(const Parameters &params);
 };
 
+double dist_to_target(double x, double t, double expression_target);
+
 // PetalPhenotype serialization functions
 // NOTE: this is the non-verbose serialization of this phenotype that is stored
 // for every agent in the population, so the actual phenotype is not included

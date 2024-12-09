@@ -298,8 +298,8 @@ void PetalPhenotype::configure_solver(Solver &solver) {
 //   |           \  /
 // 0 |____________\/_________________
 //                t
-[[nodiscard]] static double dist_to_target(double x, double t,
-                                           double expression_target) {
+[[nodiscard]] double dist_to_target(double x, double t,
+                                    double expression_target) {
   return std::min(1.0, std::abs((x - t) / expression_target));
 }
 
