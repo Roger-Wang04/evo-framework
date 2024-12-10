@@ -17,6 +17,10 @@ Population<G, P>::Population(const Parameters &params, std::size_t n_threads,
   if constexpr (gpm::MultiObjectivePhenotype<P, G>) {
     LOG_S(INFO) << "!!!! Using multi objective phenotype";
   }
+
+#ifdef MULTI_OBJECTIVE_AVG_SELECTION
+  LOG_S(INFO) << "!!!! Using multi objective average selection (no Pareto!)";
+#endif
 }
 
 template <class G, class P>
@@ -88,7 +92,7 @@ void Population<G, P>::selection_single_objective(const Parameters &params) {
   std::transform(
     this->agents.cbegin(), this->agents.cend(),
     std::back_inserter(agent_fitnesses),
-    [](const auto &agent) { return agent.fitness; }
+    [](const auto &agent) { return agent.phenotype.fitness; }
   );
 
   this->roulette_wheel_selection(params, agent_fitnesses);
@@ -160,13 +164,15 @@ void Population<G, P>::selection_multi_objective_pareto(const Parameters &params
     }
 
     double maximin_fitness = (MAX_POSSIBLE_FITNESS - max_diff) / 2.0;
-    double avg_obj_fit = gpm::avg_multiobjective_fitness<P, G>(agent_i.phenotype);
+    double hybrid_fitness =
+        maximin_fitness * gpm::avg_multiobjective_fitness<P, G>(agent_i.phenotype) / MAX_POSSIBLE_FITNESS;
+    maximin_fitnesses.push_back(hybrid_fitness);
 
     // alpha is the weight of pareto optimality
-    constexpr double alpha = 0.5;
-    double hybrid_fitness = alpha * maximin_fitness + (1 - alpha) * avg_obj_fit;
-
-    maximin_fitnesses.push_back(hybrid_fitness);
+    // constexpr double alpha = 0.5;
+    // double hybrid_fitness = alpha * maximin_fitness + (1 - alpha) * avg_obj_fit;
+    //
+    // maximin_fitnesses.push_back(hybrid_fitness);
   }
 
   this->roulette_wheel_selection(params, maximin_fitnesses);
