@@ -18,11 +18,11 @@ void mutation_neighbourhood(Agent<G, PetalPhenotype> &agent,
 MutationNeighbourhoodCLI::MutationNeighbourhoodCLI(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "MS:h";
   static struct option long_opts[] = {
-    {"fixed-morphology", no_argument, nullptr, 'M'},
-    {"mutation-samples", required_argument, nullptr, 'S'},
-    {"help", no_argument, nullptr, 'h'},
-    BASE_LONG_OPTS,
-    {nullptr, no_argument, nullptr, 0},
+      {"fixed-morphology", no_argument, nullptr, 'M'},
+      {"mutation-samples", required_argument, nullptr, 'S'},
+      {"help", no_argument, nullptr, 'h'},
+      BASE_LONG_OPTS,
+      {nullptr, no_argument, nullptr, 0},
   };
 
   while (true) {

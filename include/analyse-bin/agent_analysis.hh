@@ -22,13 +22,12 @@ namespace fs = std::filesystem;
  */
 template <class G, class P>
   requires gpm::GPM<G, P>
-std::optional<Agent<G, P>> find_agent_in_generation(
-    Serializer run_dir_serializer, std::int64_t agent_id,
-    std::size_t generation) {
-  std::string pop_file_name =
-      "population_" + std::to_string(generation) + ".cbor";
-  json population_json = Serializer::load_cbor(
-      run_dir_serializer.output_dir / pop_file_name);
+std::optional<Agent<G, P>> find_agent_in_generation(Serializer run_dir_serializer,
+                                                    std::int64_t agent_id,
+                                                    std::size_t generation) {
+  std::string pop_file_name = "population_" + std::to_string(generation) + ".cbor";
+  json population_json =
+      Serializer::load_cbor(run_dir_serializer.output_dir / pop_file_name);
 
   Population<G, P> population;
   from_json(population_json, population);
@@ -104,8 +103,8 @@ std::optional<std::tuple<std::size_t, Agent<G, P>>> find_agent(
   } else {
     // If the generation of the agent is given, simply load the agent from that
     // generation's population file
-    auto agent = find_agent_in_generation<G, P>(run_dir_serializer, agent_id,
-                                                *generation);
+    auto agent =
+        find_agent_in_generation<G, P>(run_dir_serializer, agent_id, *generation);
 
     if (agent) {
       return std::make_tuple(*generation, *agent);
@@ -120,8 +119,7 @@ template <class G, class P>
 std::tuple<std::size_t, Agent<G, P>> find_agent_or_exit(
     Serializer run_dir_serializer, std::int64_t agent_id,
     std::optional<std::size_t> generation) {
-  auto agent_result =
-      find_agent<G, P>(run_dir_serializer, agent_id, generation);
+  auto agent_result = find_agent<G, P>(run_dir_serializer, agent_id, generation);
 
   if (!agent_result) {
     if (generation) {
@@ -140,8 +138,8 @@ std::tuple<std::size_t, Agent<G, P>> find_agent_or_exit(
   return *agent_result;
 }
 
-inline Parameters load_parameters(
-    const Serializer &serializer, const BaseCLIArgs &cli_args) {
+inline Parameters load_parameters(const Serializer &serializer,
+                                  const BaseCLIArgs &cli_args) {
   json params_json;
 
   if (cli_args.parameter_file) {
@@ -152,8 +150,7 @@ inline Parameters load_parameters(
   } else {
     // Load parameters from run dir
     LOG_S(INFO) << "Loading parameters from run dir " << serializer.output_dir;
-    params_json =
-        Serializer::load_json(serializer.output_dir / "parameters.json");
+    params_json = Serializer::load_json(serializer.output_dir / "parameters.json");
   }
 
   Parameters params = params_json.template get<Parameters>();
@@ -168,8 +165,8 @@ inline Parameters load_parameters(
 
 template <class G, class P>
   requires gpm::GPM<G, P>
-inline Agent<G, P> load_agent(
-    const Serializer &serializer, const BaseCLIArgs &cli_args) {
+inline Agent<G, P> load_agent(const Serializer &serializer,
+                              const BaseCLIArgs &cli_args) {
   if (auto agent_file = cli_args.agent_file) {
     // Direct path to a JSON file with agent passed
     json agent_json = Serializer::load_json(*agent_file);
@@ -180,8 +177,8 @@ inline Agent<G, P> load_agent(
     return agent;
   } else {
     // Find agent in results directory
-    auto [gen, agent] = find_agent_or_exit<G, P>(
-        serializer, *cli_args.agent_id, cli_args.generation);
+    auto [gen, agent] = find_agent_or_exit<G, P>(serializer, *cli_args.agent_id,
+                                                 cli_args.generation);
 
     LOG_S(INFO) << "Found agent " << agent.id << " in generation " << gen;
 

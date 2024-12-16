@@ -52,8 +52,10 @@ concept EvolvableGenotype =
  * @tparam G Genotype
  */
 template <class P, class G>
-concept BasePhenotype = requires(P phenotype, const G &genotype,
-                                 const Parameters &params, rng::RNG &rng) {
+concept Phenotype = requires(P phenotype, const G &genotype,
+                             const Parameters &params, rng::RNG &rng) {
+  { phenotype.fitness } -> std::same_as<double &>;
+
   /**
    * @brief Function that will be called before the evolutionary loop
    * starts. Things such as caches can be initialized within this function.
@@ -104,56 +106,6 @@ concept BasePhenotype = requires(P phenotype, const G &genotype,
   { phenotype.json_verbose() } -> std::same_as<json>;
 };
 
-
-/**
- * @brief Single objective phenotype with single fitness criterion.
- *
- * @tparam P Phenotype
- * @tparam G Genotype
- */
-template <class P, class G>
-concept SingleObjectivePhenotype = BasePhenotype<P, G> && requires(P phenotype) {
-  { phenotype.fitness } -> std::same_as<double &>;
-};
-
-/**
- * @brief Multi objective phenotype for multiple fitness criteria.
- *
- * @tparam P Phenotype
- * @tparam G Genotype
- */
-template <class P, class G>
-concept MultiObjectivePhenotype = BasePhenotype<P, G> && requires(P phenotype) {
-  { P::N_OBJECTIVES } -> std::same_as<const std::size_t &>;
-  { phenotype.fitness } -> std::same_as<std::array<double, P::N_OBJECTIVES> &>;
-};
-
-/**
- * @brief Calculate the average fitness for a multi objective phenotype. Or, in
- * other words, linearly scalarise the objective fitnesses with equal weights.
- *
- * @tparam P MultiObjectivePhenotype
- * @tparam G Genotype
- * @param phenotype Phenotype
- * @return Average fitness for all objectives
- */
-template <class P, class G>
-  requires MultiObjectivePhenotype<P, G>
-inline double avg_multiobjective_fitness(const P &phenotype) {
-  double fitness_sum = std::accumulate(phenotype.fitness.cbegin(),
-                                       phenotype.fitness.cend(), 0.0);
-  return fitness_sum / (double)phenotype.N_OBJECTIVES;
-}
-
-/**
- * @brief A phenotype is either a single or multi objective phenotype.
- *
- * @tparam P Phenotype
- * @tparam G Genotype
- */
-template <class P, class G>
-concept Phenotype = SingleObjectivePhenotype<P, G> || MultiObjectivePhenotype<P, G>;
-
 /**
  * @brief A genotype-phenotype map should implement the `EvolvableGenotype`
  * concept on the Genotype type, as well as implementing the `Phenotype` concept
@@ -174,37 +126,34 @@ concept GPM = EvolvableGenotype<G> && Phenotype<P, G>;
  * @tparam G Genotype
  */
 template <class G>
-concept PrunableGenotype =
-    requires(G genotype, const typename G::Prune &prune) {
-      /**
-       * @brief A prune usually describes a mutation that would reduce the
-       * genotype's size.
-       */
-      typename G::Prune;
+concept PrunableGenotype = requires(G genotype, const typename G::Prune &prune) {
+  /**
+   * @brief A prune usually describes a mutation that would reduce the
+   * genotype's size.
+   */
+  typename G::Prune;
 
-      { genotype.length } -> std::same_as<std::size_t &>;
+  { genotype.length } -> std::same_as<std::size_t &>;
 
-      /**
-       * @brief Get all possible prunes.
-       *
-       * @return List of all prunes possible on the current genotype
-       */
-      {
-        genotype.get_all_prunes()
-      } -> std::same_as<std::vector<typename G::Prune>>;
+  /**
+   * @brief Get all possible prunes.
+   *
+   * @return List of all prunes possible on the current genotype
+   */
+  { genotype.get_all_prunes() } -> std::same_as<std::vector<typename G::Prune>>;
 
-      /**
-       * @brief Apply a prune.
-       *
-       * @param mutation Prune to apply
-       */
-      { genotype.apply_prune(prune) } -> std::same_as<void>;
+  /**
+   * @brief Apply a prune.
+   *
+   * @param mutation Prune to apply
+   */
+  { genotype.apply_prune(prune) } -> std::same_as<void>;
 
-      /**
-       * @brief Undo a prune.
-       *
-       * @param mutation Prune to undo
-       */
-      { genotype.undo_prune(prune) } -> std::same_as<void>;
-    };
+  /**
+   * @brief Undo a prune.
+   *
+   * @param mutation Prune to undo
+   */
+  { genotype.undo_prune(prune) } -> std::same_as<void>;
+};
 }  // namespace gpm

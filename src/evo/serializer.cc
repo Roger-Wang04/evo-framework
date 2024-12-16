@@ -3,8 +3,7 @@
 #include <filesystem>
 #include <fstream>
 
-void Serializer::persist_cbor_in_dir(const fs::path &file,
-                                     const json &data) const {
+void Serializer::persist_cbor_in_dir(const fs::path &file, const json &data) const {
   std::vector<std::uint8_t> v_cbor = json::to_cbor(data);
 
   fs::path path(this->output_dir / file);

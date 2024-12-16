@@ -15,18 +15,18 @@ std::optional<T> parse_optional_integral(const char *optarg);
 CLIArgs::CLIArgs(int argc, char *argv[]) {
   const char *const short_opts = "p:P:Co:n:R:t:s:g:I:h";
   static struct option long_opts[] = {
-    {"parameter-file", required_argument, nullptr, 'p'},
-    {"overwrite-parameters", required_argument, nullptr, 'P'},
-    {"overwrite-output-dir", no_argument, nullptr, 'C'},
-    {"output-dir", required_argument, nullptr, 'o'},
-    {"run-name", required_argument, nullptr, 'n'},
-    {"recover-run", required_argument, nullptr, 'R'},
-    {"n-threads", required_argument, nullptr, 't'},
-    {"seed", required_argument, nullptr, 's'},
-    {"n-generations", required_argument, nullptr, 'g'},
-    {"init-population-file", required_argument, nullptr, 'I'},
-    {"help", no_argument, nullptr, 'h'},
-    {nullptr, no_argument, nullptr, 0},
+      {"parameter-file", required_argument, nullptr, 'p'},
+      {"overwrite-parameters", required_argument, nullptr, 'P'},
+      {"overwrite-output-dir", no_argument, nullptr, 'C'},
+      {"output-dir", required_argument, nullptr, 'o'},
+      {"run-name", required_argument, nullptr, 'n'},
+      {"recover-run", required_argument, nullptr, 'R'},
+      {"n-threads", required_argument, nullptr, 't'},
+      {"seed", required_argument, nullptr, 's'},
+      {"n-generations", required_argument, nullptr, 'g'},
+      {"init-population-file", required_argument, nullptr, 'I'},
+      {"help", no_argument, nullptr, 'h'},
+      {nullptr, no_argument, nullptr, 0},
   };
 
   while (true) {
@@ -145,7 +145,7 @@ std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args) {
   out << '\n';
 
   out << "overwrite_parameters: "
-    << cli_args.overwrite_parameters_json.value_or("none") << '\n';
+      << cli_args.overwrite_parameters_json.value_or("none") << '\n';
 
   return out;
 }
@@ -153,22 +153,22 @@ std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args) {
 void print_help(const char *program_name) {
   std::cerr << "Usage: " << program_name << " [OPTIONS]"
             << "\n"
-            "\n"
-            "Options:\n"
-            "  -p, --parameter-file <PARAMETER_FILE>\n"
-            "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"
-            "  -C, --overwrite-output-dir\n"
-            "  -o, --output-dir <OUTPUT_DIR> [default: "
+               "\n"
+               "Options:\n"
+               "  -p, --parameter-file <PARAMETER_FILE>\n"
+               "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"
+               "  -C, --overwrite-output-dir\n"
+               "  -o, --output-dir <OUTPUT_DIR> [default: "
             << DEFAULT_OUTPUT_DIR
             << "]\n"
-            "  -n, --run-name <RUN_NAME>\n"
-            "  -R, --recover-run <RUN_DIR>\n"
-            "  -t, --n-threads <N_THREADS> [default: "
+               "  -n, --run-name <RUN_NAME>\n"
+               "  -R, --recover-run <RUN_DIR>\n"
+               "  -t, --n-threads <N_THREADS> [default: "
             << DEFAULT_N_THREADS
             << "]\n"
-            "  -s, --seed <SEED>\n"
-            "  -I, --init-population-file <POPULATION_FILE>\n"
-            "  -g, --n-generations <N_GENERATIONS>\n"
-            "  -h, --help   Print help\n";
+               "  -s, --seed <SEED>\n"
+               "  -I, --init-population-file <POPULATION_FILE>\n"
+               "  -g, --n-generations <N_GENERATIONS>\n"
+               "  -h, --help   Print help\n";
   exit(1);
 }

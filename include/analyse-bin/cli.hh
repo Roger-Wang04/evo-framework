@@ -1,10 +1,11 @@
 #pragma once
 
+#include <getopt.h>
+
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
-#include <getopt.h>
 
 #include "evo-bin/cli.hh"
 #include "evo/serializer.hh"
@@ -24,6 +25,7 @@ const std::string DEFAULT_ANALYSIS_OUTPUT_DIR =
   {"overwrite-parameters", required_argument, nullptr, 'P'}, \
   {"n-threads", required_argument, nullptr, 't'},            \
   {"seed", required_argument, nullptr, 's'}
+
 #define BASE_OPTIONS_HELP                                                     \
   "  -a, --agent-id <AGENT_ID>\n"                                             \
   "  -A, --agent-file <AGENT_FILE>\n"                                         \
@@ -34,7 +36,9 @@ const std::string DEFAULT_ANALYSIS_OUTPUT_DIR =
   "to it\n"                                                                   \
   "  -p, --parameter-file <PARAMETER_FILE>\n"                                 \
   "  -P, --overwrite-parameters <PARAMETERS_JSON_PATCH>\n"                    \
-  "  -t, --n-threads <N_THREADS> [default: " << DEFAULT_N_THREADS << "]\n"    \
+  "  -t, --n-threads <N_THREADS> [default: "                                  \
+      << DEFAULT_N_THREADS                                                    \
+      << "]\n"                                                                \
   "  -s, --seed <SEED>\n"
 
 namespace fs = std::filesystem;

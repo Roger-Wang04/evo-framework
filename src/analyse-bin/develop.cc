@@ -25,27 +25,26 @@ void develop_agent(Agent<G, NoopPhenotype<G>> &, const Parameters &,
                    const DevelopCLIArgs &) {}
 template <class G>
   requires gpm::GPM<G, NoopPhenotype<G>>
-void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &,
-                                    const Parameters &,
+void develop_agent_all_morphologies(Agent<G, NoopPhenotype<G>> &, const Parameters &,
                                     const DevelopCLIArgs &) {}
 
 DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "T:f:F:K:k:O:c:m:rMSh";
   static struct option long_opts[] = {
-    {"dev-time", required_argument, nullptr, 'T'},
-    {"output-file", required_argument, nullptr, 'f'},
-    {"sample-frequency", required_argument, nullptr, 'F'},
-    {"knockout-gene-idxs", required_argument, nullptr, 'k'},
-    {"knockout-genes", required_argument, nullptr, 'K'},
-    {"overexpress-gene", required_argument, nullptr, 'O'},
-    {"overexpress-gene-conc", required_argument, nullptr, 'c'},
-    {"morphology-id", required_argument, nullptr, 'm'},
-    {"save-mrna", no_argument, nullptr, 'r'},
-    {"all-morphologies", no_argument, nullptr, 'M'},
-    {"protein-states", no_argument, nullptr, 'S'},
-    {"help", no_argument, nullptr, 'h'},
-    BASE_LONG_OPTS,
-    {nullptr, no_argument, nullptr, 0},
+      {"dev-time", required_argument, nullptr, 'T'},
+      {"output-file", required_argument, nullptr, 'f'},
+      {"sample-frequency", required_argument, nullptr, 'F'},
+      {"knockout-gene-idxs", required_argument, nullptr, 'k'},
+      {"knockout-genes", required_argument, nullptr, 'K'},
+      {"overexpress-gene", required_argument, nullptr, 'O'},
+      {"overexpress-gene-conc", required_argument, nullptr, 'c'},
+      {"morphology-id", required_argument, nullptr, 'm'},
+      {"save-mrna", no_argument, nullptr, 'r'},
+      {"all-morphologies", no_argument, nullptr, 'M'},
+      {"protein-states", no_argument, nullptr, 'S'},
+      {"help", no_argument, nullptr, 'h'},
+      BASE_LONG_OPTS,
+      {nullptr, no_argument, nullptr, 0},
   };
 
   while (true) {
@@ -202,8 +201,8 @@ const std::string DevelopCLIArgs::get_overexpress_filename_suffix() const {
   if (auto overexpress_gene_type = this->overexpress_gene_type) {
     std::stringstream suffix;
 
-    suffix << "_oe" << "_" << *overexpress_gene_type <<
-        "_" << *this->overexpress_gene_conc;
+    suffix << "_oe" << "_" << *overexpress_gene_type << "_"
+           << *this->overexpress_gene_conc;
 
     return suffix.str();
   } else {
@@ -223,8 +222,10 @@ void knockout_genes(
   for (std::size_t i = 0; i < genotype.chromosome.size(); i++) {
     auto &gene = genotype.chromosome[i];
 
-    if ((check_gene_type && (knockout_gene_types->find(gene.id) != knockout_gene_types->end())) ||
-        (check_gene_idx && (knockout_gene_idxs->find(i) != knockout_gene_idxs->end()))) {
+    if ((check_gene_type &&
+         (knockout_gene_types->find(gene.id) != knockout_gene_types->end())) ||
+        (check_gene_idx &&
+         (knockout_gene_idxs->find(i) != knockout_gene_idxs->end()))) {
       deleted_gene_idxs.push_back(i);
     }
   }
@@ -235,10 +236,8 @@ void knockout_genes(
   genotype.mutate_gene_delete(deleted_gene_idxs, true);
 }
 
-void overexpress_genes(PetalPhenotype &phenotype,
-                       std::size_t overexpress_gene_type,
-                       double overexpress_gene_conc,
-                       const Parameters &params) {
+void overexpress_genes(PetalPhenotype &phenotype, std::size_t overexpress_gene_type,
+                       double overexpress_gene_conc, const Parameters &params) {
   for (std::size_t i = 0; i < phenotype.mrna_states.size(); i++) {
     std::size_t gene_type = phenotype.gene_types[i];
 
@@ -309,7 +308,7 @@ void develop_analysis(int argc, char *argv[]) {
   if ((cli_args.overexpress_gene_type && !cli_args.overexpress_gene_conc) ||
       (cli_args.overexpress_gene_conc && !cli_args.overexpress_gene_type)) {
     std::cerr << "Both overexpression gene type (-O) and the overexpression"
-        "concentration (-c) should be set for overexpression";
+                 "concentration (-c) should be set for overexpression";
     exit(-1);
   }
 
@@ -349,7 +348,7 @@ void develop_analysis(int argc, char *argv[]) {
     }
 
     knockout_genes(agent.genotype, cli_args.knockout_gene_types,
-        cli_args.knockout_gene_idxs);
+                   cli_args.knockout_gene_idxs);
   }
 
   if (cli_args.all_morphologies) {
@@ -402,7 +401,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   phenotype.set_initial_gene_states(params, thread_pool::thread_rng);
   if (overexpress_gene) {
     overexpress_genes(phenotype, *cli_args.overexpress_gene_type,
-        *cli_args.overexpress_gene_conc, params);
+                      *cli_args.overexpress_gene_conc, params);
   }
 
   for (std::size_t i = 0; i <= dev_time; i++) {
@@ -423,7 +422,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 #endif
     if (overexpress_gene) {
       overexpress_genes(phenotype, *cli_args.overexpress_gene_type,
-          *cli_args.overexpress_gene_conc, params);
+                        *cli_args.overexpress_gene_conc, params);
     }
 
     phenotype.diffusion(params, b, solver);
@@ -451,8 +450,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
       return cli_args.generate_agent_filename_stem("development") +
              cli_args.get_morphology_id_filename_suffix() +
              cli_args.get_knockout_filename_suffix() +
-             cli_args.get_overexpress_filename_suffix() +
-             ".json";
+             cli_args.get_overexpress_filename_suffix() + ".json";
     }
   }();
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
@@ -467,8 +465,8 @@ void develop_agent_all_morphologies(Agent<G, PetalPhenotype> &agent,
       std::size_t{0}, params.n_morphologies, [&](std::size_t morphology_id) {
         auto agent_copy = agent;  // Copy agent
 
-        agent_copy.phenotype = PetalPhenotype(agent_copy.genotype, params,
-                                              thread_pool::thread_rng);
+        agent_copy.phenotype =
+            PetalPhenotype(agent_copy.genotype, params, thread_pool::thread_rng);
         agent_copy.phenotype.set_morphology(morphology_id, params);
         agent_copy.phenotype.determine_fitness(params, thread_pool::thread_rng);
 

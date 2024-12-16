@@ -23,7 +23,6 @@ class Serializer {
   void persist_csv_in_dir(const fs::path &path,
                           const std::vector<std::string> &headers,
                           const std::vector<std::vector<std::string>> &rows,
-                          const std::string sep = ",",
-                          bool append = true) const;
+                          const std::string sep = ",", bool append = true) const;
   static json load_json(const fs::path &path);
 };

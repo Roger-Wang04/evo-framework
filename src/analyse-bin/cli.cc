@@ -80,14 +80,12 @@ int BaseCLIArgs::check_required_base_args() {
   if (!this->output_dir) {
     // No output dir provided, generate one based on the run directory provided
     const auto run_name = this->run_dir_path.filename();
-    this->serializer =
-        Serializer(fs::path(DEFAULT_ANALYSIS_OUTPUT_DIR / run_name));
+    this->serializer = Serializer(fs::path(DEFAULT_ANALYSIS_OUTPUT_DIR / run_name));
   } else {
     this->serializer = Serializer(fs::path(*this->output_dir));
   }
 
-  std::cout << "Using " << this->serializer.output_dir
-            << " as output directory\n";
+  std::cout << "Using " << this->serializer.output_dir << " as output directory\n";
 
   if (this->clear_output_dir) {
     LOG_S(INFO) << "Clearing output directory " << this->serializer.output_dir;

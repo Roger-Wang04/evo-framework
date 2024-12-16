@@ -1,22 +1,21 @@
 #include <iostream>
 
 #include "analyse-bin/cli.hh"
-#include "analyse-bin/jacobian.hh"
-#include "evo/simulation.hh"
-
-#include "analyse-bin/prune.hh"
 #include "analyse-bin/develop.hh"
+#include "analyse-bin/jacobian.hh"
 #include "analyse-bin/mutation_neighbourhood.hh"
+#include "analyse-bin/prune.hh"
+#include "evo/simulation.hh"
 
 /**
  * @brief Table used to map analysis type string passed from command line to
  * analysis type enum.
  */
 const std::map<std::string, AnalysisType> analysis_type_map = {
-  {"develop", AnalysisType::Develop},
-  {"jacobian", AnalysisType::Jacobian},
-  {"prune", AnalysisType::Prune},
-  {"mutation_neighbourhood", AnalysisType::MutationNeighbourhood},
+    {"develop", AnalysisType::Develop},
+    {"jacobian", AnalysisType::Jacobian},
+    {"prune", AnalysisType::Prune},
+    {"mutation_neighbourhood", AnalysisType::MutationNeighbourhood},
 };
 
 std::optional<AnalysisType> get_analysis_type(std::string analysis_type_str);

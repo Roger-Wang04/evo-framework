@@ -1,9 +1,9 @@
 #pragma once
 
 #include <cmath>
-#include "thirdparty/vectorclass/vectormath_trig.h"
 
 #include "evo/rng.hh"
+#include "thirdparty/vectorclass/vectormath_trig.h"
 
 namespace math {
 /**

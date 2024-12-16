@@ -1,8 +1,8 @@
 #include "evo/phenotypes/petal.hh"
 
 #include <loguru.hpp>
-#include <set>
 #include <mutex>
+#include <set>
 
 #include "evo/math.hh"
 #include "evo/optimise.hh"
@@ -53,22 +53,19 @@ void PetalPhenotype::pre_run_thread(const Parameters &params) {
   sqrt_dt_vec = std::sqrt(params.dt);
 }
 
-PetalPhenotype::PetalPhenotype(const Genotype &genotype,
-                               const Parameters &params, rng::RNG &rng)
+PetalPhenotype::PetalPhenotype(const Genotype &genotype, const Parameters &params,
+                               rng::RNG &rng)
     : gene_type_copy_idxs(params.n_gene_types, std::vector<std::size_t>()),
-      mrna_states(genotype.n_genes,
-                  std::vector<double>(params.n_dev_cells, 0.0)),
+      mrna_states(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       protein_states(params.n_gene_types,
                      std::vector<double>(params.n_dev_cells, 0.0)),
 
       protein_states_k(params.n_gene_types + params.n_signal_gene_types,
                        std::vector<double>(params.n_dev_cells, 0.0)),
       k1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      k1_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0)),
+      k1_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0)),
       k2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      k2_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0))
+      k2_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0))
 #ifdef USE_PIGMENT
       ,
       antho_pigments(params.n_dev_cells, 0.0),
@@ -85,16 +82,13 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
 #ifdef USE_STOCHASTIC_DIFF
       ,
       G1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      G1_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0)),
+      G1_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0)),
       G2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      G2_proteins(params.n_gene_types,
-                  std::vector<double>(params.n_dev_cells, 0.0)),
+      G2_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0)),
       Ws_mrna(std::vector<std::vector<double>>(
           genotype.n_genes, std::vector<double>(params.n_dev_cells * 2, 0.0))),
       Ws_protein(std::vector<std::vector<double>>(
-          params.n_gene_types,
-          std::vector<double>(params.n_dev_cells * 2, 0.0)))
+          params.n_gene_types, std::vector<double>(params.n_dev_cells * 2, 0.0)))
 #endif
 {
   // Map all genes and TFBSs to lists contiguous in memory
@@ -104,8 +98,8 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype,
   this->get_diffusing_gene_ids(genotype, params);
 
   // Assign random morphology
-  std::uniform_int_distribution<std::size_t> morph_dist(
-      0, params.n_morphologies - 1);
+  std::uniform_int_distribution<std::size_t> morph_dist(0,
+                                                        params.n_morphologies - 1);
   std::size_t rand_idx = morph_dist(rng);
   this->set_morphology(rand_idx, params);
 }
@@ -154,7 +148,7 @@ void PetalPhenotype::determine_fitness(const Parameters &params,
  * @param params Parameters
  */
 void PetalPhenotype::set_initial_gene_states(const Parameters &params,
-    [[maybe_unused]] rng::RNG &rng) {
+                                             [[maybe_unused]] rng::RNG &rng) {
   // Set constitutively expressed genes and housekeeping gene
   for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
     const std::size_t gene_id = this->gene_types[gene_i];
@@ -169,8 +163,8 @@ void PetalPhenotype::set_initial_gene_states(const Parameters &params,
       if (gene_id == params.housekeeping_gene_type) {
         for (std::size_t n = 0; n < params.n_dev_cells; n++) {
 #ifdef USE_STOCHASTIC_DIFF
-          static thread_local std::normal_distribution<double>
-              housekeeping_normal(0.0, std::sqrt(params.housekeeping_gene_initial_conc));
+          static thread_local std::normal_distribution<double> housekeeping_normal(
+              0.0, std::sqrt(params.housekeeping_gene_initial_conc));
 
           const double r = housekeeping_normal(rng);
           this->mrna_states[gene_i][n] = params.housekeeping_gene_initial_conc + r;
@@ -209,8 +203,8 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
   const std::size_t n_gene_types = params.n_gene_types;
   const std::size_t n_signal_gene_types = params.n_signal_gene_types;
 
-  this->mrna_states = CellsConcentrations(
-      genotype_n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+  this->mrna_states = CellsConcentrations(genotype_n_gene_types,
+                                          std::vector<double>(n_dev_cells, 0.0));
   this->protein_states =
       CellsConcentrations(n_gene_types, std::vector<double>(n_dev_cells, 0.0));
 
@@ -220,12 +214,12 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
 
   this->k1_mrnas = CellsConcentrations(genotype_n_gene_types,
                                        std::vector<double>(n_dev_cells, 0.0));
-  this->k1_proteins = CellsConcentrations(
-      params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+  this->k1_proteins = CellsConcentrations(params.n_gene_types,
+                                          std::vector<double>(n_dev_cells, 0.0));
   this->k2_mrnas = CellsConcentrations(genotype_n_gene_types,
                                        std::vector<double>(n_dev_cells, 0.0));
-  this->k2_proteins = CellsConcentrations(
-      params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+  this->k2_proteins = CellsConcentrations(params.n_gene_types,
+                                          std::vector<double>(n_dev_cells, 0.0));
 
   this->gene_type_copy_idxs = std::vector<std::vector<std::size_t>>(
       params.n_gene_types, std::vector<std::size_t>());
@@ -233,8 +227,7 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
 #ifdef USE_PIGMENT
   this->antho_pigments = std::vector<double>(n_dev_cells, 0.0);
   this->flavo_pigments = std::vector<double>(n_dev_cells, 0.0);
-  this->substrate =
-      std::vector<double>(n_dev_cells, params.init_substrate_conc);
+  this->substrate = std::vector<double>(n_dev_cells, params.init_substrate_conc);
 
   this->substrate_k = std::vector<double>(n_dev_cells, 0.0);
 
@@ -247,12 +240,12 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
 #ifdef USE_STOCHASTIC_DIFF
   this->G1_mrnas = CellsConcentrations(genotype_n_gene_types,
                                        std::vector<double>(n_dev_cells, 0.0));
-  this->G1_proteins = CellsConcentrations(
-      params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+  this->G1_proteins = CellsConcentrations(params.n_gene_types,
+                                          std::vector<double>(n_dev_cells, 0.0));
   this->G2_mrnas = CellsConcentrations(genotype_n_gene_types,
                                        std::vector<double>(n_dev_cells, 0.0));
-  this->G2_proteins = CellsConcentrations(
-      params.n_gene_types, std::vector<double>(n_dev_cells, 0.0));
+  this->G2_proteins = CellsConcentrations(params.n_gene_types,
+                                          std::vector<double>(n_dev_cells, 0.0));
   this->Ws_mrna = std::vector<std::vector<double>>(
       genotype.n_genes, std::vector<double>(params.n_dev_cells * 2, 0.0)),
   this->Ws_protein = std::vector<std::vector<double>>(
@@ -274,8 +267,7 @@ void PetalPhenotype::set_morphology(std::size_t id, const Parameters &params) {
   this->constitutive_cells.clear();
 
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    const bool is_constitutive_cell =
-        this->morphology.cells[n].is_constitutive == 1;
+    const bool is_constitutive_cell = this->morphology.cells[n].is_constitutive == 1;
     const double multiplier = this->morphology.cells[n].mult;
 
     if (is_constitutive_cell) {
@@ -298,8 +290,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
 //   |           \  /
 // 0 |____________\/_________________
 //                t
-[[nodiscard]] double dist_to_target(double x, double t,
-                                    double expression_target) {
+[[nodiscard]] double dist_to_target(double x, double t, double expression_target) {
   return std::min(1.0, std::abs((x - t) / expression_target));
 }
 
@@ -379,8 +370,7 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   return bullseye_fitness(this->morphology, this->antho_pigments,
                           this->flavo_pigments, params, r_x, r_y);
 #else
-  return bullseye_fitness(this->morphology, this->protein_states, params, r_x,
-                          r_y);
+  return bullseye_fitness(this->morphology, this->protein_states, params, r_x, r_y);
 #endif
 }
 
@@ -408,8 +398,8 @@ void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
 #else
     std::function<double(double)> opt_f = [&](double r_y) {
       const double r_x = 1.02 * r_y;
-      return -bullseye_fitness(this->morphology, this->protein_states, params,
-                               r_x, r_y);
+      return -bullseye_fitness(this->morphology, this->protein_states, params, r_x,
+                               r_y);
     };
 #endif
 
@@ -530,8 +520,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
       const auto &k2 = this->k2_mrnas[gene_i];
 
       for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-        this->mrna_states[gene_i][n] +=
-            params.dt * (0.25 * k1[n] + 0.75 * k2[n]);
+        this->mrna_states[gene_i][n] += params.dt * (0.25 * k1[n] + 0.75 * k2[n]);
       }
     }
 
@@ -547,8 +536,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     const auto &k2 = this->k2_proteins[gene_id];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->protein_states[gene_id][n] +=
-          params.dt * (0.25 * k1[n] + 0.75 * k2[n]);
+      this->protein_states[gene_id][n] += params.dt * (0.25 * k1[n] + 0.75 * k2[n]);
     }
   }
 
@@ -618,8 +606,7 @@ void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
     const auto &gene_copies = this->gene_type_copy_idxs[gene_id];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      k_proteins[gene_id][n] =
-          this->dprotein_dt(gene_id, gene_copies, n, params);
+      k_proteins[gene_id][n] = this->dprotein_dt(gene_id, gene_copies, n, params);
     }
   }
 }
@@ -649,8 +636,8 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
   this->generate_intracellular_random_numbers(params, rng);
 
   // Calculate k1 values, i.e. just the derivatives at this point
-  this->mrna_protein_rk_step_stoch(this->k1_mrnas, this->k1_proteins,
-                                   this->G1_mrnas, this->G1_proteins, params);
+  this->mrna_protein_rk_step_stoch(this->k1_mrnas, this->k1_proteins, this->G1_mrnas,
+                                   this->G1_proteins, params);
 #ifdef USE_PIGMENT
   this->pigment_rk_step(this->k1_anthos, this->k1_flavos, params);
 #endif
@@ -665,8 +652,8 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
 #endif
 
   // Calculate k2 values
-  this->mrna_protein_rk_step_stoch(this->k2_mrnas, this->k2_proteins,
-                                   this->G2_mrnas, this->G2_proteins, params);
+  this->mrna_protein_rk_step_stoch(this->k2_mrnas, this->k2_proteins, this->G2_mrnas,
+                                   this->G2_proteins, params);
 #ifdef USE_PIGMENT
   this->pigment_rk_step(this->k2_anthos, this->k2_flavos, params);
 #endif
@@ -715,10 +702,9 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
     const auto &G2 = this->G2_proteins[gene_id];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      this->protein_states[gene_id][n] =
-          std::abs(this->protein_states[gene_id][n] +
-                   params.dt * (0.25 * k1[n] + 0.75 * k2[n]) +
-                   (0.25 * G1[n] + 0.75 * G2[n]));
+      this->protein_states[gene_id][n] = std::abs(
+          this->protein_states[gene_id][n] +
+          params.dt * (0.25 * k1[n] + 0.75 * k2[n]) + (0.25 * G1[n] + 0.75 * G2[n]));
     }
   }
 
@@ -731,18 +717,16 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
 #endif
 }
 
-static constexpr std::size_t N_SIMD_RANDS =
-    rng::Xoshiro256PlusPlus::N_SIMD_RANDS;
+static constexpr std::size_t N_SIMD_RANDS = rng::Xoshiro256PlusPlus::N_SIMD_RANDS;
 
-void PetalPhenotype::generate_intracellular_random_numbers(
-    const Parameters &params, rng::RNG &rng) {
+void PetalPhenotype::generate_intracellular_random_numbers(const Parameters &params,
+                                                           rng::RNG &rng) {
   // Create random numbers for all mRNA and protein equations. We need two
   // random numbers per mRNA and protein equation
 
   // mRNA random numbers
   for (std::size_t gene_i = 0; gene_i < this->mrna_states.size(); gene_i++) {
-    for (std::size_t n = 0, rn = 0;
-         n < 2 * params.n_dev_cells / (N_SIMD_RANDS * 2);
+    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / (N_SIMD_RANDS * 2);
          n++, rn += N_SIMD_RANDS * 2) {
       auto rands1 = rng.next_doubles_simd();
       auto rands2 = rng.next_doubles_simd();
@@ -763,8 +747,7 @@ void PetalPhenotype::generate_intracellular_random_numbers(
 
   // Protein random numbers
   for (const auto gene_id : this->unique_gene_ids) {
-    for (std::size_t n = 0, rn = 0;
-         n < 2 * params.n_dev_cells / (N_SIMD_RANDS * 2);
+    for (std::size_t n = 0, rn = 0; n < 2 * params.n_dev_cells / (N_SIMD_RANDS * 2);
          n++, rn += N_SIMD_RANDS * 2) {
       auto rands1 = rng.next_doubles_simd();
       auto rands2 = rng.next_doubles_simd();
@@ -880,8 +863,8 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
   return this->get_gene_transcription(gene_i, n, tfbs_offset);
 }
 
-[[nodiscard]] inline double PetalPhenotype::dmrna_dt_decay(
-    std::size_t gene_i, std::size_t n) const {
+[[nodiscard]] inline double PetalPhenotype::dmrna_dt_decay(std::size_t gene_i,
+                                                           std::size_t n) const {
   const double gene_decay = this->genes_decay_rates[gene_i];
   const double mrna_i = this->mrna_states_k[gene_i][n];
   return gene_decay * mrna_i;
@@ -889,8 +872,7 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 
 #ifdef USE_STOCHASTIC_DIFF
 [[nodiscard]] inline double PetalPhenotype::dmrna_dt_stoch_G(double enhancer,
-                                                             double decay,
-                                                             double W1,
+                                                             double decay, double W1,
                                                              double W2) const {
   return W1 * std::sqrt(std::abs(enhancer)) - W2 * std::sqrt(std::abs(decay));
 }
@@ -935,8 +917,7 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
   std::size_t j = tfbs_offset;
   for (; j < tfbs_offset + gene_n_tfbs - (gene_n_tfbs % unroll_factor);
        j += unroll_factor) {
-    transcr +=
-        this->get_tfbs_activity(j, n) + this->get_tfbs_activity(j + 1, n);
+    transcr += this->get_tfbs_activity(j, n) + this->get_tfbs_activity(j + 1, n);
   }
 
   // Handle residuals
@@ -969,15 +950,17 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 }
 
 #ifdef USE_STOCHASTIC_DIFF
-[[nodiscard]] inline double PetalPhenotype::dprotein_dt_stoch_G(
-    double transl, double decay, double W1, double W2) const {
+[[nodiscard]] inline double PetalPhenotype::dprotein_dt_stoch_G(double transl,
+                                                                double decay,
+                                                                double W1,
+                                                                double W2) const {
   return W1 * std::sqrt(std::abs(transl)) - W2 * std::sqrt(std::abs(decay));
 }
 #endif
 
 [[nodiscard]] double PetalPhenotype::dprotein_dt(
-    std::size_t gene_id, const std::vector<std::size_t> &gene_copies,
-    std::size_t n, const Parameters &params) const {
+    std::size_t gene_id, const std::vector<std::size_t> &gene_copies, std::size_t n,
+    const Parameters &params) const {
   return this->dprotein_dt_translation(gene_copies, n) -
          this->dprotein_dt_decay(gene_id, n, params);
 }
@@ -1008,9 +991,10 @@ void PetalPhenotype::update_pigment_states(const Parameters &params) {
  * @param mult Multiplier of the increment
  * @param params Parameters
  */
-void PetalPhenotype::prepare_rk_pigment_states(
-    const std::vector<double> &antho_ks, std::vector<double> &flavo_ks,
-    double mult, const Parameters &params) {
+void PetalPhenotype::prepare_rk_pigment_states(const std::vector<double> &antho_ks,
+                                               std::vector<double> &flavo_ks,
+                                               double mult,
+                                               const Parameters &params) {
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     // dS/dt = -(da/dt + dF/dt)
     const double inc = mult * -(antho_ks[n] + flavo_ks[n]);
@@ -1062,8 +1046,8 @@ void PetalPhenotype::update_dimer_states(const Parameters &params) {
     auto &proteins_ab = this->protein_states[ab];
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      const double change = this->heterodimer_change(
-          proteins_a[n], proteins_b[n], proteins_ab[n], k_off / k_on);
+      const double change = this->heterodimer_change(proteins_a[n], proteins_b[n],
+                                                     proteins_ab[n], k_off / k_on);
       proteins_a[n] += change;
       proteins_b[n] += change;
       proteins_ab[n] -= change;
@@ -1089,8 +1073,7 @@ void PetalPhenotype::update_dimer_states(const Parameters &params) {
   const double x0 = a - b;
   const double x02 = x0 * x0;
   double change =
-      -0.5 *
-      (a + b + k_eq - std::sqrt(x02 + k_eq * (2 * (a + b + 2 * ab) + k_eq)));
+      -0.5 * (a + b + k_eq - std::sqrt(x02 + k_eq * (2 * (a + b + 2 * ab) + k_eq)));
 
   if (change < 0.0) {
     double min_conc = std::min(a, b);
@@ -1141,8 +1124,8 @@ void PetalPhenotype::map_genes_and_tfbs(const Genotype &genotype,
     for (const auto &tfbs : gene.tfbss) {
       std::size_t tfbs_type = [&]() {
         if (is_signalling_gene_type(tfbs.gene_id, params)) {
-          // This will make sure transcription uses the summed concentrations from
-          // neighbouring cells for signalling genes
+          // This will make sure transcription uses the summed concentrations
+          // from neighbouring cells for signalling genes
           const std::size_t signal_idx = tfbs.gene_id - params.n_diff_gene_types;
           return params.n_gene_types + signal_idx;
         } else {
@@ -1181,8 +1164,7 @@ void PetalPhenotype::get_diffusing_gene_ids(const Genotype &genome,
  * @param params Parameters
  */
 void init_morphologies(const Parameters &params) {
-  LOG_S(INFO) << "Loading " << params.n_morphologies
-              << " morphologies from disk";
+  LOG_S(INFO) << "Loading " << params.n_morphologies << " morphologies from disk";
 
   for (std::size_t i = 0; i < params.n_morphologies; i++) {
     fs::path morphology_path = fs::path(params.morphology_database) /
@@ -1201,8 +1183,7 @@ void init_morphologies(const Parameters &params) {
  * @param params Parameters
  * @return Morphology of given id
  */
-[[nodiscard]] Morphology get_morphology(std::size_t id,
-                                        const Parameters &params) {
+[[nodiscard]] Morphology get_morphology(std::size_t id, const Parameters &params) {
   if (morphologies.find(id) == morphologies.end()) [[unlikely]] {
     // Morphology id not in cache, load from disk once and save in memory cache
     fs::path morphology_path = fs::path(params.morphology_database) /

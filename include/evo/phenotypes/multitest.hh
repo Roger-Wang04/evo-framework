@@ -6,7 +6,7 @@
 #include "evo/phenotypes/petal.hh"
 
 class MultiTestPhenotype {
-public:
+ public:
   using Genotype = LinearGenome;
   static const std::size_t N_OBJECTIVES = 2;
 
@@ -32,10 +32,8 @@ public:
 
 // Serialization functions
 inline void to_json(json &j, const MultiTestPhenotype &pheno) {
-  j = json{
-    {"fitness", pheno.fitness},
-    {"morphology_id", pheno.phenotypes[0].morphology_id}
-  };
+  j = json{{"fitness", pheno.fitness},
+           {"morphology_id", pheno.phenotypes[0].morphology_id}};
 }
 
 inline void from_json(const json &j, MultiTestPhenotype &pheno) {

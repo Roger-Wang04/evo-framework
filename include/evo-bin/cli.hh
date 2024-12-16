@@ -1,10 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <iostream>
 #include <optional>
 #include <string>
 #include <thirdparty/json.hpp>
-#include <iostream>
 
 using json = nlohmann::json;
 
@@ -24,12 +24,12 @@ class CLIArgs {
   std::optional<std::string> init_population_file;
   std::optional<std::size_t> n_generations;
 
-  CLIArgs(int argc, char* argv[]);
+  CLIArgs(int argc, char *argv[]);
 
   void set_defaults();
   std::string generate_unique_run_name();
 
-  friend std::ostream& operator<<(std::ostream &out, const CLIArgs &cli_args);
+  friend std::ostream &operator<<(std::ostream &out, const CLIArgs &cli_args);
 };
 
 template <class T>
@@ -46,7 +46,6 @@ inline std::optional<T> parse_optional_integral(const char *optarg) {
 
   return val;
 }
-
 
 template <class T>
 inline void print_optional(std::ostream &os, const std::optional<T> &opt) {

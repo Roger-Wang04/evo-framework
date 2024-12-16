@@ -13,14 +13,6 @@ Population<G, P>::Population(const Parameters &params, std::size_t n_threads,
   this->new_agents.reserve(params.pop_size);
 
   thread_pool::init_thread_pool_and_rngs(n_threads, seed, params);
-
-  if constexpr (gpm::MultiObjectivePhenotype<P, G>) {
-    LOG_S(INFO) << "!!!! Using multi objective phenotype";
-  }
-
-#ifdef MULTI_OBJECTIVE_AVG_SELECTION
-  LOG_S(INFO) << "!!!! Using multi objective average selection (no Pareto!)";
-#endif
 }
 
 template <class G, class P>
@@ -42,28 +34,12 @@ Aggregate<double> Population<G, P>::evaluate_agents_parallel(
         agent.phenotype = P(agent.genotype, params, thread_pool::thread_rng);
         agent.phenotype.determine_fitness(params, thread_pool::thread_rng);
 
-        if constexpr (gpm::SingleObjectivePhenotype<P, G>) {
-          if (agent.phenotype.fitness <= 0.0) [[unlikely]] {
-            LOG_S(ERROR) << "got bad fitness " << agent.phenotype.fitness;
-            exit(1);
-          }
-
-          return agent.phenotype.fitness;
-        } else if constexpr (gpm::MultiObjectivePhenotype<P, G>) {
-          for (std::size_t j = 0; j < P::N_OBJECTIVES; j++) {
-            if (agent.phenotype.fitness[j] <= 0.0) [[unlikely]] {
-              LOG_S(ERROR) << "got bad fitness " << agent.phenotype.fitness[j]
-                           << " (fitness " << j << ")";
-              exit(1);
-            }
-          }
-
-          // In the multi-objective phenotype case, report the scalarised fitness
-          return gpm::avg_multiobjective_fitness<P, G>(agent.phenotype);
-        } else {
-          // unreachable: gpm::GPM requires P, G to be either SingleObjectivePhenotype
-          // or MultiObjectivePhenotype
+        if (agent.phenotype.fitness <= 0.0) [[unlikely]] {
+          LOG_S(ERROR) << "got bad fitness " << agent.phenotype.fitness;
+          exit(1);
         }
+
+        return agent.phenotype.fitness;
       });
   std::vector<double> fitness_data = futures.get();
 
@@ -73,115 +49,20 @@ Aggregate<double> Population<G, P>::evaluate_agents_parallel(
 template <class G, class P>
   requires gpm::GPM<G, P>
 void Population<G, P>::selection(const Parameters &params) {
-  if constexpr (gpm::SingleObjectivePhenotype<P, G>) {
-    this->selection_single_objective(params);
-  } else if constexpr (gpm::MultiObjectivePhenotype<P, G>) {
-    this->selection_multi_objective(params);
-  } else {
-    // unreachable: gpm::GPM requires P, G to be either SingleObjectivePhenotype
-    // or MultiObjectivePhenotype
-  }
-}
-
-template <class G, class P>
-  requires gpm::GPM<G, P>
-void Population<G, P>::selection_single_objective(const Parameters &params) {
   std::vector<double> agent_fitnesses;
   agent_fitnesses.reserve(this->agents.size());
 
-  std::transform(
-    this->agents.cbegin(), this->agents.cend(),
-    std::back_inserter(agent_fitnesses),
-    [](const auto &agent) { return agent.phenotype.fitness; }
-  );
+  std::transform(this->agents.cbegin(), this->agents.cend(),
+                 std::back_inserter(agent_fitnesses),
+                 [](const auto &agent) { return agent.phenotype.fitness; });
 
   this->roulette_wheel_selection(params, agent_fitnesses);
 }
 
 template <class G, class P>
   requires gpm::GPM<G, P>
-void Population<G, P>::selection_multi_objective(const Parameters &params) {
-#ifdef MULTI_OBJECTIVE_AVG_SELECTION
-  this->selection_multi_objective_avg(params);
-#else
-  this->selection_multi_objective_pareto(params);
-#endif
-}
-
-template <class G, class P>
-  requires gpm::GPM<G, P>
-void Population<G, P>::selection_multi_objective_avg(const Parameters &params) {
-  // First, average the fitnesses of all objectives
-  std::vector<double> averaged_fitnesses;
-  averaged_fitnesses.reserve(this->agents.size());
-
-  std::transform(
-    this->agents.cbegin(), this->agents.cend(),
-    std::back_inserter(averaged_fitnesses),
-    [](const auto &agent) {
-      return gpm::avg_multiobjective_fitness<P, G>(agent.phenotype);
-    }
-  );
-
-  this->roulette_wheel_selection(params, averaged_fitnesses);
-}
-
-template <class G, class P>
-  requires gpm::GPM<G, P>
-void Population<G, P>::selection_multi_objective_pareto(const Parameters &params) {
-  // Use maximin fitness (Balling, R. J., and S. A. Wilsonm 2001)
-  std::vector<double> maximin_fitnesses;
-  maximin_fitnesses.reserve(this->agents.size());
-
-  constexpr double MAX_POSSIBLE_FITNESS = 100.0;
-
-  for (std::size_t i = 0; i < this->agents.size(); i++) {
-    const auto &agent_i = this->agents[i];
-    double max_diff = std::numeric_limits<double>::lowest();
-
-    for (std::size_t j = 0; j < this->agents.size(); j++) {
-      if (j == i) {
-        continue;
-      }
-
-      const auto &agent_j = this->agents[j];
-
-      std::vector<double> differences(P::N_OBJECTIVES);
-
-      // Get the differences of all objectives between agent i and j
-      std::transform(agent_i.phenotype.fitness.cbegin(),
-                     agent_i.phenotype.fitness.cend(),
-                     agent_j.phenotype.fitness.cbegin(),
-                     differences.begin(),
-                     [](double fitness_i, double fitness_j) {
-                       return fitness_j - fitness_i;
-                     });
-
-      double dom_diff = *std::min_element(differences.begin(), differences.end());
-      if (dom_diff > max_diff) {
-        max_diff = dom_diff;
-      }
-    }
-
-    double maximin_fitness = (MAX_POSSIBLE_FITNESS - max_diff) / 2.0;
-    double hybrid_fitness =
-        maximin_fitness * gpm::avg_multiobjective_fitness<P, G>(agent_i.phenotype) / MAX_POSSIBLE_FITNESS;
-    maximin_fitnesses.push_back(hybrid_fitness);
-
-    // alpha is the weight of pareto optimality
-    // constexpr double alpha = 0.5;
-    // double hybrid_fitness = alpha * maximin_fitness + (1 - alpha) * avg_obj_fit;
-    //
-    // maximin_fitnesses.push_back(hybrid_fitness);
-  }
-
-  this->roulette_wheel_selection(params, maximin_fitnesses);
-}
-
-template <class G, class P>
-  requires gpm::GPM<G, P>
-void Population<G, P>::roulette_wheel_selection(const Parameters &params,
-                                                const std::vector<double> &agent_fitnesses) {
+void Population<G, P>::roulette_wheel_selection(
+    const Parameters &params, const std::vector<double> &agent_fitnesses) {
   const double sum_fitness =
       std::accumulate(agent_fitnesses.cbegin(), agent_fitnesses.cend(), 0.0);
 
@@ -206,18 +87,17 @@ void Population<G, P>::roulette_wheel_selection(const Parameters &params,
 
 template <class G, class P>
   requires gpm::GPM<G, P>
-void Population<G, P>::linear_rank_selection(const Parameters &params,
-                                             const std::vector<double> &agent_fitnesses) {
+void Population<G, P>::linear_rank_selection(
+    const Parameters &params, const std::vector<double> &agent_fitnesses) {
   constexpr double sp = 1.5;
   const std::size_t n = params.pop_size;
 
   std::vector<std::size_t> idx(agent_fitnesses.size());
   iota(idx.begin(), idx.end(), 0);
 
-  std::sort(idx.begin(), idx.end(),
-            [&](std::size_t i, std::size_t j) {
-              return agent_fitnesses[i] > agent_fitnesses[j];
-            });
+  std::sort(idx.begin(), idx.end(), [&](std::size_t i, std::size_t j) {
+    return agent_fitnesses[i] > agent_fitnesses[j];
+  });
 
   // Now that we sorted the agents, we create create an agent id -> rank map
   // so that we can easily look up an agent's rank (and thus its probability of
@@ -292,11 +172,9 @@ void Population<G, P>::update_ancestry() {
 template <class G, class P>
   requires gpm::GPM<G, P>
 void to_json(json &j, const Population<G, P> &pop) {
-  j = json{
-    {"generation", pop.generation},
-    {"agents", pop.agents},
-    {"largest_id", pop.largest_id}
-  };
+  j = json{{"generation", pop.generation},
+           {"agents", pop.agents},
+           {"largest_id", pop.largest_id}};
 }
 
 template <class G, class P>

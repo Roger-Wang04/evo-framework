@@ -38,23 +38,21 @@ class Agent {
    * @param parent Parent agent
    */
   Agent(std::int64_t id, const Agent<G, P> &parent)
-    : id(id),
-      parent_id(parent.id),
-      ancestor(parent.ancestor),
-      genotype(parent.genotype) {}
+      : id(id),
+        parent_id(parent.id),
+        ancestor(parent.ancestor),
+        genotype(parent.genotype) {}
 };
 
 // Serialization functions
 template <class G, class P>
   requires gpm::GPM<G, P>
 void to_json(json &j, const Agent<G, P> &agent) {
-  j = json{
-    {"id", agent.id},
-    {"parent_id", agent.parent_id},
-    {"ancestor", agent.ancestor},
-    {"genotype", agent.genotype},
-    {"phenotype", agent.phenotype}
-  };
+  j = json{{"id", agent.id},
+           {"parent_id", agent.parent_id},
+           {"ancestor", agent.ancestor},
+           {"genotype", agent.genotype},
+           {"phenotype", agent.phenotype}};
 }
 
 template <class G, class P>

@@ -32,8 +32,8 @@ class Simulation {
              const std::optional<std::string> &init_population_file,
              std::size_t n_threads, std::uint64_t seed);
   void set_parameters_from_json_file(const fs::path &param_file_path);
-  void set_population_from_file(const fs::path &population_file, std::size_t n_threads,
-                                std::uint64_t seed);
+  void set_population_from_file(const fs::path &population_file,
+                                std::size_t n_threads, std::uint64_t seed);
   void load_parameters(const std::optional<std::string> &recover_run_dir,
                        const std::optional<std::string> &parameter_file,
                        const std::optional<json> &overwrite_parameters_json);

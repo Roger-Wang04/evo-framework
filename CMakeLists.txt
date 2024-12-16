@@ -47,19 +47,11 @@ if(PIGMENT)
   add_compile_definitions(USE_PIGMENT)
 endif()
 
-option(MULTI_OBJECTIVE_AVG_SELECTION
-  "Use average scalarised fitness for multiobjective phenotypes"
-  OFF)
-if(MULTI_OBJECTIVE_AVG_SELECTION)
-  add_compile_definitions(MULTI_OBJECTIVE_AVG_SELECTION)
-endif()
-
 MESSAGE(STATUS "============= USER VARIABLES ===========")
 MESSAGE(STATUS "Architecture type: " ${ARCH})
 MESSAGE(STATUS "Build type: " ${CMAKE_BUILD_TYPE})
 MESSAGE(STATUS "Stochastic integration: " ${STOCH})
 MESSAGE(STATUS "Pigments: " ${PIGMENT})
-MESSAGE(STATUS "Avg selection for multi objective: " ${MULTI_OBJECTIVE_AVG_SELECTION})
 MESSAGE(STATUS "========================================")
 
 # External libraries
@@ -89,7 +81,6 @@ set(EVO_LIB_SOURCES
   "${EVO_SRC_DIR}/phenotypes/morphology.cc"
 
   "${EVO_SRC_DIR}/phenotypes/petal.cc"
-  "${EVO_SRC_DIR}/phenotypes/multitest.cc"
 )
 add_library(evo_lib ${EVO_LIB_SOURCES})
 target_include_directories(evo_lib PRIVATE "${PROJECT_SOURCE_DIR}/include")

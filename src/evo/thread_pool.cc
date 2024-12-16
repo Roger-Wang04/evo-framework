@@ -1,7 +1,8 @@
 #include "evo/thread_pool.hh"
-#include "evo/gpm_config.hh"
 
 #include <iostream>
+
+#include "evo/gpm_config.hh"
 
 namespace thread_pool {
 thread_local rng::RNG thread_rng;

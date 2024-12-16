@@ -43,7 +43,6 @@ class PetalPhenotype {
   std::vector<double> tfbs_weights;
   std::vector<double> tfbs_binding_affinities2;
 
-
   CellsConcentrations mrna_states;
   CellsConcentrations protein_states;
 
@@ -84,19 +83,17 @@ class PetalPhenotype {
 
   PetalPhenotype() = default;
 
-  PetalPhenotype(const Genotype &genotype, const Parameters &params,
-                 rng::RNG &rng);
+  PetalPhenotype(const Genotype &genotype, const Parameters &params, rng::RNG &rng);
   static void pre_run(const Parameters &params);
   static void pre_run_thread(const Parameters &params);
   void determine_fitness(const Parameters &params, rng::RNG &rng);
-  void set_initial_gene_states(const Parameters &params,  rng::RNG &rng);
+  void set_initial_gene_states(const Parameters &params, rng::RNG &rng);
   json json_verbose() const;
 
   void reset(const Genotype &genotype, const Parameters &params);
   void set_morphology(std::size_t id, const Parameters &params);
   void configure_solver(Solver &solver);
-  void diffusion(const Parameters &params, Eigen::MatrixXd &b,
-                 const Solver &solver);
+  void diffusion(const Parameters &params, Eigen::MatrixXd &b, const Solver &solver);
   void cell_cell_signalling(const Parameters &params);
   void intracellular_dynamics(const Parameters &params);
   void prepare_rk_mrna_protein_states(const CellsConcentrations &mrna_ks,
@@ -109,10 +106,11 @@ class PetalPhenotype {
   void intracellular_dynamics_stoch(const Parameters &params, rng::RNG &rng);
   void generate_intracellular_random_numbers(const Parameters &params,
                                              rng::RNG &rng);
-  void prepare_rk_mrna_protein_states_stoch(
-      const CellsConcentrations &mrna_ks, const CellsConcentrations &protein_ks,
-      const CellsConcentrations &mrna_Gs, const CellsConcentrations &protein_Gs,
-      double mult, const Parameters &params);
+  void prepare_rk_mrna_protein_states_stoch(const CellsConcentrations &mrna_ks,
+                                            const CellsConcentrations &protein_ks,
+                                            const CellsConcentrations &mrna_Gs,
+                                            const CellsConcentrations &protein_Gs,
+                                            double mult, const Parameters &params);
   void mrna_protein_rk_step_stoch(CellsConcentrations &k_mrnas,
                                   CellsConcentrations &k_proteins,
                                   CellsConcentrations &mrna_Gs,
@@ -120,14 +118,12 @@ class PetalPhenotype {
                                   const Parameters &params);
 
   // Stochastic part of the mRNA differential equation
-  double dmrna_dt_stoch_G(double enhancer, double decay, double W1,
-                          double W2) const;
+  double dmrna_dt_stoch_G(double enhancer, double decay, double W1, double W2) const;
   // Stochastic part of the protein differential equation
   double dprotein_dt_stoch_G(double enhancer, double decay, double W1,
                              double W2) const;
 #endif
-  void set_constitutive_gene_states(std::size_t gene_i,
-                                    const Parameters &params);
+  void set_constitutive_gene_states(std::size_t gene_i, const Parameters &params);
   double get_tfbs_activity(std::size_t tfbs_offset, std::size_t n) const;
   double get_gene_transcription(std::size_t gene_i, std::size_t n,
                                 std::size_t tfbs_offset) const;
@@ -136,8 +132,7 @@ class PetalPhenotype {
   double dmrna_dt_enhancer(std::size_t gene_i, std::size_t n,
                            std::size_t tfbs_offset) const;
   double dmrna_dt_decay(std::size_t gene_i, std::size_t n) const;
-  double dmrna_dt(std::size_t gene_i, std::size_t n,
-                  std::size_t tfbs_offset) const;
+  double dmrna_dt(std::size_t gene_i, std::size_t n, std::size_t tfbs_offset) const;
 
   // Protein differential equation
   double dprotein_dt_translation(const std::vector<std::size_t> &gene_copies,
@@ -152,8 +147,8 @@ class PetalPhenotype {
   void prepare_rk_pigment_states(const std::vector<double> &antho_ks,
                                  std::vector<double> &flavo_ks, double mult,
                                  const Parameters &params);
-  void pigment_rk_step(std::vector<double> &k_anthos,
-                       std::vector<double> &k_flavos, const Parameters &params);
+  void pigment_rk_step(std::vector<double> &k_anthos, std::vector<double> &k_flavos,
+                       const Parameters &params);
   double da_dt(std::size_t n, const Parameters &params) const;
   double df_dt(std::size_t n, const Parameters &params) const;
 #endif
@@ -166,8 +161,7 @@ class PetalPhenotype {
 #endif
 
   void map_genes_and_tfbs(const Genotype &genotype, const Parameters &params);
-  void get_diffusing_gene_ids(const Genotype &genotype,
-                              const Parameters &params);
+  void get_diffusing_gene_ids(const Genotype &genotype, const Parameters &params);
 
   // Fitness related functions
   double current_fitness(const Parameters &params) const;
@@ -182,12 +176,10 @@ double dist_to_target(double x, double t, double expression_target);
 // to save storage. Serialization through the `json_verbose` function is used to
 // save the actual phenotype data for only the best agent in a population.
 inline void to_json(json &j, const PetalPhenotype &petal) {
-  j = json{
-    {"fitness", petal.fitness},
-    {"morphology_id", petal.morphology_id},
-    // Rename bullseye_proportions to save storage space
-    {"bp", petal.bullseye_proportions}
-  };
+  j = json{{"fitness", petal.fitness},
+           {"morphology_id", petal.morphology_id},
+           // Rename bullseye_proportions to save storage space
+           {"bp", petal.bullseye_proportions}};
 }
 
 inline void from_json(const json &j, PetalPhenotype &petal) {

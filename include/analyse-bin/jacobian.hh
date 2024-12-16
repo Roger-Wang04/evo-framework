@@ -1,7 +1,7 @@
 #pragma once
 
-#include "analyse-bin/develop.hh"  // DEFAULT_SAMPLE_FREQUENCY
 #include "analyse-bin/cli.hh"
+#include "analyse-bin/develop.hh"  // DEFAULT_SAMPLE_FREQUENCY
 
 class JacobianCLIArgs : public BaseCLIArgs {
  public:

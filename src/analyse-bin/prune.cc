@@ -13,7 +13,7 @@ void print_help_prune(const char *program_name);
 template <class G>
   requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
 void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
-                   const PruneCLIArgs &cli_args);
+                 const PruneCLIArgs &cli_args);
 template <class G>
   requires gpm::GPM<G, PetalPhenotype> && gpm::PrunableGenotype<G>
 double evaluate_single_morphology(Agent<G, PetalPhenotype> &agent,
@@ -25,16 +25,15 @@ double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
                                  std::size_t n_sample_morphologies,
                                  const Parameters &params);
 
-
 PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "f:rN:h";
   static struct option long_opts[] = {
-    {"fitness-frac", required_argument, nullptr, 'f'},
-    {"rand-prune", no_argument, nullptr, 'r'},
-    {"n-morphologies", required_argument, nullptr, 'N'},
-    {"help", no_argument, nullptr, 'h'},
-    BASE_LONG_OPTS,
-    {nullptr, no_argument, nullptr, 0},
+      {"fitness-frac", required_argument, nullptr, 'f'},
+      {"rand-prune", no_argument, nullptr, 'r'},
+      {"n-morphologies", required_argument, nullptr, 'N'},
+      {"help", no_argument, nullptr, 'h'},
+      BASE_LONG_OPTS,
+      {nullptr, no_argument, nullptr, 0},
   };
 
   while (true) {
@@ -141,19 +140,18 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
     }
 
     BS::multi_future<double> futures = thread_pool::pool.submit_sequence(
-      std::size_t{0}, prunes.size(), [&](std::size_t i) {
-        const auto &prune = prunes[i];
+        std::size_t{0}, prunes.size(), [&](std::size_t i) {
+          const auto &prune = prunes[i];
 
-        auto pruned_agent = agent;  // Copy agent
-        pruned_agent.genotype.apply_prune(prune);  // Apply the prune
+          auto pruned_agent = agent;                 // Copy agent
+          pruned_agent.genotype.apply_prune(prune);  // Apply the prune
 
-        if (auto n_morphologies = cli_args.n_sample_morphologies) {
-          return evaluate_avg_morphologies(pruned_agent, *n_morphologies, params);
-        } else {
-          return evaluate_single_morphology(pruned_agent, params, morphology_id);
-        }
-      }
-    );
+          if (auto n_morphologies = cli_args.n_sample_morphologies) {
+            return evaluate_avg_morphologies(pruned_agent, *n_morphologies, params);
+          } else {
+            return evaluate_single_morphology(pruned_agent, params, morphology_id);
+          }
+        });
     std::vector<double> prune_fitnesses = futures.get();
 
     if (cli_args.rand_prune) {
@@ -214,8 +212,8 @@ void prune_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   // Save pruned agent to file
   std::string pruned_filename = [&]() {
     if (auto n_morphologies = cli_args.n_sample_morphologies) {
-      return "pruned_morph" + std::to_string(*n_morphologies) + "_"
-          + std::to_string(agent.id) + ".json";
+      return "pruned_morph" + std::to_string(*n_morphologies) + "_" +
+             std::to_string(agent.id) + ".json";
     } else {
       return "pruned_" + std::to_string(agent.id) + ".json";
     }
@@ -246,12 +244,12 @@ double evaluate_avg_morphologies(Agent<G, PetalPhenotype> &agent,
   std::vector<std::size_t> morphology_ids(params.n_morphologies);
   std::iota(morphology_ids.begin(), morphology_ids.end(), 0);
   std::shuffle(morphology_ids.begin(), morphology_ids.end(),
-      thread_pool::thread_rng);
+               thread_pool::thread_rng);
 
   // Develop and calculate fitness for `n_morphologies` different morphologies
   for (std::size_t r = 0; r < n_sample_morphologies; r++) {
-    agent.phenotype = PetalPhenotype(agent.genotype, params,
-        thread_pool::thread_rng);
+    agent.phenotype =
+        PetalPhenotype(agent.genotype, params, thread_pool::thread_rng);
     // This constructor assigns a random morphology, overwrite with our non-repeating
     // random morphology id
     agent.phenotype.set_morphology(morphology_ids[r], params);

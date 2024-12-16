@@ -27,13 +27,15 @@ void MultiTestPhenotype::determine_fitness(const Parameters &params, rng::RNG &r
 }
 
 // Fitness A is a bullseye pattern as implemented by PetalPhenotype
-double MultiTestPhenotype::determine_fitness_a(const Parameters &params, rng::RNG &rng) {
+double MultiTestPhenotype::determine_fitness_a(const Parameters &params,
+                                               rng::RNG &rng) {
   this->phenotypes[0].determine_fitness(params, rng);
   return this->phenotypes[0].fitness;
 }
 
 // Fitness A is a bullseye pattern as implemented by PetalPhenotype
-double MultiTestPhenotype::determine_fitness_b(const Parameters &params, rng::RNG &rng) {
+double MultiTestPhenotype::determine_fitness_b(const Parameters &params,
+                                               rng::RNG &rng) {
   // This fitness works on phenotype B
   auto &p = this->phenotypes[1];
 
@@ -41,7 +43,8 @@ double MultiTestPhenotype::determine_fitness_b(const Parameters &params, rng::RN
 
   // change morphogen for this phenotype -> morphogen is center cell
   p.constitutive_cells = {
-    std::make_tuple(params.n_dev_cells / 2.0, std::get<1>(p.constitutive_cells[0])),
+      std::make_tuple(params.n_dev_cells / 2.0,
+                      std::get<1>(p.constitutive_cells[0])),
   };
 
   PetalPhenotype::Solver solver;
@@ -77,7 +80,8 @@ double MultiTestPhenotype::determine_fitness_b(const Parameters &params, rng::RN
   return running_fitness / (double)params.fitness_n_dev_steps;
 }
 
-void MultiTestPhenotype::determine_stripe_wavelength_and_offset(const Parameters &params) {
+void MultiTestPhenotype::determine_stripe_wavelength_and_offset(
+    const Parameters &params) {
   const std::size_t max_wavelength = (params.n_dev_cells / 2) - 1;
   std::size_t best_wavelength = 0;
   std::size_t best_offset = 0;
@@ -118,8 +122,8 @@ double MultiTestPhenotype::stripe_fitness(const Parameters &params,
     if (on) {
       // Should be on, measure how well the gene is expressed compared with the
       // target
-      stripe_fitness += 1 - dist_to_target(stripe, EXPRESSION_TARGET_CONC,
-                                           EXPRESSION_TARGET_CONC);
+      stripe_fitness +=
+          1 - dist_to_target(stripe, EXPRESSION_TARGET_CONC, EXPRESSION_TARGET_CONC);
       n_on_cells++;
     } else {
       // Should be off, penalise if expressed when it shouldn't be

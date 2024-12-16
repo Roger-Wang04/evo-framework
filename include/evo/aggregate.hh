@@ -20,10 +20,13 @@ struct Aggregate {
   Aggregate(const std::vector<T> &data);
 
   friend std::ostream &operator<<(std::ostream &os, const Aggregate &agg) {
-    os << std::setprecision(3) <<
-      "Max: " << agg.max << ", "
-      "Min: " << agg.min << ", "
-      "Mean: " << agg.mean << " ± " << agg.stddev;
+    os << std::setprecision(3) << "Max: " << agg.max
+       << ", "
+          "Min: "
+       << agg.min
+       << ", "
+          "Mean: "
+       << agg.mean << " ± " << agg.stddev;
     return os;
   }
 };
@@ -54,6 +57,5 @@ Aggregate<T>::Aggregate(const std::vector<T> &data) {
   }
 
   this->mean = sum / (double)this->count;
-  this->stddev =
-      std::sqrt(sum2 / (double)this->count - this->mean * this->mean);
+  this->stddev = std::sqrt(sum2 / (double)this->count - this->mean * this->mean);
 }

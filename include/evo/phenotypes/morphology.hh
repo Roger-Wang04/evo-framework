@@ -2,8 +2,8 @@
 
 #include <cstddef>
 #include <fstream>
-#include <thirdparty/json.hpp>
 #include <thirdparty/Eigen/Eigen>
+#include <thirdparty/json.hpp>
 #include <vector>
 
 #include "evo/parameters.hh"
@@ -27,19 +27,10 @@ struct Cell {
 };
 
 // Serialization
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
-  Cell,
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Cell,
 
-  id,
-  area,
-  x,
-  y,
-  is_constitutive,
-  mult,
-  neighbour_ids,
-  neighbour_interactions,
-  edges
-)
+                                   id, area, x, y, is_constitutive, mult,
+                                   neighbour_ids, neighbour_interactions, edges)
 
 struct CellInteraction {
   std::size_t cell_id;
@@ -58,8 +49,7 @@ class Morphology {
 
   Morphology() = default;
   Morphology(const fs::path &morphology_file, std::size_t id,
-             const Parameters &params,
-             const std::vector<double> &diffusion_coeffs,
+             const Parameters &params, const std::vector<double> &diffusion_coeffs,
              std::size_t n_diffusion_laplacians)
       : Morphology(json::parse(std::ifstream(morphology_file)), id, params,
                    diffusion_coeffs, n_diffusion_laplacians) {}

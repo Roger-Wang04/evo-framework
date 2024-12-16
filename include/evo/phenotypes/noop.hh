@@ -9,7 +9,7 @@
 template <class G>
   requires gpm::EvolvableGenotype<G>
 class NoopPhenotype {
-public:
+ public:
   NoopPhenotype() {}
 
   NoopPhenotype(const G &, const Parameters &, rng::RNG &) {}

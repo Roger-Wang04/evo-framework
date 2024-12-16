@@ -4,27 +4,27 @@
 #include "analyse-bin/cli.hh"
 #include "evo-bin/cli.hh"
 #include "evo/gpm.hh"
-#include "evo/math.hh"
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
+#include "evo/math.hh"
 #include "evo/phenotypes/petal.hh"
 
-using PetalSparseJacobian =
-  std::vector<std::tuple<std::size_t, std::size_t, std::size_t, std::size_t, double>>;
+using PetalSparseJacobian = std::vector<
+    std::tuple<std::size_t, std::size_t, std::size_t, std::size_t, double>>;
 
 using PetalSensitivityJacobian =
-  std::vector<std::vector<std::vector<std::vector<double>>>>;
-using PetalTotalSensitivityJacobian =
-  std::vector<std::vector<std::vector<double>>>;
+    std::vector<std::vector<std::vector<std::vector<double>>>>;
+using PetalTotalSensitivityJacobian = std::vector<std::vector<std::vector<double>>>;
 
 void print_help_jacobian(const char *program_name);
 
 template <class G>
   requires gpm::GPM<G, PetalPhenotype>
-void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
+void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent,
+                            const Parameters &params,
                             const JacobianCLIArgs &cli_args);
 PetalSparseJacobian jacobian(const PetalPhenotype &, const Parameters &);
-PetalSparseJacobian jacobian_sensitivity(const PetalPhenotype &, PetalSparseJacobian &,
-                                         const Parameters &);
+PetalSparseJacobian jacobian_sensitivity(const PetalPhenotype &,
+                                         PetalSparseJacobian &, const Parameters &);
 PetalPhenotype::CellsConcentrations filter_dt_mrnas(const PetalPhenotype &,
                                                     const Parameters &);
 
@@ -36,14 +36,14 @@ void develop_jacobian_agent(Agent<G, NoopPhenotype<G>> &, const Parameters &,
 JacobianCLIArgs::JacobianCLIArgs(int argc, char *argv[]) {
   const char *const short_opts = BASE_SHORT_OPTS_STR "T:f:F:m:Sh";
   static struct option long_opts[] = {
-    {"dev-time", required_argument, nullptr, 'T'},
-    {"output-file", required_argument, nullptr, 'f'},
-    {"sample-frequency", required_argument, nullptr, 'F'},
-    {"morphology-id", required_argument, nullptr, 'm'},
-    {"sensivity-jac", no_argument, nullptr, 'S'},
-    {"help", no_argument, nullptr, 'h'},
-    BASE_LONG_OPTS,
-    {nullptr, no_argument, nullptr, 0},
+      {"dev-time", required_argument, nullptr, 'T'},
+      {"output-file", required_argument, nullptr, 'f'},
+      {"sample-frequency", required_argument, nullptr, 'F'},
+      {"morphology-id", required_argument, nullptr, 'm'},
+      {"sensivity-jac", no_argument, nullptr, 'S'},
+      {"help", no_argument, nullptr, 'h'},
+      BASE_LONG_OPTS,
+      {nullptr, no_argument, nullptr, 0},
   };
 
   while (true) {
@@ -162,8 +162,9 @@ void jacobian_analysis(int argc, char *argv[]) {
 
 template <class G>
   requires gpm::GPM<G, PetalPhenotype>
-void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
-                   const JacobianCLIArgs &cli_args) {
+void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent,
+                            const Parameters &params,
+                            const JacobianCLIArgs &cli_args) {
   std::size_t dev_time = params.n_dev_steps;
   if (cli_args.dev_time) {
     dev_time = *cli_args.dev_time;
@@ -198,13 +199,12 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
   std::vector<std::tuple<std::size_t, json>> samples;
 
   // Jacobian state used if sensivity Jacobian is used
-  PetalSensitivityJacobian sensitivity_jac(params.n_dev_cells,
-    std::vector<std::vector<std::vector<double>>>(phenotype.mrna_states.size(),
-      std::vector<std::vector<double>>(params.n_gene_types,
-        std::vector<double>(params.n_dev_cells, 0.0))
-      )
-    );
-
+  PetalSensitivityJacobian sensitivity_jac(
+      params.n_dev_cells,
+      std::vector<std::vector<std::vector<double>>>(
+          phenotype.mrna_states.size(),
+          std::vector<std::vector<double>>(
+              params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0))));
 
   // And develop
   phenotype.set_initial_gene_states(params, thread_pool::thread_rng);
@@ -253,8 +253,7 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
     } else {
       return cli_args.generate_agent_filename_stem("jacobian") +
              cli_args.get_sensitivity_jac_filename_suffix() +
-             cli_args.get_morphology_id_filename_suffix() +
-             ".json";
+             cli_args.get_morphology_id_filename_suffix() + ".json";
     }
   }();
   cli_args.serializer.persist_json_in_dir(develop_filename, result);
@@ -276,8 +275,9 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
   }
 }
 
-[[nodiscard]] double mrna_dt_transcr(const PetalPhenotype &phenotype, const Parameters &params,
-    std::size_t gene_i, std::size_t g_n, std::size_t tfbs_offset) {
+[[nodiscard]] double mrna_dt_transcr(const PetalPhenotype &phenotype,
+                                     const Parameters &params, std::size_t gene_i,
+                                     std::size_t g_n, std::size_t tfbs_offset) {
   const std::size_t n_tfbs = phenotype.genes_n_tfbs[gene_i];
   double transcr = 0.0;
 
@@ -288,7 +288,8 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
 
     if (tfbs_type >= params.n_gene_types) {
       // signalling gene type
-      const double corr_tfbs_type = tfbs_type + params.n_diff_gene_types - params.n_gene_types;
+      const double corr_tfbs_type =
+          tfbs_type + params.n_diff_gene_types - params.n_gene_types;
 
       double S = 0.0;
       for (const auto &nb : phenotype.morphology.interaction_list[g_n]) {
@@ -301,24 +302,26 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
       transcr += weight * math::hill(S * S, binding_affinity2);
     } else {
       const double from_protein_conc = phenotype.protein_states[tfbs_type][g_n];
-      transcr += weight * math::hill(from_protein_conc * from_protein_conc, binding_affinity2);
+      transcr += weight * math::hill(from_protein_conc * from_protein_conc,
+                                     binding_affinity2);
     }
   }
 
   return transcr;
 }
 
-[[nodiscard]] double dmrna_dt_dp(const PetalPhenotype &phenotype, const Parameters &params,
-    std::size_t gene_i, std::size_t g_n, std::size_t k, std::size_t p_n, double transcr,
-    std::size_t tfbs_offset) {
+[[nodiscard]] double dmrna_dt_dp(const PetalPhenotype &phenotype,
+                                 const Parameters &params, std::size_t gene_i,
+                                 std::size_t g_n, std::size_t k, std::size_t p_n,
+                                 double transcr, std::size_t tfbs_offset) {
   if (transcr < 0.0) {
     return 0.0;
   }
 
   const std::size_t gene_type = phenotype.gene_types[gene_i];
 
-  if (gene_type == params.constitutive_gene_type
-      && phenotype.morphology.cells[g_n].is_constitutive == 1) {
+  if (gene_type == params.constitutive_gene_type &&
+      phenotype.morphology.cells[g_n].is_constitutive == 1) {
     return 0.0;
   }
 
@@ -332,7 +335,8 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
 
     if (tfbs_type >= params.n_gene_types) {
       // signalling gene type
-      const double corr_tfbs_type = tfbs_type + params.n_diff_gene_types - params.n_gene_types;
+      const double corr_tfbs_type =
+          tfbs_type + params.n_diff_gene_types - params.n_gene_types;
 
       if (corr_tfbs_type == k) {
         const double cell_area = phenotype.morphology.cells[g_n].area;
@@ -362,7 +366,8 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
   return gene_max_expr * hill_dx(T, 1) * heaviside(transcr) * dtranscr_dp;
 }
 
-[[nodiscard]] double dmrna_dt_dg(const PetalPhenotype &phenotype, std::size_t gene_i) {
+[[nodiscard]] double dmrna_dt_dg(const PetalPhenotype &phenotype,
+                                 std::size_t gene_i) {
   return -phenotype.genes_decay_rates[gene_i];
 }
 
@@ -376,12 +381,13 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
     std::size_t tfbs_offset = 0;
 
     for (std::size_t gene_i = 0; gene_i < n_genes; gene_i++) {
-      double gene_i_transcr_n = mrna_dt_transcr(phenotype, params, gene_i, g_n, tfbs_offset);
+      double gene_i_transcr_n =
+          mrna_dt_transcr(phenotype, params, gene_i, g_n, tfbs_offset);
 
       for (std::size_t k = 0; k < params.n_gene_types; k++) {
         for (std::size_t p_n = 0; p_n < params.n_dev_cells; p_n++) {
-          double grad = dmrna_dt_dp(
-              phenotype, params, gene_i, g_n, k, p_n, gene_i_transcr_n, tfbs_offset);
+          double grad = dmrna_dt_dp(phenotype, params, gene_i, g_n, k, p_n,
+                                    gene_i_transcr_n, tfbs_offset);
 
           if (grad != 0.0) {
             jac.emplace_back(g_n, gene_i, k, p_n, grad);
@@ -397,8 +403,9 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
   return jac;
 }
 
-[[nodiscard]] PetalSparseJacobian jacobian_sensitivity(const PetalPhenotype &phenotype,
-    PetalSensitivityJacobian &sensitivity_jac, const Parameters &params) {
+[[nodiscard]] PetalSparseJacobian jacobian_sensitivity(
+    const PetalPhenotype &phenotype, PetalSensitivityJacobian &sensitivity_jac,
+    const Parameters &params) {
   const std::size_t n_genes = phenotype.mrna_states.size();
 
   PetalSparseJacobian jac;
@@ -407,13 +414,13 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent, const Parameters &p
     std::size_t tfbs_offset = 0;
 
     for (std::size_t gene_i = 0; gene_i < n_genes; gene_i++) {
-      double gene_i_transcr_n = mrna_dt_transcr(phenotype, params, gene_i, g_n, tfbs_offset);
+      double gene_i_transcr_n =
+          mrna_dt_transcr(phenotype, params, gene_i, g_n, tfbs_offset);
 
       for (std::size_t k = 0; k < params.n_gene_types; k++) {
         for (std::size_t p_n = 0; p_n < params.n_dev_cells; p_n++) {
-
-          double mrna_dp = dmrna_dt_dp(
-              phenotype, params, gene_i, g_n, k, p_n, gene_i_transcr_n, tfbs_offset);
+          double mrna_dp = dmrna_dt_dp(phenotype, params, gene_i, g_n, k, p_n,
+                                       gene_i_transcr_n, tfbs_offset);
           double mrna_dg = dmrna_dt_dg(phenotype, gene_i);
 
           double &s = sensitivity_jac[g_n][gene_i][k][p_n];

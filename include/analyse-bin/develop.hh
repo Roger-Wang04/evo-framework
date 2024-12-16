@@ -1,7 +1,8 @@
 #pragma once
 
-#include "analyse-bin/cli.hh"
 #include <unordered_set>
+
+#include "analyse-bin/cli.hh"
 
 const std::size_t DEFAULT_SAMPLE_FREQUENCY = 5;
 
@@ -25,9 +26,9 @@ class DevelopCLIArgs : public BaseCLIArgs {
   const std::string get_morphology_id_filename_suffix() const;
   const std::string get_knockout_filename_suffix() const;
   const std::string get_overexpress_filename_suffix() const;
-  friend std::ostream &operator<<(std::ostream &out,
-                                  const DevelopCLIArgs &cli_args);
-private:
+  friend std::ostream &operator<<(std::ostream &out, const DevelopCLIArgs &cli_args);
+
+ private:
   std::unordered_set<std::size_t> parse_knockout_gene_types(
       const std::string &optarg) const;
 };

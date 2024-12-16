@@ -4,10 +4,10 @@
 #include <loguru.hpp>
 
 #include "evo-bin/cli.hh"
-#include "evo/simulation.hh"
 #include "evo/gpm.hh"
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
 #include "evo/rng.hh"
+#include "evo/simulation.hh"
 
 int main(int argc, char *argv[]) {
   // Parse command-line arguments
@@ -38,8 +38,7 @@ int main(int argc, char *argv[]) {
 
       return Simulation<Genotype, Phenotype>(
           *cli_args.recover_run, cli_args.parameter_file,
-          cli_args.overwrite_parameters_json,
-          cli_args.init_population_file,
+          cli_args.overwrite_parameters_json, cli_args.init_population_file,
           *cli_args.n_threads, rng_seed);
     } else {
       // Initialise a new run
@@ -48,8 +47,7 @@ int main(int argc, char *argv[]) {
       return Simulation<Genotype, Phenotype>(
           *cli_args.output_dir, *cli_args.run_name, cli_args.parameter_file,
           cli_args.overwrite_parameters_json, cli_args.overwrite_output_dir,
-          cli_args.init_population_file,
-          *cli_args.n_threads, rng_seed);
+          cli_args.init_population_file, *cli_args.n_threads, rng_seed);
     }
   }();
 
@@ -91,8 +89,7 @@ int main(int argc, char *argv[]) {
       json best_agent_json = best_agent;
       best_agent_json["phenotype"] = best_agent.phenotype.json_verbose();
 
-      std::string best_agent_filename =
-          "best_agent_" + std::to_string(t) + ".json";
+      std::string best_agent_filename = "best_agent_" + std::to_string(t) + ".json";
       s.serializer.persist_json_in_dir(best_agent_filename, best_agent_json);
 
       s.population.update_ancestry();

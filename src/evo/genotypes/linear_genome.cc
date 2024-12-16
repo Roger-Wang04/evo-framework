@@ -36,8 +36,7 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
   std::shuffle(gene_ids_order.begin(), gene_ids_order.end(), rng);
 
   // Discrete uniform distribution used for sampling the gene type of TFBSs
-  std::uniform_int_distribution<std::size_t> gene_dist(
-      0, params.n_gene_types - 1);
+  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types - 1);
 
   // Discrete uniform distribution with mean n_avg_initial_tfbs with a = 1 gives
   // b = 2*n_avg_initial_tfbs - 1. Used for determining the random initial
@@ -79,10 +78,8 @@ void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
 
   // Whole genome duplication goes first such that the duplicated genome gets
   // mutated during this round of mutations
-  const std::vector<std::tuple<double, MutationType>> wgd_mutation{
-    std::make_tuple(params.prob_whole_genome_duplication,
-                    MutationType::WholeGenomeDuplication)
-  };
+  const std::vector<std::tuple<double, MutationType>> wgd_mutation{std::make_tuple(
+      params.prob_whole_genome_duplication, MutationType::WholeGenomeDuplication)};
 
   if (this->generate_mutation(wgd_mutation, rng)) {
     this->mutate_whole_genome_duplicate(params);
@@ -102,16 +99,13 @@ void LinearGenome::mutate(const Parameters &params, rng::RNG &rng) {
 
   // Finally, do the TFBS innovation mutation
   const std::vector<std::tuple<double, MutationType>> tfbs_innov_mutation{
-    std::make_tuple(params.prob_tfbs_innovation,
-                    MutationType::TFBSInnovation)
-  };
+      std::make_tuple(params.prob_tfbs_innovation, MutationType::TFBSInnovation)};
 
   if (!this->chromosome.empty() &&
       this->generate_mutation(tfbs_innov_mutation, rng)) {
     auto tfbs_innovated_type = this->mutate_tfbs_innovate(params, rng);
     // TFBS innovation occurred, track its gene type
-    mutation_tracker.push_back(
-        {MutationType::TFBSInnovation, tfbs_innovated_type});
+    mutation_tracker.push_back({MutationType::TFBSInnovation, tfbs_innovated_type});
   }
 
   this->tracked_mutations.push_back(mutation_tracker);
@@ -127,9 +121,8 @@ void LinearGenome::ancestry_callback() { this->tracked_mutations.clear(); }
  * @param params Parameters
  * @param rng Random number generator
  */
-[[nodiscard]] std::vector<GeneMutations>
-LinearGenome::generate_genome_mutations(const Parameters &params,
-                                        rng::RNG &rng) const {
+[[nodiscard]] std::vector<GeneMutations> LinearGenome::generate_genome_mutations(
+    const Parameters &params, rng::RNG &rng) const {
   std::vector<GeneMutations> mutations;
   mutations.reserve(this->n_genes);
 
@@ -158,16 +151,12 @@ void LinearGenome::generate_mutate_gene_and_tfbs(const Gene &gene,
                                                  rng::RNG &rng) const {
   // First generate mutations for the TFBSs of the gene
   const std::vector<std::tuple<double, MutationType>> tfbs_mutations{
-    std::make_tuple(params.prob_tfbs_weight_rev,
-                    MutationType::TFBSReverseWeight),
-    std::make_tuple(params.prob_tfbs_duplication,
-                    MutationType::TFBSDuplication),
-    std::make_tuple(params.prob_tfbs_deletion, MutationType::TFBSDeletion),
-    std::make_tuple(params.prob_tfbs_type_change,
-                    MutationType::TFBSChangeType),
-    std::make_tuple(params.prob_tfbs_binding_aff_change,
-                    MutationType::TFBSChangeBindingAffinity)
-  };
+      std::make_tuple(params.prob_tfbs_weight_rev, MutationType::TFBSReverseWeight),
+      std::make_tuple(params.prob_tfbs_duplication, MutationType::TFBSDuplication),
+      std::make_tuple(params.prob_tfbs_deletion, MutationType::TFBSDeletion),
+      std::make_tuple(params.prob_tfbs_type_change, MutationType::TFBSChangeType),
+      std::make_tuple(params.prob_tfbs_binding_aff_change,
+                      MutationType::TFBSChangeBindingAffinity)};
 
   for (std::size_t i = 0; i < gene.tfbss.size(); i++) {
     mutations.tfbs_mutations[i] = this->generate_mutation(tfbs_mutations, rng);
@@ -180,23 +169,20 @@ void LinearGenome::generate_mutate_gene_and_tfbs(const Gene &gene,
     // Only two possible mutations for dimers: association and dissociation rate
     // changes
     gene_mutations = {
-      std::make_tuple(params.prob_gene_dimer_association_change,
-                      MutationType::GeneChangeDimerAssociationRate),
-      std::make_tuple(params.prob_gene_dimer_dissociation_change,
-                      MutationType::GeneChangeDimerDissociationRate)
-    };
+        std::make_tuple(params.prob_gene_dimer_association_change,
+                        MutationType::GeneChangeDimerAssociationRate),
+        std::make_tuple(params.prob_gene_dimer_dissociation_change,
+                        MutationType::GeneChangeDimerDissociationRate)};
   } else {
     // Non-dimer genes can duplicate, delete, change their max expression, and
     // change their mRNA decay rate
     gene_mutations = {
-      std::make_tuple(params.prob_gene_duplication,
-                      MutationType::GeneDuplication),
-      std::make_tuple(params.prob_gene_max_expr_change,
-                      MutationType::GeneChangeMaxExpr),
-      std::make_tuple(params.prob_gene_decay_change,
-                      MutationType::GeneChangeDecayRate),
-      std::make_tuple(params.prob_gene_deletion, MutationType::GeneDeletion)
-    };
+        std::make_tuple(params.prob_gene_duplication, MutationType::GeneDuplication),
+        std::make_tuple(params.prob_gene_max_expr_change,
+                        MutationType::GeneChangeMaxExpr),
+        std::make_tuple(params.prob_gene_decay_change,
+                        MutationType::GeneChangeDecayRate),
+        std::make_tuple(params.prob_gene_deletion, MutationType::GeneDeletion)};
   }
 
   mutations.gene_mutation = this->generate_mutation(gene_mutations, rng);
@@ -356,8 +342,7 @@ void LinearGenome::mutate_gene_decay_rate(Gene &gene, const Parameters &params,
 #ifdef USE_DIMERS
 void LinearGenome::mutate_gene_assoc_rate(Gene &gene, const Parameters &params,
                                           rng::RNG &rng) {
-  std::normal_distribution<double> normal(0.0,
-                                          params.std_gene_dimer_assoc_dissoc);
+  std::normal_distribution<double> normal(0.0, params.std_gene_dimer_assoc_dissoc);
   double r = normal(rng);
   auto &[kon, _] = *gene.ks;
   kon += r;
@@ -371,8 +356,7 @@ void LinearGenome::mutate_gene_assoc_rate(Gene &gene, const Parameters &params,
 
 void LinearGenome::mutate_gene_dissoc_rate(Gene &gene, const Parameters &params,
                                            rng::RNG &rng) {
-  std::normal_distribution<double> normal(0.0,
-                                          params.std_gene_dimer_assoc_dissoc);
+  std::normal_distribution<double> normal(0.0, params.std_gene_dimer_assoc_dissoc);
   double r = normal(rng);
   auto &[_, koff] = *gene.ks;
   koff += r;
@@ -385,14 +369,11 @@ void LinearGenome::mutate_gene_dissoc_rate(Gene &gene, const Parameters &params,
 }
 #endif
 
-void LinearGenome::mutate_tfbs_weight_rev(TFBS &tfbs) {
-  tfbs.weight = -tfbs.weight;
-}
+void LinearGenome::mutate_tfbs_weight_rev(TFBS &tfbs) { tfbs.weight = -tfbs.weight; }
 
 void LinearGenome::mutate_tfbs_type_change(TFBS &tfbs, const Parameters &params,
                                            rng::RNG &rng) {
-  std::uniform_int_distribution<std::size_t> gene_dist(
-      0, params.n_gene_types - 1);
+  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types - 1);
   tfbs.gene_id = gene_dist(rng);
 }
 
@@ -412,8 +393,8 @@ void LinearGenome::mutate_tfbs_binding_aff_change(TFBS &tfbs,
   tfbs.binding_affinity2 = tfbs.binding_affinity * tfbs.binding_affinity;
 }
 
-void LinearGenome::mutate_tfbs_delete(
-    Gene &gene, const std::vector<std::size_t> &deleted_tfbs) {
+void LinearGenome::mutate_tfbs_delete(Gene &gene,
+                                      const std::vector<std::size_t> &deleted_tfbs) {
   for (const auto &j : deleted_tfbs) {
     // Note that we can erase while iterating because we ensure that the indices
     // are sorted in descendent order such that the indices don't change when we
@@ -425,8 +406,8 @@ void LinearGenome::mutate_tfbs_delete(
   }
 }
 
-void LinearGenome::mutate_gene_delete(
-    const std::vector<std::size_t> &deleted_genes, bool force_delete) {
+void LinearGenome::mutate_gene_delete(const std::vector<std::size_t> &deleted_genes,
+                                      bool force_delete) {
   for (const auto &i : deleted_genes) {
     const auto &gene = this->chromosome[i];
 
@@ -438,8 +419,7 @@ void LinearGenome::mutate_gene_delete(
     // If DO_NOT_KEEP_ONE_OF_EACH_GENE is not set, we need to check if the
     // gene to mutate is the only copy of that gene. If that is the case, we
     // can consider the gene deletion mutation, but otherwise not.
-    const bool allow_gene_deletion =
-        force_delete || !this->is_only_copy(gene.id);
+    const bool allow_gene_deletion = force_delete || !this->is_only_copy(gene.id);
 #endif
 
     if (!allow_gene_deletion) {
@@ -458,10 +438,9 @@ void LinearGenome::mutate_gene_delete(
 }
 
 void LinearGenome::mutate_tfbs_duplicate(const std::vector<TFBS> &duplicated_tfbs,
-                                         const Parameters &params,
-                                         rng::RNG &rng) {
-  std::uniform_int_distribution<std::size_t> gene_dist(
-      0, this->chromosome.size() - 1);
+                                         const Parameters &params, rng::RNG &rng) {
+  std::uniform_int_distribution<std::size_t> gene_dist(0,
+                                                       this->chromosome.size() - 1);
 
   for (const auto &tfbs : duplicated_tfbs) {
     auto rand_gene_idx = gene_dist(rng);
@@ -501,8 +480,7 @@ void LinearGenome::mutate_gene_duplicate(const std::vector<Gene> &duplicated_gen
 
 std::size_t LinearGenome::mutate_tfbs_innovate(const Parameters &params,
                                                rng::RNG &rng) {
-  std::uniform_int_distribution<std::size_t> gene_dist(
-      0, params.n_gene_types - 1);
+  std::uniform_int_distribution<std::size_t> gene_dist(0, params.n_gene_types - 1);
   std::uniform_int_distribution<std::size_t> genome_gene_dist(
       0, this->chromosome.size() - 1);
 
@@ -562,14 +540,14 @@ void LinearGenome::mutate_whole_genome_duplicate(
   }
 
   std::copy(chromosome_copy.begin(), chromosome_copy.end(),
-      std::back_inserter(this->chromosome));
+            std::back_inserter(this->chromosome));
 
   this->n_genes += chromosome_copy.size();
   this->n_tfbs *= 2;
   this->length = this->n_genes + this->n_tfbs;
 #else
   std::copy(chromosome_copy.begin(), chromosome_copy.end(),
-      std::back_inserter(this->chromosome));
+            std::back_inserter(this->chromosome));
 
   for (const auto &[gene_id, _] : this->gene_id_counts) {
     this->gene_id_counts[gene_id]++;
@@ -608,8 +586,7 @@ void LinearGenome::track_genome_mutations(
   }
 }
 
-[[nodiscard]] std::vector<LinearGenome::Prune> LinearGenome::get_all_prunes()
-    const {
+[[nodiscard]] std::vector<LinearGenome::Prune> LinearGenome::get_all_prunes() const {
   std::vector<Prune> prunes;
   prunes.reserve(this->n_genes + this->n_tfbs);
 
@@ -619,25 +596,21 @@ void LinearGenome::track_genome_mutations(
   // catastrophic effect on fitness.
   for (std::size_t gene_i = 0; gene_i < this->chromosome.size(); gene_i++) {
     // So, first push the gene prunes
-    prunes.push_back(
-      GenePrune{
+    prunes.push_back(GenePrune{
         .gene_idx = gene_i,
         .gene = this->chromosome[gene_i],
-      }
-    );
+    });
   }
 
   for (std::size_t gene_i = 0; gene_i < this->chromosome.size(); gene_i++) {
     // Then add the TFBS prunes at the end
     for (std::size_t tfbs_i = 0; tfbs_i < this->chromosome[gene_i].tfbss.size();
          tfbs_i++) {
-      prunes.push_back(
-        TFBSPrune{
+      prunes.push_back(TFBSPrune{
           .gene_idx = gene_i,
           .tfbs_idx = tfbs_i,
           .tfbs = this->chromosome[gene_i].tfbss[tfbs_i],
-        }
-      );
+      });
     }
   }
 
@@ -669,8 +642,7 @@ void LinearGenome::undo_prune(const Prune &prune) {
     Gene &gene = this->chromosome[tfbs_prune->gene_idx];
 
     // Put TFBS back in its place
-    gene.tfbss.insert(gene.tfbss.begin() + tfbs_prune->tfbs_idx,
-                      tfbs_prune->tfbs);
+    gene.tfbss.insert(gene.tfbss.begin() + tfbs_prune->tfbs_idx, tfbs_prune->tfbs);
 
     this->n_tfbs++;
     this->length++;

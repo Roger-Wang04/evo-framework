@@ -28,8 +28,7 @@ Morphology::Morphology(const json &cells_json, std::size_t id,
   this->init_interaction_list();
 
   // Initialise cell interaction matrices (diffusion and signalling)
-  this->init_diffusion_laplacians(n_diffusion_laplacians, diffusion_coeffs,
-                                  params);
+  this->init_diffusion_laplacians(n_diffusion_laplacians, diffusion_coeffs, params);
 
   this->determine_cell_circumferences();
 }
@@ -43,25 +42,23 @@ void Morphology::init_interaction_list() {
     interactions.reserve(cell.neighbour_ids.size());
 
     std::transform(
-      cell.neighbour_ids.cbegin(), cell.neighbour_ids.cend(),
-      cell.neighbour_interactions.cbegin(), std::back_inserter(interactions),
-      [](const std::size_t cell_id, const double interaction_strength) {
-        return CellInteraction{.cell_id = cell_id,
-                               .interaction_strength = interaction_strength};
-      }
-    );
+        cell.neighbour_ids.cbegin(), cell.neighbour_ids.cend(),
+        cell.neighbour_interactions.cbegin(), std::back_inserter(interactions),
+        [](const std::size_t cell_id, const double interaction_strength) {
+          return CellInteraction{.cell_id = cell_id,
+                                 .interaction_strength = interaction_strength};
+        });
 
     this->interaction_list.push_back(interactions);
   }
 }
 
 void Morphology::init_diffusion_laplacians(
-    std::size_t n_diffusion_laplacians,
-    const std::vector<double> &diffusion_coeffs, const Parameters &params) {
+    std::size_t n_diffusion_laplacians, const std::vector<double> &diffusion_coeffs,
+    const Parameters &params) {
   if (diffusion_coeffs.size() != n_diffusion_laplacians) {
     LOG_S(ERROR) << "Mismatch between number of diffusion coeffs requested ("
-                 << n_diffusion_laplacians
-                 << ") and number of coeffs provided ("
+                 << n_diffusion_laplacians << ") and number of coeffs provided ("
                  << diffusion_coeffs.size() << ")";
     exit(1);
   }
@@ -88,8 +85,8 @@ void Morphology::init_diffusion_laplacians(
   this->set_diffusion_coeffs(diffusion_coeffs, params);
 }
 
-void Morphology::set_diffusion_coeffs(
-    const std::vector<double> &diffusion_coeffs, const Parameters &params) {
+void Morphology::set_diffusion_coeffs(const std::vector<double> &diffusion_coeffs,
+                                      const Parameters &params) {
   for (std::size_t i = 0; i < this->diffusion_laplacians.size(); i++) {
     auto &laplacian = this->diffusion_laplacians[i];
     const double &diff_coeff = diffusion_coeffs[i];

@@ -1,9 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <loguru.hpp>
 #include <thirdparty/json.hpp>
 #include <unordered_set>
-#include <loguru.hpp>
 
 using json = nlohmann::json;
 
@@ -24,8 +24,7 @@ struct Parameters {
   double KM_pigment;
   double KHp4;
   double init_substrate_conc;
-  std::vector<std::tuple<std::size_t, std::size_t, std::size_t>>
-      dimer_reactions;
+  std::vector<std::tuple<std::size_t, std::size_t, std::size_t>> dimer_reactions;
   std::unordered_set<std::size_t> dimer_gene_ids;
   std::size_t constitutive_gene_type;
   double constitutive_gene_conc;
@@ -112,20 +111,21 @@ inline Parameters::Parameters() {
   // NOTE: dimer reactions will only be enabled if USE_DIMERS is definied
   // (see top of this file, or pass as compilation flag)
   this->dimer_reactions = {
-    {9, 10, 7}  // Heterodimer reaction: 9 + 10 <-> 7
+      {9, 10, 7}  // Heterodimer reaction: 9 + 10 <-> 7
   };
   // Automatically track what gene ids are dimers
   for (const auto &[_a, _b, dimer_gene] : this->dimer_reactions) {
     this->dimer_gene_ids.insert(dimer_gene);
   }
-  this->constitutive_gene_type = 0; // 0 is the morphogen gene
+  this->constitutive_gene_type = 0;  // 0 is the morphogen gene
   this->constitutive_gene_conc = 600.0;
   this->use_housekeeping_gene = false;
   this->housekeeping_gene_type = 11;
   this->housekeeping_gene_initial_conc = 200.0;
 
   this->n_morphologies = 1000;
-  this->morphology_database = "./databases/petal_database_320_voronoi_n1000_gradient";
+  this->morphology_database =
+      "./databases/petal_database_320_voronoi_n1000_gradient";
 
   // Petal morphology params
   this->c_x = 40;
@@ -183,83 +183,40 @@ inline Parameters::Parameters() {
 // Serialization setup --- each field in Parameters should be present here as
 // well
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
-  Parameters,
+    Parameters,
 
-  pop_size,
-  n_generations,
-  freq_save_data,
+    pop_size, n_generations, freq_save_data,
 
-  n_morphologies,
-  morphology_database,
+    n_morphologies, morphology_database,
 
-  c_x,
-  c_y,
-  c_r,
-  e_x,
-  e_y,
-  e_r,
+    c_x, c_y, c_r, e_x, e_y, e_r,
 
-  n_dev_steps,
-  fitness_n_dev_steps,
-  fitness_fixed_bullseye,
-  n_dev_cells,
-  diffusion_coeff,
-  protein_decay,
-  k_pigment,
-  KM_pigment,
-  KHp4,
-  init_substrate_conc,
-  dimer_reactions,
-  dimer_gene_ids,
-  constitutive_gene_type,
-  constitutive_gene_conc,
-  use_housekeeping_gene,
-  housekeeping_gene_type,
-  housekeeping_gene_initial_conc,
+    n_dev_steps, fitness_n_dev_steps, fitness_fixed_bullseye, n_dev_cells,
+    diffusion_coeff, protein_decay, k_pigment, KM_pigment, KHp4, init_substrate_conc,
+    dimer_reactions, dimer_gene_ids, constitutive_gene_type, constitutive_gene_conc,
+    use_housekeeping_gene, housekeeping_gene_type, housekeeping_gene_initial_conc,
 
-  dt,
+    dt,
 
-  n_gene_types,
-  n_diff_gene_types,
-  n_signal_gene_types,
-  n_avg_initial_tfbs,
-  init_max_expr,
-  init_decay_rate,
-  init_dimer_assoc_rate,
-  init_dimer_dissoc_rate,
-  init_binding_affinity,
+    n_gene_types, n_diff_gene_types, n_signal_gene_types, n_avg_initial_tfbs,
+    init_max_expr, init_decay_rate, init_dimer_assoc_rate, init_dimer_dissoc_rate,
+    init_binding_affinity,
 
-  max_gene_max_expr,
-  min_gene_max_expr,
-  max_gene_decay,
-  min_gene_decay,
-  max_gene_dimer_assoc_dissoc,
-  min_gene_dimer_assoc_dissoc,
-  max_tfbs_binding_aff,
-  min_tfbs_binding_aff,
+    max_gene_max_expr, min_gene_max_expr, max_gene_decay, min_gene_decay,
+    max_gene_dimer_assoc_dissoc, min_gene_dimer_assoc_dissoc, max_tfbs_binding_aff,
+    min_tfbs_binding_aff,
 
-  prob_gene_duplication,
-  prob_gene_deletion,
-  prob_gene_max_expr_change,
-  prob_gene_decay_change,
-  prob_gene_dimer_association_change,
-  prob_gene_dimer_dissociation_change,
-  prob_whole_genome_duplication,
-  prob_tfbs_weight_rev,
-  prob_tfbs_duplication,
-  prob_tfbs_deletion,
-  prob_tfbs_type_change,
-  prob_tfbs_binding_aff_change,
-  prob_tfbs_innovation,
+    prob_gene_duplication, prob_gene_deletion, prob_gene_max_expr_change,
+    prob_gene_decay_change, prob_gene_dimer_association_change,
+    prob_gene_dimer_dissociation_change, prob_whole_genome_duplication,
+    prob_tfbs_weight_rev, prob_tfbs_duplication, prob_tfbs_deletion,
+    prob_tfbs_type_change, prob_tfbs_binding_aff_change, prob_tfbs_innovation,
 
-  std_gene_max_expr,
-  std_gene_decay,
-  std_gene_dimer_assoc_dissoc,
-  std_tfbs_binding_aff
-)
+    std_gene_max_expr, std_gene_decay, std_gene_dimer_assoc_dissoc,
+    std_tfbs_binding_aff)
 
 inline Parameters json_patch_parameters(const Parameters &params,
-    const json &patch) {
+                                        const json &patch) {
   json current_params_json = params;
 
   LOG_S(INFO) << "Applying JSON merge patch to parameters: " << patch;
