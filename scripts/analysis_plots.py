@@ -784,15 +784,19 @@ def get_75_fitness_gen(run_path: Path, freq_save_data: int, n_gens: int):
 
     return first_gen
 
-def make_plots(run_path: Path, analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads: int = 12):
+def make_plots(run_path: Path, generation: int = None,
+               analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads: int = 12):
     run_name = run_path.stem
     run_output_path = PROJECT_ROOT / "analysis_output" / run_name
     figures_path = run_output_path / "figures"
     figures_path.mkdir(parents=True, exist_ok=True)
 
-    print(f"--- {run_name} ---")
+    # Find last generation if specific generation is not specified
+    gen = generation if generation is not None else get_last_generation(run_path)
 
-    gen = get_last_generation(run_path)
+    print(f"--- {run_name} ---")
+    print(f"Analysing generation {gen}")
+
     run_params = load_run_params(run_path)
     best_agent = load_best_agent_at_gen(run_path, gen)
     database_path = PROJECT_ROOT / run_params["morphology_database"]
@@ -1074,6 +1078,8 @@ if __name__ == "__main__":
     parser.add_argument("run_paths", nargs="+")
     parser.add_argument("-t", "--n-threads", type=int, default=8,
                         help="number of threads passed to analyse")
+    parser.add_argument("-g", "--generation", type=int,
+                        help="generation to analyse")
     parser.add_argument("-p", "--n-parallel", type=int, default=4,
                         help="number of analyses to run in parallel")
     parser.add_argument("--phenotype-1d", action="store_true")
@@ -1087,5 +1093,6 @@ if __name__ == "__main__":
 
     with Pool(args.n_parallel) as pool:
         pool.map(
-            partial(make_plots, analyse_bin=args.analyse_bin, threads=args.n_threads),
+            partial(make_plots, generation=args.generation,
+                    analyse_bin=args.analyse_bin, threads=args.n_threads),
             run_paths)
