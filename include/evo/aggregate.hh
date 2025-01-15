@@ -33,9 +33,9 @@ struct Aggregate {
 
 template <arithmetic T>
 Aggregate<T>::Aggregate(const std::vector<T> &data) {
-  this->count = data.size();
-  this->min = std::numeric_limits<T>::max();
-  this->max = std::numeric_limits<T>::min();
+  count = data.size();
+  min = std::numeric_limits<T>::max();
+  max = std::numeric_limits<T>::min();
 
   T sum(0);
   T sum2(0);
@@ -46,16 +46,16 @@ Aggregate<T>::Aggregate(const std::vector<T> &data) {
     sum += d;
     sum2 += d * d;
 
-    if (d > this->max) {
-      this->max = d;
-      this->max_idx = i;
+    if (d > max) {
+      max = d;
+      max_idx = i;
     }
 
-    if (d < this->min) {
-      this->min = d;
+    if (d < min) {
+      min = d;
     }
   }
 
-  this->mean = sum / (double)this->count;
-  this->stddev = std::sqrt(sum2 / (double)this->count - this->mean * this->mean);
+  mean = sum / (double)count;
+  stddev = std::sqrt(sum2 / (double)count - mean * mean);
 }

@@ -40,43 +40,43 @@ CLIArgs::CLIArgs(int argc, char *argv[]) {
 
     switch (opt) {
       case 'p':  // -p or --parameter-file
-        this->parameter_file = optarg;
+        parameter_file = optarg;
         break;
 
       case 'P':  // -P or --overwrite-parameters
-        this->overwrite_parameters_json = json::parse(std::string(optarg));
+        overwrite_parameters_json = json::parse(std::string(optarg));
         break;
 
       case 'o':  // -o or --output-dir
-        this->output_dir = optarg;
+        output_dir = optarg;
         break;
 
       case 'C':  // -C or --overwrite-output-dir
-        this->overwrite_output_dir = true;
+        overwrite_output_dir = true;
         break;
 
       case 'n':  // -n or --run-name
-        this->run_name = optarg;
+        run_name = optarg;
         break;
 
       case 'R':  // -R or --recover-run
-        this->recover_run = optarg;
+        recover_run = optarg;
         break;
 
       case 't':  // -t or --n-threads
-        this->n_threads = parse_optional_integral<std::size_t>(optarg);
+        n_threads = parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 's':  // -s or --seed
-        this->seed = parse_optional_integral<uint64_t>(optarg);
+        seed = parse_optional_integral<uint64_t>(optarg);
         break;
 
       case 'I':  // -I or --init-population-file
-        this->init_population_file = optarg;
+        init_population_file = optarg;
         break;
 
       case 'g':  // -g or --n-generations
-        this->n_generations = parse_optional_integral<uint64_t>(optarg);
+        n_generations = parse_optional_integral<uint64_t>(optarg);
         break;
 
       case 'h':  // -h or --help
@@ -89,27 +89,27 @@ CLIArgs::CLIArgs(int argc, char *argv[]) {
 }
 
 void CLIArgs::set_defaults() {
-  if (!this->n_threads) {
-    this->n_threads = DEFAULT_N_THREADS;
+  if (!n_threads) {
+    n_threads = DEFAULT_N_THREADS;
   }
 
-  if (!this->output_dir) {
-    this->output_dir = DEFAULT_OUTPUT_DIR;
+  if (!output_dir) {
+    output_dir = DEFAULT_OUTPUT_DIR;
   }
 
-  if (!this->run_name) {
-    this->run_name = this->generate_unique_run_name();
+  if (!run_name) {
+    run_name = generate_unique_run_name();
   }
 }
 
 [[nodiscard]] std::string CLIArgs::generate_unique_run_name() {
   std::size_t run_idx = 0;
-  fs::path output_dir(*this->output_dir);
+  fs::path output_path(*output_dir);
 
   while (true) {
     std::string run_name = "run_" + std::to_string(run_idx);
 
-    fs::path run_path = output_dir / fs::path(run_name);
+    fs::path run_path = output_path / fs::path(run_name);
 
     if (!fs::exists(run_path)) {
       return run_name;

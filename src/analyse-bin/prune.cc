@@ -43,22 +43,22 @@ PruneCLIArgs::PruneCLIArgs(int argc, char *argv[]) {
       break;
     }
 
-    if (this->parse_base_opt(opt, optarg)) {
+    if (parse_base_opt(opt, optarg)) {
       // flag was parsed by base, continue to next opt
       continue;
     }
 
     switch (opt) {
       case 'f':  // -f or --fitness-frac
-        this->fitness_frac = *parse_optional_integral<double>(optarg);
+        fitness_frac = *parse_optional_integral<double>(optarg);
         break;
 
       case 'r':  // -r or --rand-prune
-        this->rand_prune = true;
+        rand_prune = true;
         break;
 
       case 'N':  // -N or --n-morphologies
-        this->n_sample_morphologies = parse_optional_integral<std::size_t>(optarg);
+        n_sample_morphologies = parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'h':  // -h or --help

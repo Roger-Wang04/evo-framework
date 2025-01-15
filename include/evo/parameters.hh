@@ -93,91 +93,90 @@ struct Parameters {
 
 inline Parameters::Parameters() {
   // Evolutionary parameters
-  this->pop_size = 1000;
-  this->n_generations = 30000;
-  this->freq_save_data = 100;
+  pop_size = 1000;
+  n_generations = 30000;
+  freq_save_data = 100;
 
   // Development parameters
-  this->n_dev_steps = 700;
-  this->fitness_n_dev_steps = 200;
-  this->fitness_fixed_bullseye = false;
-  this->n_dev_cells = 320;
-  this->diffusion_coeff = 5.0;
-  this->protein_decay = 0.2;
-  this->k_pigment = 50.0;
-  this->KM_pigment = 200.0;
-  this->KHp4 = std::pow(200.0, 4);  // 200^4
-  this->init_substrate_conc = 400.0;
+  n_dev_steps = 700;
+  fitness_n_dev_steps = 200;
+  fitness_fixed_bullseye = false;
+  n_dev_cells = 320;
+  diffusion_coeff = 5.0;
+  protein_decay = 0.2;
+  k_pigment = 50.0;
+  KM_pigment = 200.0;
+  KHp4 = std::pow(200.0, 4);  // 200^4
+  init_substrate_conc = 400.0;
   // NOTE: dimer reactions will only be enabled if USE_DIMERS is definied
   // (see top of this file, or pass as compilation flag)
-  this->dimer_reactions = {
+  dimer_reactions = {
       {9, 10, 7}  // Heterodimer reaction: 9 + 10 <-> 7
   };
   // Automatically track what gene ids are dimers
-  for (const auto &[_a, _b, dimer_gene] : this->dimer_reactions) {
-    this->dimer_gene_ids.insert(dimer_gene);
+  for (const auto &[_a, _b, dimer_gene] : dimer_reactions) {
+    dimer_gene_ids.insert(dimer_gene);
   }
-  this->constitutive_gene_type = 0;  // 0 is the morphogen gene
-  this->constitutive_gene_conc = 600.0;
-  this->use_housekeeping_gene = false;
-  this->housekeeping_gene_type = 11;
-  this->housekeeping_gene_initial_conc = 200.0;
+  constitutive_gene_type = 0;  // 0 is the morphogen gene
+  constitutive_gene_conc = 600.0;
+  use_housekeeping_gene = false;
+  housekeeping_gene_type = 11;
+  housekeeping_gene_initial_conc = 200.0;
 
-  this->n_morphologies = 1000;
-  this->morphology_database =
-      "./databases/petal_database_320_voronoi_n1000_gradient";
+  n_morphologies = 1000;
+  morphology_database = "./databases/petal_database_320_voronoi_n1000_gradient";
 
   // Petal morphology params
-  this->c_x = 40;
-  this->c_y = 40;
-  this->c_r = 40;
-  this->e_x = 40;
-  this->e_y = 0;
-  this->e_r = 33;
+  c_x = 40;
+  c_y = 40;
+  c_r = 40;
+  e_x = 40;
+  e_y = 0;
+  e_r = 33;
 
   // Integration
-  this->dt = 0.2;
+  dt = 0.2;
 
-  this->n_gene_types = 12;
-  this->n_diff_gene_types = 3;
-  this->n_signal_gene_types = 3;
-  this->n_avg_initial_tfbs = 2;
-  this->init_max_expr = 25.0;
-  this->init_decay_rate = 0.2;
-  this->init_dimer_assoc_rate = 0.005;
-  this->init_dimer_dissoc_rate = 0.001;
-  this->init_binding_affinity = 40.0;
+  n_gene_types = 12;
+  n_diff_gene_types = 3;
+  n_signal_gene_types = 3;
+  n_avg_initial_tfbs = 2;
+  init_max_expr = 25.0;
+  init_decay_rate = 0.2;
+  init_dimer_assoc_rate = 0.005;
+  init_dimer_dissoc_rate = 0.001;
+  init_binding_affinity = 40.0;
 
   // Min/max values
-  this->max_gene_max_expr = 80.0;
-  this->min_gene_max_expr = 5.0;
-  this->max_gene_decay = 0.9;
-  this->min_gene_decay = 0.05;
-  this->max_gene_dimer_assoc_dissoc = 0.1;
-  this->min_gene_dimer_assoc_dissoc = 0.00001;
-  this->max_tfbs_binding_aff = 100.0;
-  this->min_tfbs_binding_aff = 5.0;
+  max_gene_max_expr = 80.0;
+  min_gene_max_expr = 5.0;
+  max_gene_decay = 0.9;
+  min_gene_decay = 0.05;
+  max_gene_dimer_assoc_dissoc = 0.1;
+  min_gene_dimer_assoc_dissoc = 0.00001;
+  max_tfbs_binding_aff = 100.0;
+  min_tfbs_binding_aff = 5.0;
 
   // Linear genome mutation parameters
-  this->prob_gene_duplication = 0.004;
-  this->prob_gene_deletion = 0.006;
-  this->prob_gene_max_expr_change = 0.001;
-  this->prob_gene_decay_change = 0.001;
-  this->prob_gene_dimer_association_change = 0.001;
-  this->prob_gene_dimer_dissociation_change = 0.001;
-  this->prob_whole_genome_duplication = 0.0;  // 0.0001
-  this->prob_tfbs_weight_rev = 0.0004;
-  this->prob_tfbs_duplication = 0.0011;  // 0.0005
-  this->prob_tfbs_deletion = 0.0015;
-  this->prob_tfbs_type_change = 0.0004;
-  this->prob_tfbs_binding_aff_change = 0.004;
-  this->prob_tfbs_innovation = 0.0004 * 80.0;
+  prob_gene_duplication = 0.004;
+  prob_gene_deletion = 0.006;
+  prob_gene_max_expr_change = 0.001;
+  prob_gene_decay_change = 0.001;
+  prob_gene_dimer_association_change = 0.001;
+  prob_gene_dimer_dissociation_change = 0.001;
+  prob_whole_genome_duplication = 0.0;  // 0.0001
+  prob_tfbs_weight_rev = 0.0004;
+  prob_tfbs_duplication = 0.0011;  // 0.0005
+  prob_tfbs_deletion = 0.0015;
+  prob_tfbs_type_change = 0.0004;
+  prob_tfbs_binding_aff_change = 0.004;
+  prob_tfbs_innovation = 0.0004 * 80.0;
 
   // Mutation std
-  this->std_gene_max_expr = 5.0;
-  this->std_gene_decay = 0.01;
-  this->std_gene_dimer_assoc_dissoc = 0.002;
-  this->std_tfbs_binding_aff = 10.0;
+  std_gene_max_expr = 5.0;
+  std_gene_decay = 0.01;
+  std_gene_dimer_assoc_dissoc = 0.002;
+  std_tfbs_binding_aff = 10.0;
 }
 
 // Serialization setup --- each field in Parameters should be present here as

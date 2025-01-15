@@ -9,8 +9,8 @@ template <class G, class P>
 Population<G, P>::Population(const Parameters &params, std::size_t n_threads,
                              std::size_t seed)
     : generation(0), largest_id(params.pop_size) {
-  this->agents.reserve(params.pop_size);
-  this->new_agents.reserve(params.pop_size);
+  agents.reserve(params.pop_size);
+  new_agents.reserve(params.pop_size);
 
   thread_pool::init_thread_pool_and_rngs(n_threads, seed, params);
 }
@@ -19,7 +19,7 @@ template <class G, class P>
   requires gpm::GPM<G, P>
 void Population<G, P>::init_random_population(const Parameters &params) {
   for (std::size_t i = 0; i < params.pop_size; i++) {
-    this->agents.emplace_back(i, params, thread_pool::thread_rng);
+    agents.emplace_back(i, params, thread_pool::thread_rng);
   }
 }
 
@@ -29,7 +29,7 @@ Aggregate<double> Population<G, P>::evaluate_agents_parallel(
     const Parameters &params) {
   BS::multi_future<double> futures = thread_pool::pool.submit_sequence(
       std::size_t{0}, params.pop_size, [&](const std::size_t i) {
-        Agent<G, P> &agent = this->agents[i];
+        Agent<G, P> &agent = agents[i];
 
         agent.phenotype = P(agent.genotype, params, thread_pool::thread_rng);
         agent.phenotype.determine_fitness(params, thread_pool::thread_rng);
@@ -50,13 +50,12 @@ template <class G, class P>
   requires gpm::GPM<G, P>
 void Population<G, P>::selection(const Parameters &params) {
   std::vector<double> agent_fitnesses;
-  agent_fitnesses.reserve(this->agents.size());
+  agent_fitnesses.reserve(agents.size());
 
-  std::transform(this->agents.cbegin(), this->agents.cend(),
-                 std::back_inserter(agent_fitnesses),
+  std::transform(agents.cbegin(), agents.cend(), std::back_inserter(agent_fitnesses),
                  [](const auto &agent) { return agent.phenotype.fitness; });
 
-  this->roulette_wheel_selection(params, agent_fitnesses);
+  roulette_wheel_selection(params, agent_fitnesses);
 }
 
 template <class G, class P>
@@ -71,13 +70,13 @@ void Population<G, P>::roulette_wheel_selection(
     const double r = rng::uniform(thread_pool::thread_rng) * sum_fitness;
     double cumulative_fit = 0.0;
 
-    for (std::size_t agent_i = 0; agent_i < this->agents.size(); agent_i++) {
-      const auto &agent = this->agents[agent_i];
+    for (std::size_t agent_i = 0; agent_i < agents.size(); agent_i++) {
+      const auto &agent = agents[agent_i];
       cumulative_fit += agent_fitnesses[agent_i];
 
       if (cumulative_fit >= r) {
-        this->new_agents.emplace_back(this->largest_id, agent);
-        this->largest_id += 1;
+        new_agents.emplace_back(largest_id, agent);
+        largest_id += 1;
 
         break;
       }
@@ -105,7 +104,7 @@ void Population<G, P>::linear_rank_selection(
   std::unordered_map<std::int64_t, std::size_t> agent_id_rank_map;
   for (std::size_t i = 0; i < n; i++) {
     const std::size_t agent_idx = idx[i];
-    const auto &agent = this->agents[agent_idx];
+    const auto &agent = agents[agent_idx];
     const std::size_t agent_rank = i;
 
     agent_id_rank_map[agent.id] = agent_rank;
@@ -123,14 +122,14 @@ void Population<G, P>::linear_rank_selection(
     const double r = rng::uniform(thread_pool::thread_rng);
     double cum_prob = 0.0;
 
-    for (const auto &agent : this->agents) {
+    for (const auto &agent : agents) {
       const std::size_t agent_rank_idx = agent_id_rank_map[agent.id];
       const double agent_prob = rank_probabilities[agent_rank_idx];
       cum_prob += agent_prob;
 
       if (r < cum_prob) {
-        this->new_agents.emplace_back(this->largest_id, agent);
-        this->largest_id += 1;
+        new_agents.emplace_back(largest_id, agent);
+        largest_id += 1;
 
         break;
       }
@@ -141,7 +140,7 @@ void Population<G, P>::linear_rank_selection(
 template <class G, class P>
   requires gpm::GPM<G, P>
 void Population<G, P>::mutate(const Parameters &params) {
-  for (Agent<G, P> &new_agent : this->new_agents) {
+  for (Agent<G, P> &new_agent : new_agents) {
     thread_pool::pool.detach_task([&new_agent, &params] {
       new_agent.genotype.mutate(params, thread_pool::thread_rng);
     });
@@ -154,15 +153,15 @@ template <class G, class P>
   requires gpm::GPM<G, P>
 void Population<G, P>::next_generation() {
   // Move mutated population into new population
-  this->agents = std::move(this->new_agents);
-  this->new_agents.reserve(this->agents.size());
-  this->generation += 1;
+  agents = std::move(new_agents);
+  new_agents.reserve(agents.size());
+  generation += 1;
 }
 
 template <class G, class P>
   requires gpm::GPM<G, P>
 void Population<G, P>::update_ancestry() {
-  for (auto &agent : this->agents) {
+  for (auto &agent : agents) {
     agent.ancestor = agent.id;
     agent.genotype.ancestry_callback();
   }

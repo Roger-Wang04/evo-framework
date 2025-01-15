@@ -6,7 +6,7 @@
 void Serializer::persist_cbor_in_dir(const fs::path &file, const json &data) const {
   std::vector<std::uint8_t> v_cbor = json::to_cbor(data);
 
-  fs::path path(this->output_dir / file);
+  fs::path path(output_dir / file);
 
   std::ofstream out_file(path, std::ios::out | std::ios::binary);
   if (!out_file.is_open()) {
@@ -32,7 +32,7 @@ void Serializer::persist_cbor_in_dir(const fs::path &file, const json &data) con
 
 void Serializer::persist_json_in_dir(const fs::path &file, const json &data,
                                      bool pretty) const {
-  this->persist_json(this->output_dir / file, data, pretty);
+  persist_json(output_dir / file, data, pretty);
 }
 
 void Serializer::persist_json(const fs::path &path, const json &data,
@@ -73,7 +73,7 @@ void Serializer::persist_csv_in_dir(
     flags |= std::fstream::trunc;
   }
 
-  fs::path path(this->output_dir / file);
+  fs::path path(output_dir / file);
 
   std::ofstream out_file(path, flags);
   if (!out_file.is_open()) {

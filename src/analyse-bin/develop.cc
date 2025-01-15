@@ -54,54 +54,54 @@ DevelopCLIArgs::DevelopCLIArgs(int argc, char *argv[]) {
       break;
     }
 
-    if (this->parse_base_opt(opt, optarg)) {
+    if (parse_base_opt(opt, optarg)) {
       // flag was parsed by base, continue to next opt
       continue;
     }
 
     switch (opt) {
       case 'T':  // -T or --dev-time
-        this->dev_time = parse_optional_integral<std::size_t>(optarg);
+        dev_time = parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'f':  // -f or --output-file
-        this->output_file = optarg;
+        output_file = optarg;
         break;
 
       case 'F':  // -F or --sample-frequency
-        this->sample_frequency = *parse_optional_integral<std::size_t>(optarg);
+        sample_frequency = *parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'K':  // -K or --knockout-genes
-        this->knockout_gene_types = this->parse_knockout_gene_types(optarg);
+        knockout_gene_types = parse_knockout_gene_types(optarg);
         break;
 
       case 'k':  // -k or --knockout-gene-idxs
-        this->knockout_gene_idxs = this->parse_knockout_gene_types(optarg);
+        knockout_gene_idxs = parse_knockout_gene_types(optarg);
         break;
 
       case 'O':  // -O or --overexpress-gene
-        this->overexpress_gene_type = parse_optional_integral<std::size_t>(optarg);
+        overexpress_gene_type = parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'c':  // -c or --overexpress-gene-conc
-        this->overexpress_gene_conc = parse_optional_integral<double>(optarg);
+        overexpress_gene_conc = parse_optional_integral<double>(optarg);
         break;
 
       case 'm':  // -m or --morphology-id
-        this->morphology_id = parse_optional_integral<std::size_t>(optarg);
+        morphology_id = parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'r':  // -r or --save-mrna
-        this->save_mrna_states = true;
+        save_mrna_states = true;
         break;
 
       case 'M':  // -M or --all-morphologies
-        this->all_morphologies = true;
+        all_morphologies = true;
         break;
 
       case 'S':  // -S or --protein-states
-        this->all_morphologies_protein_states = true;
+        all_morphologies_protein_states = true;
         break;
 
       case 'h':  // -h or --help
@@ -158,10 +158,10 @@ std::unordered_set<std::size_t> DevelopCLIArgs::parse_knockout_gene_types(
 const std::string DevelopCLIArgs::get_morphology_id_filename_suffix() const {
   std::stringstream suffix;
 
-  if (const auto morphology_id = this->morphology_id) {
+  if (const auto id = morphology_id) {
     suffix << "_morphid";
 
-    suffix << "" + std::to_string(*morphology_id);
+    suffix << "" + std::to_string(*id);
   }
 
   return suffix.str();
@@ -170,7 +170,7 @@ const std::string DevelopCLIArgs::get_morphology_id_filename_suffix() const {
 const std::string DevelopCLIArgs::get_knockout_filename_suffix() const {
   std::stringstream suffix;
 
-  if (const auto ko_gene_types = this->knockout_gene_types) {
+  if (const auto ko_gene_types = knockout_gene_types) {
     // Sort the gene types list
     std::vector<std::size_t> ordered(ko_gene_types->begin(), ko_gene_types->end());
     std::sort(ordered.begin(), ordered.end(), std::less<>());
@@ -182,7 +182,7 @@ const std::string DevelopCLIArgs::get_knockout_filename_suffix() const {
     }
   }
 
-  if (const auto ko_gene_idxs = this->knockout_gene_idxs) {
+  if (const auto ko_gene_idxs = knockout_gene_idxs) {
     // Sort the gene types list
     std::vector<std::size_t> ordered(ko_gene_idxs->begin(), ko_gene_idxs->end());
     std::sort(ordered.begin(), ordered.end(), std::less<>());
@@ -198,11 +198,10 @@ const std::string DevelopCLIArgs::get_knockout_filename_suffix() const {
 }
 
 const std::string DevelopCLIArgs::get_overexpress_filename_suffix() const {
-  if (auto overexpress_gene_type = this->overexpress_gene_type) {
+  if (auto gene_type = overexpress_gene_type) {
     std::stringstream suffix;
 
-    suffix << "_oe" << "_" << *overexpress_gene_type << "_"
-           << *this->overexpress_gene_conc;
+    suffix << "_oe" << "_" << *gene_type << "_" << *overexpress_gene_conc;
 
     return suffix.str();
   } else {

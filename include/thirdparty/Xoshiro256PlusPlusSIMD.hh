@@ -75,9 +75,8 @@ static inline T rotl(const T x, int k) {
 static std::array<Xoshiro256PlusPlus::result_type, 4> long_jump(
     const Xoshiro256PlusPlus::serial_state_type &initial_state) {
   static const Xoshiro256PlusPlus::result_type LONG_JUMP[] = {
-      0x76e15d3efefdcbbf, 0xc5004e441c522fb3,
-      0x77710069854ee241, 0x39109bb02acbe635
-  };
+      0x76e15d3efefdcbbf, 0xc5004e441c522fb3, 0x77710069854ee241,
+      0x39109bb02acbe635};
 
   std::array<Xoshiro256PlusPlus::result_type, 4> local_state(initial_state);
   std::array<Xoshiro256PlusPlus::result_type, 4> temp({0, 0, 0, 0});
@@ -98,8 +97,7 @@ static std::array<Xoshiro256PlusPlus::result_type, 4> long_jump(
   return temp;
 }
 
-inline Xoshiro256PlusPlus::Xoshiro256PlusPlus(
-    const std::uint64_t seed) noexcept {
+inline Xoshiro256PlusPlus::Xoshiro256PlusPlus(const std::uint64_t seed) noexcept {
   SplitMix64 split_mix(seed);
 
   for (std::size_t i = 0; i < serial_state_.size(); ++i) {
@@ -109,16 +107,13 @@ inline Xoshiro256PlusPlus::Xoshiro256PlusPlus(
   init_jumped_simd_state();
 }
 
-inline Xoshiro256PlusPlus::result_type
-Xoshiro256PlusPlus::operator()() noexcept {
+inline Xoshiro256PlusPlus::result_type Xoshiro256PlusPlus::operator()() noexcept {
   return next_internal_serial(serial_state_);
 }
 
 inline void Xoshiro256PlusPlus::long_jump() noexcept {
-  const serial_state_type last_jump_offset = {
-      simd_state_[3][0], simd_state_[3][1],
-      simd_state_[3][2], simd_state_[3][3]
-  };
+  const serial_state_type last_jump_offset = {simd_state_[3][0], simd_state_[3][1],
+                                              simd_state_[3][2], simd_state_[3][3]};
 
   // First jump serial state ahead from the latest jump point
   serial_state_ = ::Xoshiro256PlusPlusSIMD::long_jump(last_jump_offset);
@@ -131,17 +126,13 @@ inline void Xoshiro256PlusPlus::init_jumped_simd_state() noexcept {
   std::array<serial_state_type, N_SIMD_RANDS> serial_next_state_;
 
   serial_next_state_[0] = ::Xoshiro256PlusPlusSIMD::long_jump(serial_state_);
-  serial_next_state_[1] =
-      ::Xoshiro256PlusPlusSIMD::long_jump(serial_next_state_[0]);
-  serial_next_state_[2] =
-      ::Xoshiro256PlusPlusSIMD::long_jump(serial_next_state_[1]);
-  serial_next_state_[3] =
-      ::Xoshiro256PlusPlusSIMD::long_jump(serial_next_state_[2]);
+  serial_next_state_[1] = ::Xoshiro256PlusPlusSIMD::long_jump(serial_next_state_[0]);
+  serial_next_state_[2] = ::Xoshiro256PlusPlusSIMD::long_jump(serial_next_state_[1]);
+  serial_next_state_[3] = ::Xoshiro256PlusPlusSIMD::long_jump(serial_next_state_[2]);
 
   for (std::size_t i = 0; i < simd_state_.size(); ++i) {
-    simd_state_[i] =
-        simd_type(serial_next_state_[i][0], serial_next_state_[i][1],
-                  serial_next_state_[i][2], serial_next_state_[i][3]);
+    simd_state_[i] = simd_type(serial_next_state_[i][0], serial_next_state_[i][1],
+                               serial_next_state_[i][2], serial_next_state_[i][3]);
   }
 }
 

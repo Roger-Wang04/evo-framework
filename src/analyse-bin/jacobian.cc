@@ -53,30 +53,30 @@ JacobianCLIArgs::JacobianCLIArgs(int argc, char *argv[]) {
       break;
     }
 
-    if (this->parse_base_opt(opt, optarg)) {
+    if (parse_base_opt(opt, optarg)) {
       // flag was parsed by base, continue to next opt
       continue;
     }
 
     switch (opt) {
       case 'T':  // -T or --dev-time
-        this->dev_time = parse_optional_integral<std::size_t>(optarg);
+        dev_time = parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'f':  // -f or --output-file
-        this->output_file = optarg;
+        output_file = optarg;
         break;
 
       case 'F':  // -F or --sample-frequency
-        this->sample_frequency = *parse_optional_integral<std::size_t>(optarg);
+        sample_frequency = *parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'm':  // -m or --morphology-id
-        this->morphology_id = parse_optional_integral<std::size_t>(optarg);
+        morphology_id = parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'S':  // -S or --sensitivity-jac
-        this->sensitivity_jac = true;
+        sensitivity_jac = true;
         break;
 
       case 'h':  // -h or --help
@@ -91,17 +91,17 @@ JacobianCLIArgs::JacobianCLIArgs(int argc, char *argv[]) {
 const std::string JacobianCLIArgs::get_morphology_id_filename_suffix() const {
   std::stringstream suffix;
 
-  if (const auto morphology_id = this->morphology_id) {
+  if (const auto id = morphology_id) {
     suffix << "_morphid";
 
-    suffix << "" + std::to_string(*morphology_id);
+    suffix << "" + std::to_string(*id);
   }
 
   return suffix.str();
 }
 
 const std::string JacobianCLIArgs::get_sensitivity_jac_filename_suffix() const {
-  if (this->sensitivity_jac) {
+  if (sensitivity_jac) {
     return "_sensitivity";
   }
 

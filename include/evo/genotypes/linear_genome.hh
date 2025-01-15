@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <optional>
 #include <thirdparty/json.hpp>
@@ -110,16 +109,16 @@ class Gene {
       : Gene(id, params.init_max_expr, params.init_decay_rate, {}, std::nullopt) {
     if (Gene::is_dimer(id, params)) {
       // We are a dimer gene, initialise k_on and k_off
-      this->ks = {params.init_dimer_assoc_rate, params.init_dimer_dissoc_rate};
+      ks = {params.init_dimer_assoc_rate, params.init_dimer_dissoc_rate};
     } else {
-      this->tfbss.reserve(Gene::TFBS_RESERVE_SIZE);
+      tfbss.reserve(Gene::TFBS_RESERVE_SIZE);
     }
   }
 #else
   // Constructor for initialising a gene when there are no dimers
   Gene(std::size_t id, const Parameters &params)
       : Gene(id, params.init_max_expr, params.init_decay_rate, {}) {
-    this->tfbss.reserve(Gene::TFBS_RESERVE_SIZE);
+    tfbss.reserve(Gene::TFBS_RESERVE_SIZE);
   }
 #endif
 
@@ -181,12 +180,12 @@ class LinearGenome {
   LinearGenome(){};
   LinearGenome(std::vector<Gene> chromosome)
       : chromosome(chromosome), n_genes(chromosome.size()) {
-    for (const auto &gene : this->chromosome) {
-      this->n_tfbs += gene.tfbss.size();
-      this->gene_id_counts[gene.id]++;
+    for (const auto &gene : chromosome) {
+      n_tfbs += gene.tfbss.size();
+      gene_id_counts[gene.id]++;
     }
 
-    this->length = this->n_genes + this->n_tfbs;
+    length = n_genes + n_tfbs;
   }
 
   // Genotype methods

@@ -27,7 +27,7 @@ class Agent {
    * @param rng Random number generator
    */
   Agent(std::int64_t id, const Parameters &params, rng::RNG &rng) : id(id) {
-    this->genotype.init_random(params, rng);
+    genotype.init_random(params, rng);
   }
 
   /**

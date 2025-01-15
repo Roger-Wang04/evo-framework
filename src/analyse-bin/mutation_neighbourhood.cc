@@ -32,18 +32,18 @@ MutationNeighbourhoodCLI::MutationNeighbourhoodCLI(int argc, char *argv[]) {
       break;
     }
 
-    if (this->parse_base_opt(opt, optarg)) {
+    if (parse_base_opt(opt, optarg)) {
       // flag was parsed by base, continue to next opt
       continue;
     }
 
     switch (opt) {
       case 'M':  // -M or --fixed-morphology
-        this->fixed_morphology = true;
+        fixed_morphology = true;
         break;
 
       case 'S':  // -S or --mutation-samples
-        this->mutation_samples = *parse_optional_integral<std::size_t>(optarg);
+        mutation_samples = *parse_optional_integral<std::size_t>(optarg);
         break;
 
       case 'h':  // -h or --help

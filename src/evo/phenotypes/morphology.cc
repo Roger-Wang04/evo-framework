@@ -17,27 +17,27 @@ Morphology::Morphology(const json &cells_json, std::size_t id,
                        const std::vector<double> &diffusion_coeffs,
                        std::size_t n_diffusion_laplacians)
     : id(id), cells(cells_json) {
-  if (this->cells.size() != params.n_dev_cells) {
+  if (cells.size() != params.n_dev_cells) {
     LOG_S(ERROR) << "Mismatch between parameters cell numbers ("
                  << params.n_dev_cells << ") and loaded morphology file ("
-                 << this->cells.size() << ")";
+                 << cells.size() << ")";
     exit(1);
   }
 
   // Determine interaction list (what cells interact and with what strength)
-  this->init_interaction_list();
+  init_interaction_list();
 
   // Initialise cell interaction matrices (diffusion and signalling)
-  this->init_diffusion_laplacians(n_diffusion_laplacians, diffusion_coeffs, params);
+  init_diffusion_laplacians(n_diffusion_laplacians, diffusion_coeffs, params);
 
-  this->determine_cell_circumferences();
+  determine_cell_circumferences();
 }
 
 void Morphology::init_interaction_list() {
-  this->interaction_list.reserve(this->cells.size());
+  interaction_list.reserve(cells.size());
 
   // This loop assumes that the cells are ordered in the morphology files.
-  for (const auto &cell : this->cells) {
+  for (const auto &cell : cells) {
     std::vector<CellInteraction> interactions;
     interactions.reserve(cell.neighbour_ids.size());
 
@@ -49,7 +49,7 @@ void Morphology::init_interaction_list() {
                                  .interaction_strength = interaction_strength};
         });
 
-    this->interaction_list.push_back(interactions);
+    interaction_list.push_back(interactions);
   }
 }
 
@@ -63,8 +63,8 @@ void Morphology::init_diffusion_laplacians(
     exit(1);
   }
 
-  this->diffusion_laplacians.clear();
-  this->diffusion_laplacians.reserve(n_diffusion_laplacians);
+  diffusion_laplacians.clear();
+  diffusion_laplacians.reserve(n_diffusion_laplacians);
 
   // Initialize the diffusion Laplacians as correctly sized identity matrices
   for (std::size_t i = 0; i < n_diffusion_laplacians; i++) {
@@ -78,17 +78,17 @@ void Morphology::init_diffusion_laplacians(
       laplacian.insert(n, n) = 1;
     }
 
-    this->diffusion_laplacians.push_back(laplacian);
+    diffusion_laplacians.push_back(laplacian);
   }
 
   // Then insert the off-diagonal interaction entries
-  this->set_diffusion_coeffs(diffusion_coeffs, params);
+  set_diffusion_coeffs(diffusion_coeffs, params);
 }
 
 void Morphology::set_diffusion_coeffs(const std::vector<double> &diffusion_coeffs,
                                       const Parameters &params) {
-  for (std::size_t i = 0; i < this->diffusion_laplacians.size(); i++) {
-    auto &laplacian = this->diffusion_laplacians[i];
+  for (std::size_t i = 0; i < diffusion_laplacians.size(); i++) {
+    auto &laplacian = diffusion_laplacians[i];
     const double &diff_coeff = diffusion_coeffs[i];
 
     double D;
@@ -96,13 +96,13 @@ void Morphology::set_diffusion_coeffs(const std::vector<double> &diffusion_coeff
     double Dnb;
 
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      const auto &interaction_list = this->interaction_list[n];
+      const auto &interaction_list_n = interaction_list[n];
 
-      for (const auto &nb : interaction_list) {
+      for (const auto &nb : interaction_list_n) {
         if (nb.cell_id > n) {
           D = diff_coeff * params.dt * nb.interaction_strength;
-          Dc = D / this->cells[n].area;
-          Dnb = D / this->cells[nb.cell_id].area;
+          Dc = D / cells[n].area;
+          Dnb = D / cells[nb.cell_id].area;
 
           laplacian.insert(n, nb.cell_id) = -Dc;
           laplacian.insert(nb.cell_id, n) = -Dnb;
@@ -117,7 +117,7 @@ void Morphology::set_diffusion_coeffs(const std::vector<double> &diffusion_coeff
 }
 
 void Morphology::determine_cell_circumferences() {
-  for (auto &cell : this->cells) {
+  for (auto &cell : cells) {
     std::size_t n_edges = cell.edges.size();
 
     for (std::size_t i = 0; i < n_edges; i++) {
