@@ -46,6 +46,10 @@ struct Parameters {
   // Integration
   double dt;
 
+  // Fitness penalties
+  double per_gene_penalty;
+  double per_tfbs_penalty;
+
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
   std::size_t n_diff_gene_types;
@@ -136,6 +140,10 @@ inline Parameters::Parameters() {
 
   // Integration
   dt = 0.2;
+
+  // Fitness penalties. no penalty by default
+  per_gene_penalty = 0.0;
+  per_tfbs_penalty = 0.0;
 
   n_gene_types = 12;
   n_diff_gene_types = 3;

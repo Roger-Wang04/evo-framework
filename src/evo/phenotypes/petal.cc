@@ -55,7 +55,9 @@ void PetalPhenotype::pre_run_thread(const Parameters &params) {
 
 PetalPhenotype::PetalPhenotype(const Genotype &genotype, const Parameters &params,
                                rng::RNG &rng)
-    : gene_type_copy_idxs(params.n_gene_types, std::vector<std::size_t>()),
+    : n_genes(genotype.n_genes),
+      n_tfbs(genotype.n_tfbs),
+      gene_type_copy_idxs(params.n_gene_types, std::vector<std::size_t>()),
       mrna_states(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       protein_states(params.n_gene_types,
                      std::vector<double>(params.n_dev_cells, 0.0)),
@@ -137,6 +139,11 @@ void PetalPhenotype::determine_fitness(const Parameters &params,
   }
 
   fitness = running_fitness / (double)params.fitness_n_dev_steps;
+
+  // Apply genome size penalty
+  double fitness_penalty = params.per_gene_penalty * n_genes +
+                           params.per_tfbs_penalty * n_tfbs;
+  fitness -= fitness_penalty;
 }
 
 /**
@@ -202,6 +209,8 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
   const std::size_t n_gene_types = params.n_gene_types;
   const std::size_t n_signal_gene_types = params.n_signal_gene_types;
 
+  n_genes = genotype.n_genes;
+  n_tfbs = genotype.n_tfbs;
   mrna_states = CellsConcentrations(genotype_n_gene_types,
                                     std::vector<double>(n_dev_cells, 0.0));
   protein_states =

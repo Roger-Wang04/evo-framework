@@ -29,6 +29,10 @@ class PetalPhenotype {
   std::size_t morphology_id;
   Morphology morphology;
 
+  // for genome penalty
+  std::size_t n_genes;
+  std::size_t n_tfbs;
+
   std::vector<std::tuple<std::size_t, double>> constitutive_cells;
   std::vector<std::size_t> unique_gene_ids;
   std::vector<std::size_t> diffusing_gene_ids;
