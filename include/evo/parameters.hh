@@ -46,9 +46,9 @@ struct Parameters {
   // Integration
   double dt;
 
-  // Fitness penalties
-  double per_gene_penalty;
-  double per_tfbs_penalty;
+  // Fitness penalties. No penalty by default
+  double per_gene_penalty = 0.0;
+  double per_tfbs_penalty = 0.0;
 
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
@@ -141,10 +141,6 @@ inline Parameters::Parameters() {
   // Integration
   dt = 0.2;
 
-  // Fitness penalties. no penalty by default
-  per_gene_penalty = 0.0;
-  per_tfbs_penalty = 0.0;
-
   n_gene_types = 12;
   n_diff_gene_types = 3;
   n_signal_gene_types = 3;
@@ -189,7 +185,7 @@ inline Parameters::Parameters() {
 
 // Serialization setup --- each field in Parameters should be present here as
 // well
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     Parameters,
 
     pop_size, n_generations, freq_save_data,

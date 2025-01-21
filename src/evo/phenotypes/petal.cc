@@ -139,11 +139,6 @@ void PetalPhenotype::determine_fitness(const Parameters &params,
   }
 
   fitness = running_fitness / (double)params.fitness_n_dev_steps;
-
-  // Apply genome size penalty
-  double fitness_penalty = params.per_gene_penalty * n_genes +
-                           params.per_tfbs_penalty * n_tfbs;
-  fitness -= fitness_penalty;
 }
 
 /**
@@ -364,9 +359,8 @@ void PetalPhenotype::configure_solver(Solver &solver) {
 
   double score =
       0.5 * (antho_fitness / n_antho_cells + flavo_fitness / n_flavo_cells);
-  const double fitness = std::pow(100, score);
 
-  return fitness;
+  return score;
 }
 
 [[nodiscard]] double PetalPhenotype::current_fitness(
@@ -374,11 +368,18 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   const auto &[r_x, r_y] = bullseye_proportions;
 
 #ifdef USE_PIGMENT
-  return bullseye_fitness(morphology, antho_pigments, flavo_pigments, params, r_x,
-                          r_y);
+  double score = bullseye_fitness(morphology, antho_pigments, flavo_pigments, params, r_x,
+                                  r_y);
 #else
-  return bullseye_fitness(morphology, protein_states, params, r_x, r_y);
+  double score = bullseye_fitness(morphology, protein_states, params, r_x, r_y);
 #endif
+
+  // Apply genome size penalty
+  double fitness_penalty = params.per_gene_penalty * n_genes +
+                           params.per_tfbs_penalty * n_tfbs;
+  score -= fitness_penalty;
+
+  return std::pow(100, score);
 }
 
 void PetalPhenotype::determine_bullseye_targets(const Parameters &params) {
