@@ -205,6 +205,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
 
     dt,
 
+    per_gene_penalty, per_tfbs_penalty,
+
     n_gene_types, n_diff_gene_types, n_signal_gene_types, n_avg_initial_tfbs,
     init_max_expr, init_decay_rate, init_dimer_assoc_rate, init_dimer_dissoc_rate,
     init_binding_affinity,
