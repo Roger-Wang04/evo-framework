@@ -27,7 +27,10 @@ def trace_ancestry(agent_id: int, gen: int, dir: Union[str, Path], step: int = 1
     ancestor_id = agent_id
     gen = gen
 
-    while ancestor_id != -1:
+    # gen >= 0 check is necessary if a new run is initiated with another run's
+    # population. in that case, the ancestor will never hit -1 and we should stop
+    # when we hit generation 0
+    while ancestor_id != -1 and gen >= 0:
         pop = load_population_at_gen(Path(dir), gen, cbor=cbor)
 
         ancestor = {}
