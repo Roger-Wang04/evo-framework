@@ -784,7 +784,7 @@ def get_75_fitness_gen(run_path: Path, freq_save_data: int, n_gens: int):
 
     return first_gen
 
-def make_plots(run_path: Path, generation: int = None,
+def make_plots(run_path: Path, patch_json: str = "{}", generation: int = None,
                analyse_bin: Path = DEFAULT_ANALYSE_BIN, threads: int = 12):
     run_name = run_path.stem
     run_output_path = PROJECT_ROOT / "analysis_output" / run_name
@@ -804,6 +804,13 @@ def make_plots(run_path: Path, generation: int = None,
     print(
         f"Best agent fitness: {best_agent['phenotype']['fitness']} ({best_agent['id']})")
 
+    # Patch JSON
+    patch_json = json.loads(patch_json)
+    patch_json["morphology_database"] = database_path  # fix database path
+    patch_json_str = json.dumps(patch_json)
+
+    print(f"Patch JSON: {patch_json_str}")
+
     # Get generation of 75% fitness
     first_75_fit_gen = get_75_fitness_gen(run_path, run_params["freq_save_data"], gen)
     (run_output_path / "75_fitness_gen.txt").write_text(str(first_75_fit_gen))
@@ -815,7 +822,7 @@ def make_plots(run_path: Path, generation: int = None,
         "-a", str(best_agent['id']),
         "-g", str(gen),
         "-R", run_path,
-        "-P", f'{{"morphology_database": "{database_path}"}}'
+        "-P", patch_json_str
     ]
     print(f"Running {cmd}")
     subprocess.run(cmd, check=True)
@@ -828,7 +835,7 @@ def make_plots(run_path: Path, generation: int = None,
         "-g", str(gen),
         "-R", run_path,
         "-t", str(threads),
-        "-P", f'{{"morphology_database": "{database_path}"}}',
+        "-P", patch_json_str,
         "-M"
     ]
     print(f"Running {cmd}")
@@ -842,7 +849,7 @@ def make_plots(run_path: Path, generation: int = None,
         "-g", str(gen),
         "-R", run_path,
         "-t", str(threads),
-        "-P", f'{{"morphology_database": "{database_path}"}}'
+        "-P", patch_json_str
     ]
     print(f"Running {cmd}")
     subprocess.run(cmd, check=True)
@@ -856,7 +863,7 @@ def make_plots(run_path: Path, generation: int = None,
         "-A", pruned_best_agent_path,
         "-R", run_path,
         "-t", f"{threads}",
-        "-P", f'{{"morphology_database": "{database_path}"}}',
+        "-P", patch_json_str,
         "-M"
     ]
     print(f"Running {cmd}")
@@ -882,7 +889,7 @@ def make_plots(run_path: Path, generation: int = None,
         "-t", str(threads),
         "-N", str(n_morphs_prune),
         "-f", str(frac_of_orig_fitness),
-        "-P", f'{{"morphology_database": "{database_path}"}}'
+        "-P", patch_json_str
     ]
     print(f"Running {cmd}")
     subprocess.run(cmd, check=True)
@@ -896,7 +903,7 @@ def make_plots(run_path: Path, generation: int = None,
         "-A", pruned_best_agent_morphs_path,
         "-R", run_path,
         "-t", f"{threads}",
-        "-P", f'{{"morphology_database": "{database_path}"}}',
+        "-P", patch_json_str,
         "-M"
     ]
     print(f"Running {cmd}")
@@ -908,7 +915,7 @@ def make_plots(run_path: Path, generation: int = None,
         "develop",
         "-A", pruned_best_agent_path,
         "-R", run_path,
-        "-P", f'{{"morphology_database": "{database_path}"}}'
+        "-P", patch_json_str
     ]
     print(f"Running {cmd}")
     subprocess.run(cmd, check=True)
@@ -919,7 +926,7 @@ def make_plots(run_path: Path, generation: int = None,
         "develop",
         "-A", pruned_best_agent_morphs_path,
         "-R", run_path,
-        "-P", f'{{"morphology_database": "{database_path}"}}'
+        "-P", patch_json_str
     ]
     print(f"Running {cmd}")
     subprocess.run(cmd, check=True)
@@ -1059,7 +1066,7 @@ def make_plots(run_path: Path, generation: int = None,
             "-g", str(anc_gen),
             "-F", "700",
             "-R", run_path,
-            "-P", f'{{"morphology_database": "{database_path}"}}'
+            "-P", patch_json_str
         ]
         print(f"Running {cmd}")
         subprocess.run(cmd, check=True)
@@ -1083,6 +1090,9 @@ if __name__ == "__main__":
     parser.add_argument("-p", "--n-parallel", type=int, default=4,
                         help="number of analyses to run in parallel")
     parser.add_argument("--phenotype-1d", action="store_true")
+    parser.add_argument("-P", "--overwrite-parameters", type=str,
+                        default="{}",
+                        help="parameters JSON patch to pass to analysis calls")
     parser.add_argument("-b", "--analyse-bin", type=str,
                         default=DEFAULT_ANALYSE_BIN,
                         help="location of analyse binary")
@@ -1093,6 +1103,7 @@ if __name__ == "__main__":
 
     with Pool(args.n_parallel) as pool:
         pool.map(
-            partial(make_plots, generation=args.generation,
-                    analyse_bin=args.analyse_bin, threads=args.n_threads),
+            partial(make_plots, patch_json=args.overwrite_parameters,
+                    generation=args.generation, analyse_bin=args.analyse_bin,
+                    threads=args.n_threads),
             run_paths)
