@@ -806,7 +806,7 @@ def make_plots(run_path: Path, patch_json: str = "{}", generation: int = None,
 
     # Patch JSON
     patch_json = json.loads(patch_json)
-    patch_json["morphology_database"] = database_path  # fix database path
+    patch_json["morphology_database"] = str(database_path)  # fix database path
     patch_json_str = json.dumps(patch_json)
 
     print(f"Patch JSON: {patch_json_str}")
