@@ -114,38 +114,6 @@ def visualize_development_1d_plot(development, cells, proteins_viz=list(range(12
     return fig, axs
 
 
-def pca_cluster_plot(protein_states, cells, noise=0.0):
-    proteins_df = pd.DataFrame(protein_states)
-    pca, df_pca = cell_pca(proteins_df, proteins_df)
-    label_colours = cell_cluster(df_pca, noise)[1]
-    percPC1 = round(list(pca.explained_variance_ratio_)[0] * 100, 2)
-    percPC2 = round(list(pca.explained_variance_ratio_)[1] * 100, 2)
-
-    fig, axs = plt.subplots(nrows=1, ncols=2, figsize=(6.2, 2.8), dpi=300)
-
-    ax = axs[0]
-
-    ax.set_xlabel(f"PC1 ({percPC1}%)")
-    ax.set_ylabel(f"PC2 ({percPC2}%)")
-    ax.grid(True, alpha=0.5)
-    ax.scatter(df_pca["PC1"], df_pca["PC2"],
-               color=label_colours, zorder=55, s=2)
-
-    ax_petal = axs.flat[1]
-
-    for i, cell in enumerate(cells):
-        linewidth = 0.1
-
-        ax_petal.fill(*zip(*cell["edges"]), fc=label_colours[i], ec="white",
-                      linewidth=linewidth, alpha=1, zorder=3)
-
-    ax_petal.set_xlim(-5, 85)
-    ax_petal.set_ylim(-5, 85)
-    ax_petal.axis("off")
-
-    return fig, axs
-
-
 def cluster_heatmap(proteins_df, labels, ax, norm):
     proteins_df = proteins_df[proteins_df.columns[proteins_df.sum(axis=0) > 10.0]]
     proteins_df_clustered = pd.DataFrame(StandardScaler().fit_transform(proteins_df),
@@ -279,57 +247,6 @@ def umap_heatmap_cluster_plot(protein_states, cells, random_state=555):
     cluster_heatmap(proteins_df, labels, ax_heatmap, norm)
 
     return fig, gs
-
-
-def pca_variable_factor_plot(protein_states):
-    proteins_df = pd.DataFrame(protein_states)
-    pca, df_pca = cell_pca(proteins_df, proteins_df)
-    percPC1 = round(list(pca.explained_variance_ratio_)[0] * 100, 2)
-    percPC2 = round(list(pca.explained_variance_ratio_)[1] * 100, 2)
-
-    fig, ax = plt.subplots(figsize=(4, 4), dpi=200)
-
-    an = np.linspace(0, 2 * np.pi, 100)
-    plt.plot(np.cos(an), np.sin(an), color="black")
-
-    mags = [np.sqrt(pca.components_[0][i]**2 + pca.components_[1][i]**2) for i in range(len(pca.components_[0]))]
-    texts = []
-
-    cmap = mpl.colormaps["cividis"]
-    norm = mpl.colors.Normalize(vmin=np.min(mags), vmax=np.max(mags))
-
-    for i in range(len(pca.components_[0])):
-        xi = pca.components_[0][i]
-        yi = pca.components_[1][i]
-
-        if np.linalg.norm(np.array([xi, yi])) < 0.01:
-            continue
-
-        plt.arrow(0,0,
-                  color=cmap(norm(mags[i])),
-                  dx=xi, dy=yi,
-                  head_width=0.03, head_length=0.03,
-                  length_includes_head=True)
-
-        t = plt.text(pca.components_[0, i],
-                     pca.components_[1, i],
-                     s=f"{i}")
-        texts.append(t)
-
-    adjust_text(texts)
-
-    plt.hlines(0, xmin=-1.0, xmax=1.0, color="black", linestyle=":")
-    plt.vlines(0, ymin=-1.0, ymax=1.0, color="black", linestyle=":")
-
-    ax.set_xlabel(f"PC1 ({percPC1}%)")
-    ax.set_ylabel(f"PC2 ({percPC2}%)")
-    ax.grid(True, alpha=0.5)
-
-    ax.axis('equal')
-
-    plt.tight_layout()
-
-    return fig, ax
 
 
 def get_population_length_dist(pop):

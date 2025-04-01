@@ -6,6 +6,8 @@
 #include "evo/gpm.hh"
 #include "evo/gpm_config.hh"  // Genotype and Phenotype to use are configured here
 #include "evo/phenotypes/petal.hh"
+#include "evo/rng.hh"
+#include "evo/thread_pool.hh"
 
 void print_help_develop(const char *program_name);
 
@@ -236,13 +238,23 @@ void knockout_genes(
 }
 
 void overexpress_genes(PetalPhenotype &phenotype, std::size_t overexpress_gene_type,
-                       double overexpress_gene_conc, const Parameters &params) {
+                       double overexpress_gene_conc,
+                       [[maybe_unused]] rng::RNG &rng,
+                       const Parameters &params) {
   for (std::size_t i = 0; i < phenotype.mrna_states.size(); i++) {
     std::size_t gene_type = phenotype.gene_types[i];
 
     if (gene_type == overexpress_gene_type) {
       for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+#ifdef USE_STOCHASTIC_DIFF
+        static thread_local std::normal_distribution<double> oe_normal(
+            0.0, std::sqrt(overexpress_gene_conc));
+
+        const double r = oe_normal(rng);
+        phenotype.mrna_states[i][n] = overexpress_gene_conc + r;
+#else
         phenotype.mrna_states[i][n] = overexpress_gene_conc;
+#endif
       }
     }
   }
@@ -400,7 +412,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
   phenotype.set_initial_gene_states(params, thread_pool::thread_rng);
   if (overexpress_gene) {
     overexpress_genes(phenotype, *cli_args.overexpress_gene_type,
-                      *cli_args.overexpress_gene_conc, params);
+                      *cli_args.overexpress_gene_conc, thread_pool::thread_rng, params);
   }
 
   for (std::size_t i = 0; i <= dev_time; i++) {
@@ -421,7 +433,7 @@ void develop_agent(Agent<G, PetalPhenotype> &agent, const Parameters &params,
 #endif
     if (overexpress_gene) {
       overexpress_genes(phenotype, *cli_args.overexpress_gene_type,
-                        *cli_args.overexpress_gene_conc, params);
+                        *cli_args.overexpress_gene_conc, thread_pool::thread_rng, params);
     }
 
     phenotype.diffusion(params, b, solver);
@@ -488,7 +500,9 @@ void develop_agent_all_morphologies(Agent<G, PetalPhenotype> &agent,
 
   // Save morphologies fitnesses
   std::string develop_filename = [&]() {
-    if (cli_args.all_morphologies_protein_states) {
+    if (cli_args.output_file) {
+      return *(cli_args.output_file);
+    } else if (cli_args.all_morphologies_protein_states) {
       return cli_args.generate_agent_filename_stem("morphology_protein_states") +
              cli_args.get_knockout_filename_suffix() + ".json";
     } else {

@@ -416,12 +416,12 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent,
     for (std::size_t gene_i = 0; gene_i < n_genes; gene_i++) {
       double gene_i_transcr_n =
           mrna_dt_transcr(phenotype, params, gene_i, g_n, tfbs_offset);
+      double mrna_dg = dmrna_dt_dg(phenotype, gene_i);
 
       for (std::size_t k = 0; k < params.n_gene_types; k++) {
         for (std::size_t p_n = 0; p_n < params.n_dev_cells; p_n++) {
           double mrna_dp = dmrna_dt_dp(phenotype, params, gene_i, g_n, k, p_n,
                                        gene_i_transcr_n, tfbs_offset);
-          double mrna_dg = dmrna_dt_dg(phenotype, gene_i);
 
           double &s = sensitivity_jac[g_n][gene_i][k][p_n];
 

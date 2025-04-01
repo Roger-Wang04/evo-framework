@@ -354,3 +354,47 @@ def make_dmrna_movie(development, jac, cells, output_path, cmap=mpl.cm.magma, cm
             plt.savefig(filename, dpi=100)
 
         os.system(f"ffmpeg -y -framerate 7 -pattern_type glob -i '{tmp_dir}/*.png' -threads 1 {output_path}")
+
+cm_antho = LinearSegmentedColormap.from_list("Custom", ["#80018000", "#800180ff"], N=1000)
+cm_flavo = LinearSegmentedColormap.from_list("Custom", ["#FFE28700", "#FFE287ff"], N=1000)
+
+def viz_phenotype(sample, cells, vmax=200):
+    fig, ax = plt.subplots(dpi=300)
+
+    base_artists = []
+    antho_artists = []
+    flavo_artists = []
+
+    for cell in cells:
+        base_artists.append(Polygon(cell["edges"], fill=True, facecolor="white",
+                        linewidth=0))
+        antho_artists.append(Polygon(cell["edges"], fill=True, facecolor="white",
+                        linewidth=0))
+        flavo_artists.append(Polygon(cell["edges"], fill=True, facecolor="white",
+                        linewidth=0))
+
+    base_p = PatchCollection(base_artists)
+    ax.add_collection(base_p)
+
+    antho_p = PatchCollection(antho_artists)
+    ax.add_collection(antho_p)
+
+    flavo_p = PatchCollection(flavo_artists)
+    ax.add_collection(flavo_p)
+
+    antho_p.set_cmap(cm_antho)
+    flavo_p.set_cmap(cm_flavo)
+
+    ax.set_xlim(-5*1, 85*1)
+    ax.set_ylim(3*1, 93*1)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+    norm = mpl.colors.Normalize(vmin=0, vmax=vmax)
+
+    antho_concs = sample["protein_states"][7]
+    flavo_concs = sample["protein_states"][8]
+
+    base_p.set_facecolor("#c2d1a1")
+    antho_p.set_facecolor(cm_antho(norm(antho_concs)))
+    flavo_p.set_facecolor(cm_flavo(norm(flavo_concs)))
