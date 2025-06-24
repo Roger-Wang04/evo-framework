@@ -10,6 +10,7 @@ class JacobianCLIArgs : public BaseCLIArgs {
   std::size_t sample_frequency{DEFAULT_SAMPLE_FREQUENCY};
   std::optional<std::size_t> morphology_id;
   bool sensitivity_jac{false};
+  bool normalised_jac{false};
   std::optional<std::string> agent_file;
 
   JacobianCLIArgs(int argc, char *argv[]);

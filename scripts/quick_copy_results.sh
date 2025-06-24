@@ -21,18 +21,21 @@ HPC_PATH="/home/${HPC_USER}/rds/hpc-work/evo-framework"
 HPC_HOST_FULL="cam"
 
 run_name=$1
-run_ids=$(seq 29 30)
+gen=$2
+run_ids=(25 26 27 28 29 30 31 32 33 34)
 copy_files=(parameters.json best_agent_GEN.json population_GEN.cbor)
 
-for run_id in $run_ids; do
+for run_id in "${run_ids[@]}"; do
   run_name_id="${run_name}_${run_id}"
   mkdir -p "./results/$run_name_id"
 
-  last_gen=$(get_last_gen "${HPC_PATH}/results/${run_name_id}")
+  if [[ -z $gen ]]; then
+    gen=$(get_last_gen "${HPC_PATH}/results/${run_name_id}")
+  fi
 
-  echo "Last gen: $last_gen"
+  echo "Copying generation $gen"
 
-  copy_files_run=( "${copy_files[@]/GEN/$last_gen}" )
+  copy_files_run=( "${copy_files[@]/GEN/$gen}" )
 
   # Prefix the full path to the result files
   copy_files_run=( "${copy_files_run[@]/#/"${HPC_HOST_FULL}:${HPC_PATH}/results/${run_name_id}/"}" )

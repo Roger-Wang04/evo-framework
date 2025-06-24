@@ -49,19 +49,19 @@ def functional_prune(run: (int, Path), patch_json: str = "{}", generation: int =
     print(f"Patch JSON: {patch_json_str}")
 
     n_morphs_prune = 20
-    cmd = [
-        analyse_bin,
-        "prune",
-        "-A", boundary_agent_file,
-        "-R", run_path,
-        "-P", f'{{"morphology_database": "{database_path}"}}',
-        "-t", str(threads),
-        "-N", str(n_morphs_prune),
-        "-o", run_output_path,
-        "-r"
-    ]
-    print(f"Running {cmd}")
-    subprocess.run(cmd, check=True)
+    # cmd = [
+    #     analyse_bin,
+    #     "prune",
+    #     "-A", boundary_agent_file,
+    #     "-R", run_path,
+    #     "-P", f'{{"morphology_database": "{database_path}"}}',
+    #     "-t", str(threads),
+    #     "-N", str(n_morphs_prune),
+    #     "-o", run_output_path,
+    #     "-r"
+    # ]
+    # print(f"Running {cmd}")
+    # subprocess.run(cmd, check=True)
 
     pruned_agent_path = run_output_path / f"pruned_morph{n_morphs_prune}_{boundary_agent['id']}.json"
 
@@ -78,7 +78,7 @@ def functional_prune(run: (int, Path), patch_json: str = "{}", generation: int =
 
     # make plots
     print(f"Plots for {run_name}")
-    morphology_id = best_agent["phenotype"]["morphology_id"]
+    morphology_id = boundary_agent["phenotype"]["morphology_id"]
     cells = load_json(
         PROJECT_ROOT / run_params['morphology_database'] / f"morphology_{morphology_id}.json")
 

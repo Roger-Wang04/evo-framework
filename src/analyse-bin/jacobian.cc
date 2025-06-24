@@ -34,13 +34,14 @@ void develop_jacobian_agent(Agent<G, NoopPhenotype<G>> &, const Parameters &,
                             const JacobianCLIArgs &) {}
 
 JacobianCLIArgs::JacobianCLIArgs(int argc, char *argv[]) {
-  const char *const short_opts = BASE_SHORT_OPTS_STR "T:f:F:m:Sh";
+  const char *const short_opts = BASE_SHORT_OPTS_STR "T:f:F:m:Snh";
   static struct option long_opts[] = {
       {"dev-time", required_argument, nullptr, 'T'},
       {"output-file", required_argument, nullptr, 'f'},
       {"sample-frequency", required_argument, nullptr, 'F'},
       {"morphology-id", required_argument, nullptr, 'm'},
       {"sensivity-jac", no_argument, nullptr, 'S'},
+      {"normalise-jac", no_argument, nullptr, 'n'},
       {"help", no_argument, nullptr, 'h'},
       BASE_LONG_OPTS,
       {nullptr, no_argument, nullptr, 0},
@@ -79,6 +80,10 @@ JacobianCLIArgs::JacobianCLIArgs(int argc, char *argv[]) {
         sensitivity_jac = true;
         break;
 
+      case 'n':  // -n or --normalise-jac
+        normalised_jac = true;
+        break;
+
       case 'h':  // -h or --help
       case '?':  // Unrecognized option
       default:
@@ -101,11 +106,17 @@ const std::string JacobianCLIArgs::get_morphology_id_filename_suffix() const {
 }
 
 const std::string JacobianCLIArgs::get_sensitivity_jac_filename_suffix() const {
+  std::stringstream suffix;
+
   if (sensitivity_jac) {
-    return "_sensitivity";
+    suffix << "_sensitivity";
   }
 
-  return "";
+  if (normalised_jac) {
+    suffix << "_normalised";
+  }
+
+  return suffix.str();
 }
 
 std::ostream &operator<<(std::ostream &out, const JacobianCLIArgs &cli_args) {
@@ -127,6 +138,8 @@ std::ostream &operator<<(std::ostream &out, const JacobianCLIArgs &cli_args) {
   out << '\n';
 
   out << "sensitivity_jac: " << cli_args.sensitivity_jac << '\n';
+
+  out << "normalised_jac: " << cli_args.normalised_jac << '\n';
 
   return out;
 }
@@ -214,9 +227,10 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent,
       json phenotype_sample;
 
       phenotype_sample["dmrna_dt"] = filter_dt_mrnas(phenotype, params);
+      phenotype_sample["dev"] = phenotype.json_verbose();
       if (cli_args.sensitivity_jac) {
         phenotype_sample["sensitivity_jac"] =
-            jacobian_sensitivity(phenotype, sensitivity_jac, params);
+            jacobian_sensitivity(phenotype, sensitivity_jac, params, cli_args.normalised_jac);
       } else {
         phenotype_sample["jac"] = jacobian(phenotype, params);
       }
@@ -405,7 +419,7 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent,
 
 [[nodiscard]] PetalSparseJacobian jacobian_sensitivity(
     const PetalPhenotype &phenotype, PetalSensitivityJacobian &sensitivity_jac,
-    const Parameters &params) {
+    const Parameters &params, bool normalise) {
   const std::size_t n_genes = phenotype.mrna_states.size();
 
   PetalSparseJacobian jac;
@@ -428,7 +442,15 @@ void develop_jacobian_agent(Agent<G, PetalPhenotype> &agent,
           s += params.dt * (mrna_dg * s + mrna_dp);
 
           if (s != 0.0) {
-            jac.emplace_back(g_n, gene_i, k, p_n, s);
+            if (normalise) {
+              constexpr double eps = 1e-1;
+              double norm_fac = phenotype.mrna_states[gene_i][g_n] > eps
+                ? phenotype.protein_states[k][g_n] / phenotype.mrna_states[gene_i][g_n]
+                : 0.0;
+              jac.emplace_back(g_n, gene_i, k, p_n, norm_fac * s);
+            } else {
+              jac.emplace_back(g_n, gene_i, k, p_n, s);
+            }
           }
         }
       }

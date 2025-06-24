@@ -68,6 +68,17 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype, const Parameters &param
       k1_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0)),
       k2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
       k2_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0))
+#ifdef USE_STOCHASTIC_DIFF
+      ,
+      G1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
+      G1_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0)),
+      G2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
+      G2_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0)),
+      Ws_mrna(std::vector<std::vector<double>>(
+          genotype.n_genes, std::vector<double>(params.n_dev_cells * 2, 0.0))),
+      Ws_protein(std::vector<std::vector<double>>(
+          params.n_gene_types, std::vector<double>(params.n_dev_cells * 2, 0.0)))
+#endif
 #ifdef USE_PIGMENT
       ,
       antho_pigments(params.n_dev_cells, 0.0),
@@ -80,17 +91,16 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype, const Parameters &param
       k1_flavos(params.n_dev_cells, 0.0),
       k2_anthos(params.n_dev_cells, 0.0),
       k2_flavos(params.n_dev_cells, 0.0)
-#endif
 #ifdef USE_STOCHASTIC_DIFF
       ,
-      G1_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      G1_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0)),
-      G2_mrnas(genotype.n_genes, std::vector<double>(params.n_dev_cells, 0.0)),
-      G2_proteins(params.n_gene_types, std::vector<double>(params.n_dev_cells, 0.0)),
-      Ws_mrna(std::vector<std::vector<double>>(
-          genotype.n_genes, std::vector<double>(params.n_dev_cells * 2, 0.0))),
-      Ws_protein(std::vector<std::vector<double>>(
-          params.n_gene_types, std::vector<double>(params.n_dev_cells * 2, 0.0)))
+      G1_anthos(params.n_dev_cells, 0.0),
+      G1_flavos(params.n_dev_cells, 0.0),
+      G2_anthos(params.n_dev_cells, 0.0),
+      G2_flavos(params.n_dev_cells, 0.0),
+
+      Ws_antho(params.n_dev_cells, 0.0),
+      Ws_flavo(params.n_dev_cells, 0.0)
+#endif
 #endif
 {
   // Map all genes and TFBSs to lists contiguous in memory
@@ -100,7 +110,8 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype, const Parameters &param
   get_diffusing_gene_ids(genotype, params);
 
   // Assign random morphology
-  std::uniform_int_distribution<std::size_t> morph_dist(0, params.n_morphologies - 1);
+  std::uniform_int_distribution<std::size_t> morph_dist(0,
+                                                        params.n_morphologies - 1);
   std::size_t rand_idx = morph_dist(rng);
   set_morphology(rand_idx, params);
 }
@@ -237,6 +248,15 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
   k1_flavos = std::vector<double>(params.n_dev_cells, 0.0);
   k2_anthos = std::vector<double>(n_dev_cells, 0.0);
   k2_flavos = std::vector<double>(n_dev_cells, 0.0);
+#ifdef USE_STOCHASTIC_DIFF
+  G1_anthos = std::vector<double>(n_dev_cells, 0.0);
+  G1_flavos = std::vector<double>(n_dev_cells, 0.0);
+  G2_anthos = std::vector<double>(n_dev_cells, 0.0);
+  G2_flavos = std::vector<double>(n_dev_cells, 0.0);
+
+  Ws_antho = std::vector<double>(n_dev_cells, 0.0);
+  Ws_flavo = std::vector<double>(n_dev_cells, 0.0);
+#endif
 #endif
 
 #ifdef USE_STOCHASTIC_DIFF
@@ -368,15 +388,15 @@ void PetalPhenotype::configure_solver(Solver &solver) {
   const auto &[r_x, r_y] = bullseye_proportions;
 
 #ifdef USE_PIGMENT
-  double score = bullseye_fitness(morphology, antho_pigments, flavo_pigments, params, r_x,
-                                  r_y);
+  double score =
+      bullseye_fitness(morphology, antho_pigments, flavo_pigments, params, r_x, r_y);
 #else
   double score = bullseye_fitness(morphology, protein_states, params, r_x, r_y);
 #endif
 
   // Apply genome size penalty
-  double fitness_penalty = params.per_gene_penalty * n_genes +
-                           params.per_tfbs_penalty * n_tfbs;
+  double fitness_penalty =
+      params.per_gene_penalty * n_genes + params.per_tfbs_penalty * n_tfbs;
   score -= fitness_penalty;
 
   return std::pow(100, score);
@@ -643,20 +663,21 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
   // Calculate k1 values, i.e. just the derivatives at this point
   mrna_protein_rk_step_stoch(k1_mrnas, k1_proteins, G1_mrnas, G1_proteins, params);
 #ifdef USE_PIGMENT
-  pigment_rk_step(k1_anthos, k1_flavos, params);
+  pigment_rk_step_stoch(k1_anthos, k1_flavos, G1_anthos, G1_flavos, params);
 #endif
 
   // Prepare state variables for sampling derivatives at point x + 2/3*dt*k1
   prepare_rk_mrna_protein_states_stoch(k1_mrnas, k1_proteins, G1_mrnas, G1_proteins,
                                        TWO_THIRDS, params);
 #ifdef USE_PIGMENT
-  prepare_rk_pigment_states(k1_anthos, k1_flavos, TWO_THIRDS * params.dt, params);
+  prepare_rk_pigment_states_stoch(k1_anthos, k1_flavos, G1_anthos, G1_flavos,
+                                  TWO_THIRDS * params.dt, params);
 #endif
 
   // Calculate k2 values
   mrna_protein_rk_step_stoch(k2_mrnas, k2_proteins, G2_mrnas, G2_proteins, params);
 #ifdef USE_PIGMENT
-  pigment_rk_step(k2_anthos, k2_flavos, params);
+  pigment_rk_step_stoch(k2_anthos, k2_flavos, G2_anthos, G2_flavos, params);
 #endif
 
   // We use the same Ralston's second-order method for the SDEs as we do for
@@ -709,7 +730,7 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
   }
 
 #ifdef USE_PIGMENT
-  update_pigment_states(params);
+  update_pigment_states_stoch(params);
 #endif
 
 #ifdef USE_DIMERS
@@ -763,6 +784,8 @@ void PetalPhenotype::generate_intracellular_random_numbers(const Parameters &par
       }
     }
   }
+
+  // TODO: pigment random numbers
 }
 
 /**
@@ -965,6 +988,37 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 }
 
 #ifdef USE_PIGMENT
+#ifdef USE_STOCHASTIC_DIFF
+void PetalPhenotype::update_pigment_states_stoch(const Parameters &params) {
+  // TODO
+}
+
+void PetalPhenotype::prepare_rk_pigment_states_stoch(
+    const std::vector<double> &antho_ks, const std::vector<double> &flavo_ks,
+    const std::vector<double> &antho_Gs, const std::vector<double> &flavo_Gs,
+    double mult, const Parameters &params) {
+  // TODO
+}
+
+void PetalPhenotype::pigment_rk_step_stoch(std::vector<double> &k_anthos,
+                                           std::vector<double> &k_flavos,
+                                           std::vector<double> &antho_Gs,
+                                           std::vector<double> &flavo_Gs,
+                                           const Parameters &params) {
+  // TODO
+}
+
+[[nodiscard]] inline double PetalPhenotype::da_dt_stoch_G(double rate, double W1) const {
+  // TODO
+  return 0.0;
+}
+
+[[nodiscard]] inline double PetalPhenotype::df_dt_stoch_G(double rate, double W2) const {
+  // TODO
+  return 0.0;
+}
+#endif
+
 void PetalPhenotype::update_pigment_states(const Parameters &params) {
   // Update pigment and substrate values
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
@@ -989,7 +1043,7 @@ void PetalPhenotype::update_pigment_states(const Parameters &params) {
  * @param params Parameters
  */
 void PetalPhenotype::prepare_rk_pigment_states(const std::vector<double> &antho_ks,
-                                               std::vector<double> &flavo_ks,
+                                               const std::vector<double> &flavo_ks,
                                                double mult,
                                                const Parameters &params) {
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {

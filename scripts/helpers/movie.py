@@ -8,6 +8,7 @@ import math
 import os
 from matplotlib.collections import PatchCollection
 from matplotlib.colors import LinearSegmentedColormap
+from mpl_toolkits.axes_grid1 import make_axes_locatable
 
 def make_movie(development, cells, output_path, cmap=mpl.cm.magma, n_genes=12,
                every_frame=1):
@@ -104,6 +105,29 @@ def min_max_W(samples, jac_shape, cells, jac_key="jac", magnitude=False):
 
     return tot_minW, tot_maxW
 
+def min_max_W_inds(samples, jac_shape, cells, jac_key="jac", magnitude=False):
+    tot_minW, tot_maxW = [], []
+
+    for sample in samples:
+        if len(sample[1][jac_key]) == 0:
+            continue
+
+        W = jact_matrix(sample[1][jac_key], jac_shape)
+        for j in range(W.shape[2]):
+            if magnitude:
+                vs_j = np.sum(np.abs(W[:,:,j,:]), axis=(2, 1))
+            else:
+                vs_j = np.sum(W[:,:,j,:], axis=(2, 1))
+
+            minW, maxW = min(vs_j), max(vs_j)
+            if magnitude:
+                tot_minW.append(0.0)
+            else:
+                tot_minW.append(minW)
+            tot_maxW.append(maxW)
+
+    return tot_minW, tot_maxW
+
 def jact_matrix(jac, shape):
     m = np.zeros(shape)
 
@@ -181,7 +205,28 @@ def make_jac_movie(development, jac, jac_shape, run_params, cells, output_path,
 
         max_protein_concs.append(max_protein)
 
-    minW, maxW = min_max_W(jac, jac_shape, cells, jac_key=jac_key, magnitude=magnitude)
+    # minW, maxW = min_max_W(jac, jac_shape, cells, jac_key=jac_key, magnitude=magnitude)
+    minWs, maxWs = min_max_W_inds(jac, jac_shape, cells, jac_key=jac_key, magnitude=magnitude)
+
+    for j in range(n_genes):
+        ax = axs_jac.flat[j]
+        if magnitude:
+            norm = mpl.colors.Normalize(vmin=0, vmax=maxWs[j])
+
+            divider = make_axes_locatable(ax)
+            cax = divider.append_axes('bottom', size='5%', pad=0.05)
+
+            fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap=mpl.cm.coolwarm), cax=cax, orientation='horizontal')
+        else:
+            max_all = max(abs(minWs[j]), maxWs[j])
+            norm = mpl.colors.Normalize(vmin=0, vmax=max_all)
+
+            divider = make_axes_locatable(ax)
+            cax1 = divider.append_axes('bottom', size='5%', pad=0.05)
+            # cax2 = divider.append_axes('bottom', size='5%', pad=0.05)
+
+            fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap=jac_cmap_pos), cax=cax1, orientation='horizontal')
+            # fig.colorbar(mpl.cm.ScalarMappable(norm=norm_neg, cmap=jac_cmap_neg), cax=cax2, orientation='horizontal')
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         for t, (dev_sample, jac_sample) in enumerate(zip(development, jac)):
@@ -202,19 +247,16 @@ def make_jac_movie(development, jac, jac_shape, run_params, cells, output_path,
             # jac next to development
             W_i = jact_matrix(jac_sample[1][jac_key], jac_shape)
 
-            if magnitude:
-                norm = mpl.colors.Normalize(vmin=minW, vmax=maxW)
-            else:
-                norm_neg = mpl.colors.Normalize(vmin=0, vmax=np.abs(minW))
-                norm_pos = mpl.colors.Normalize(vmin=0, vmax=maxW)
-
             for j in range(n_genes):
                 ax = axs_jac.flat[j]
-
                 if magnitude:
+                    norm = mpl.colors.Normalize(vmin=0, vmax=maxWs[j])
                     vs_j = np.sum(np.abs(W_i[:,:,j,:]), axis=(2, 1))
                     collections[1][j].set_facecolor(mpl.cm.coolwarm(norm(vs_j)))
                 else:
+                    max_all = max(abs(minWs[j]), maxWs[j])
+                    norm_neg = mpl.colors.Normalize(vmin=0, vmax=max_all)
+                    norm_pos = mpl.colors.Normalize(vmin=0, vmax=max_all)
                     vs_j = W_i[:,:,j,:]
                     vs_j_neg = np.sum(np.abs(np.where(vs_j < 0, vs_j, 0)), axis=(2, 1))
                     vs_j_pos = np.sum(np.where(vs_j > 0, vs_j, 0), axis=(2, 1))

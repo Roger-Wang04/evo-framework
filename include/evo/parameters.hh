@@ -108,7 +108,7 @@ inline Parameters::Parameters() {
   n_dev_cells = 320;
   diffusion_coeff = 5.0;
   protein_decay = 0.2;
-  k_pigment = 50.0;
+  k_pigment = 50.0;  // effective rate constant, units concentration/time
   KM_pigment = 200.0;
   KHp4 = std::pow(200.0, 4);  // 200^4
   init_substrate_conc = 400.0;

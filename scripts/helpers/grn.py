@@ -84,8 +84,11 @@ def grn_from_chromosome_compact(
 
     return G
 
-def grn_to_graphviz(grn: nx.MultiDiGraph, color_map: dict[int, str] = None,
-                    edge_labels=False) -> pydot.core.Dot:
+def grn_to_graphviz(
+    grn: nx.MultiDiGraph,
+    color_map: dict[int, str] = None,
+    edge_labels=False
+) -> pydot.Dot:
     grn_clean = deepcopy(grn)
 
     for node, data in grn_clean.nodes(data=True):
@@ -186,6 +189,30 @@ def highlight_conserved_graphviz(G, conserved_adj):
 
             edge.set("color", f"{edge_color}40")
             edge.set("penwidth", edge_penwidth / 2.0)
+
+    return G
+
+def grn_to_graphviz_subgraph(G, nodes_to_keep, edges_to_keep):
+    for node in G.get_node_list():
+        gene_id = int(node.get("id"))
+
+        if gene_id not in nodes_to_keep:
+            node_color = node.get("fillcolor")
+
+            node.set("color", f"{node_color}0")
+            node.set("fillcolor", f"{node_color}0")
+
+    for edge in G.get_edge_list():
+        src = int(G.get_node(edge.get_source())[0].get("id"))
+        dest = int(G.get_node(edge.get_destination())[0].get("id"))
+        edge_idx = (src, dest)
+
+        if edge_idx not in edges_to_keep:
+            edge_color = edge.get("color")
+            edge_penwidth = edge.get("penwidth")
+
+            edge.set("color", f"{edge_color}0")
+            edge.set("penwidth", 0.0)
 
     return G
 

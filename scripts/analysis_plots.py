@@ -126,11 +126,13 @@ def cluster_heatmap(proteins_df, labels, ax, norm):
     # remove all zero columns
     proteins_df_clustered = proteins_df_clustered.loc[:, (proteins_df_clustered != 0).any(axis=0)]
 
-    cluster_order = leaves_list(linkage(proteins_df_clustered, optimal_ordering=True)).tolist()
-    gene_order = leaves_list(linkage(proteins_df_clustered.transpose(), optimal_ordering=True)).tolist()
-    gene_order_cols = proteins_df_clustered.columns.values[gene_order]
-    cluster_order = [proteins_df_clustered.index[x] for x in cluster_order]
-    proteins_df_clustered = proteins_df_clustered[gene_order_cols].reindex(cluster_order)
+    if proteins_df.shape[1] > 1:
+        # only cluster when there is more than 1 expressed gene
+        cluster_order = leaves_list(linkage(proteins_df_clustered, optimal_ordering=True)).tolist()
+        gene_order = leaves_list(linkage(proteins_df_clustered.transpose(), optimal_ordering=True)).tolist()
+        gene_order_cols = proteins_df_clustered.columns.values[gene_order]
+        cluster_order = [proteins_df_clustered.index[x] for x in cluster_order]
+        proteins_df_clustered = proteins_df_clustered[gene_order_cols].reindex(cluster_order)
 
     unique_labels = set(np.unique(labels))
     unique_labels = unique_labels - set([-1])

@@ -386,11 +386,6 @@ def make_plots(run_path: Path, patch_json: str = "{}", generation: int = None,
 
         plt.close("all")
 
-        # Visualize umap and clusters
-        if not args.phenotype_1d:
-            umap_heatmap_cluster_plot(proteins, cells)
-            plt.savefig(figures_path / f"umap_heatmap_cluster_{prefix}{best_agent['id']}.png", dpi=300)
-
     make_movie(development_morphs_pruned, cells,
                figures_path / f"development_morph{n_morphs_prune}_pruned.mp4")
 
