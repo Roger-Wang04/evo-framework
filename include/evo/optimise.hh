@@ -31,7 +31,7 @@ constexpr std::size_t DEFAULT_MAX_ITER = 100;
 template <class T>
 inline T minimise_scalar_bounded(const std::function<T(T)> &fun, double lower_bound,
                                  double upper_bound,
-                                 double xatol = DEFAULT_TOLERANCE,
+                                 doublet xatol = DEFAULT_TOLERANCE,
                                  std::size_t max_iter = DEFAULT_MAX_ITER) {
   double a = lower_bound;
   double b = upper_bound;
