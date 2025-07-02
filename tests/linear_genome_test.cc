@@ -119,15 +119,8 @@ TEST(LinearGenome, NonRegulatoryGeneTFBSs) {
   // Now, if we update the parameters such that genes 7 & 8 are non-regulatory,
   // these gene types shouldn't pop up in the initial genomes TFBS types.
   Parameters params_nonregulatory;
-  std::vector<std::size_t> non_regulatory_gene_ids = {7, 8};
-
-  for (const auto non_regulatory_gene_id : non_regulatory_gene_ids) {
-    params_nonregulatory.regulatory_gene_ids.erase(
-        std::remove(params_nonregulatory.regulatory_gene_ids.begin(),
-                    params_nonregulatory.regulatory_gene_ids.end(),
-                    non_regulatory_gene_id),
-        params_nonregulatory.regulatory_gene_ids.end());
-  }
+  std::unordered_set<std::size_t> non_regulatory_gene_ids = {7, 8};
+  params_nonregulatory.nonregulatory_gene_ids = non_regulatory_gene_ids;
 
   std::map<std::size_t, std::size_t> tfbs_gene_type_count_nonreg;
   for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
@@ -177,6 +170,9 @@ TEST(LinearGenome, NonRegulatoryGeneTFBSs) {
         }
       }
     }
+
+    // and do some general mutations
+    genome.mutate(params_nonregulatory, RNG);
 
     // count again after mutations
     for (const auto &gene : genome.chromosome) {

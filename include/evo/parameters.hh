@@ -25,6 +25,7 @@ struct Parameters {
   double init_substrate_conc;
   std::vector<std::tuple<std::size_t, std::size_t, std::size_t>> dimer_reactions;
   std::unordered_set<std::size_t> dimer_gene_ids;
+  std::unordered_set<std::size_t> nonregulatory_gene_ids;
   std::size_t constitutive_gene_type;
   double constitutive_gene_conc;
   bool use_housekeeping_gene;
@@ -51,7 +52,6 @@ struct Parameters {
 
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
-  std::vector<std::size_t> regulatory_gene_ids;
   std::size_t n_diff_gene_types;
   std::size_t n_signal_gene_types;
   std::size_t n_avg_initial_tfbs;
@@ -119,6 +119,7 @@ inline Parameters::Parameters() {
   for (const auto &[_a, _b, dimer_gene] : dimer_reactions) {
     dimer_gene_ids.insert(dimer_gene);
   }
+  nonregulatory_gene_ids = {};
   constitutive_gene_type = 0;  // 0 is the morphogen gene
   constitutive_gene_conc = 600.0;
   use_housekeeping_gene = false;
@@ -140,12 +141,6 @@ inline Parameters::Parameters() {
   dt = 0.2;
 
   n_gene_types = 12;
-
-  // Make all genes regulatory by default
-  for (std::size_t gene_id = 0; gene_id < n_gene_types; gene_id++) {
-    regulatory_gene_ids.push_back(gene_id);
-  }
-
   n_diff_gene_types = 3;
   n_signal_gene_types = 3;
   n_avg_initial_tfbs = 2;
@@ -200,16 +195,17 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
 
     n_dev_steps, fitness_n_dev_steps, fitness_fixed_bullseye, n_dev_cells,
     diffusion_coeff, protein_decay, k_pigment, k_pigment_eq, init_substrate_conc,
-    dimer_reactions, dimer_gene_ids, constitutive_gene_type, constitutive_gene_conc,
-    use_housekeeping_gene, housekeeping_gene_type, housekeeping_gene_initial_conc,
+    dimer_reactions, dimer_gene_ids, nonregulatory_gene_ids, constitutive_gene_type,
+    constitutive_gene_conc, use_housekeeping_gene, housekeeping_gene_type,
+    housekeeping_gene_initial_conc,
 
     dt,
 
     per_gene_penalty, per_tfbs_penalty,
 
-    n_gene_types, regulatory_gene_ids, n_diff_gene_types, n_signal_gene_types,
-    n_avg_initial_tfbs, init_max_expr, init_decay_rate, init_dimer_assoc_rate,
-    init_dimer_dissoc_rate, init_binding_affinity,
+    n_gene_types, n_diff_gene_types, n_signal_gene_types, n_avg_initial_tfbs,
+    init_max_expr, init_decay_rate, init_dimer_assoc_rate, init_dimer_dissoc_rate,
+    init_binding_affinity,
 
     max_gene_max_expr, min_gene_max_expr, max_gene_decay, min_gene_decay,
     max_gene_dimer_assoc_dissoc, min_gene_dimer_assoc_dissoc, max_tfbs_binding_aff,

@@ -38,8 +38,9 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
   // Discrete uniform distribution used for sampling the gene type of TFBSs.
   // Chooses an index into regulatory_gene_ids to ensure the sampling of only
   // regulatory genes.
+  const auto regulatory_gene_ids = get_regulatory_gene_ids(params);
   std::uniform_int_distribution<std::size_t> tfbs_gene_dist(
-      0, params.regulatory_gene_ids.size() - 1);
+      0, regulatory_gene_ids.size() - 1);
 
   // Discrete uniform distribution with mean n_avg_initial_tfbs with a = 1 gives
   // b = 2*n_avg_initial_tfbs - 1. Used for determining the random initial
@@ -59,8 +60,7 @@ void LinearGenome::init_random(const Parameters &params, rng::RNG &rng) {
 
       // Create random TFBSs for the gene if it's not a dimer
       for (std::size_t i = 0; i < rand_n_tfbs; i++) {
-        const std::size_t tfbs_gene_id =
-            params.regulatory_gene_ids[tfbs_gene_dist(rng)];
+        const std::size_t tfbs_gene_id = regulatory_gene_ids[tfbs_gene_dist(rng)];
         const double tfbs_weight = TFBS::random_weight(rng);
         new_gene.tfbss.emplace_back(tfbs_gene_id, tfbs_weight, params);
 
@@ -376,9 +376,10 @@ void LinearGenome::mutate_tfbs_weight_rev(TFBS &tfbs) { tfbs.weight = -tfbs.weig
 
 void LinearGenome::mutate_tfbs_type_change(TFBS &tfbs, const Parameters &params,
                                            rng::RNG &rng) {
+  const auto regulatory_gene_ids = get_regulatory_gene_ids(params);
   std::uniform_int_distribution<std::size_t> tfbs_gene_dist(
-      0, params.regulatory_gene_ids.size() - 1);
-  tfbs.gene_id = params.regulatory_gene_ids[tfbs_gene_dist(rng)];
+      0, regulatory_gene_ids.size() - 1);
+  tfbs.gene_id = regulatory_gene_ids[tfbs_gene_dist(rng)];
 }
 
 void LinearGenome::mutate_tfbs_binding_aff_change(TFBS &tfbs,
@@ -483,13 +484,14 @@ void LinearGenome::mutate_gene_duplicate(const std::vector<Gene> &duplicated_gen
 
 std::size_t LinearGenome::mutate_tfbs_innovate(const Parameters &params,
                                                rng::RNG &rng) {
+  const auto regulatory_gene_ids = get_regulatory_gene_ids(params);
   std::uniform_int_distribution<std::size_t> tfbs_gene_dist(
-      0, params.regulatory_gene_ids.size() - 1);
+      0, regulatory_gene_ids.size() - 1);
   std::uniform_int_distribution<std::size_t> genome_gene_dist(0,
                                                               chromosome.size() - 1);
 
   // Generate random gene id and weight of new TFBS
-  const std::size_t tfbs_gene_id = params.regulatory_gene_ids[tfbs_gene_dist(rng)];
+  const std::size_t tfbs_gene_id = regulatory_gene_ids[tfbs_gene_dist(rng)];
   const double tfbs_weight = TFBS::random_weight(rng);
 
   TFBS new_tfbs(tfbs_gene_id, tfbs_weight, params);
@@ -565,6 +567,19 @@ void LinearGenome::mutate_whole_genome_duplicate(
 
 [[nodiscard]] bool LinearGenome::is_only_copy(std::size_t gene_id) const {
   return gene_id_counts.at(gene_id) == 1;
+}
+
+std::vector<std::size_t> LinearGenome::get_regulatory_gene_ids(
+    const Parameters &params) const {
+  std::vector<std::size_t> regulatory_gene_ids;
+  regulatory_gene_ids.reserve(params.n_gene_types);
+  for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
+    if (!params.nonregulatory_gene_ids.contains(gene_id)) {
+      regulatory_gene_ids.push_back(gene_id);
+    }
+  }
+
+  return regulatory_gene_ids;
 }
 
 void LinearGenome::track_genome_mutations(
