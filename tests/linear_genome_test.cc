@@ -1,8 +1,9 @@
 #include "evo/genotypes/linear_genome.hh"
-#include "analyse-bin/prune.hh"
-#include "test_utils.hh"
 
 #include <gtest/gtest.h>
+
+#include "analyse-bin/prune.hh"
+#include "test_utils.hh"
 
 rng::RNG RNG = rng::init_seeded_rng(12);
 
@@ -77,13 +78,122 @@ TEST(LinearGenome, AverageTFBSRandomInitalisation) {
       EXPECT_EQ(count, 1);
     }
 
-    cum_avg_n_tfbs += (double)cum_n_tfbs_sum/(double)genome.n_genes;
+    cum_avg_n_tfbs += (double)cum_n_tfbs_sum / (double)genome.n_genes;
   }
 
   // The average number of TFBS per gene should approach params.n_avg_initial_tfbs
   const double avg_n_tfbs_per_gene = cum_avg_n_tfbs / (double)REPETITIONS;
-  const double delta_n_tfbs_per_gene = std::abs(params.n_avg_initial_tfbs - avg_n_tfbs_per_gene);
+  const double delta_n_tfbs_per_gene =
+      std::abs(params.n_avg_initial_tfbs - avg_n_tfbs_per_gene);
   EXPECT_LT(delta_n_tfbs_per_gene, 2.0e-1);
+}
+
+TEST(LinearGenome, NonRegulatoryGeneTFBSs) {
+  Parameters params;
+  disable_dimers(params);
+
+  const std::size_t REPETITIONS = 1e4;
+
+  // With default parameters, all genes are regulatory genes, and we expect to
+  // see all gene types in the TFBS types.
+  std::map<std::size_t, std::size_t> tfbs_gene_type_count = {};
+  for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
+    tfbs_gene_type_count[gene_id] = 0;
+  }
+
+  for (std::size_t i = 0; i < REPETITIONS; i++) {
+    LinearGenome genome;
+    genome.init_random(params, RNG);
+
+    for (const auto &gene : genome.chromosome) {
+      for (const auto &tfbs : gene.tfbss) {
+        tfbs_gene_type_count[tfbs.gene_id] += 1;
+      }
+    }
+  }
+
+  for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
+    EXPECT_GT(tfbs_gene_type_count[gene_id], 0);
+  }
+
+  // Now, if we update the parameters such that genes 7 & 8 are non-regulatory,
+  // these gene types shouldn't pop up in the initial genomes TFBS types.
+  Parameters params_nonregulatory;
+  std::vector<std::size_t> non_regulatory_gene_ids = {7, 8};
+
+  for (const auto non_regulatory_gene_id : non_regulatory_gene_ids) {
+    params_nonregulatory.regulatory_gene_ids.erase(
+        std::remove(params_nonregulatory.regulatory_gene_ids.begin(),
+                    params_nonregulatory.regulatory_gene_ids.end(),
+                    non_regulatory_gene_id),
+        params_nonregulatory.regulatory_gene_ids.end());
+  }
+
+  std::map<std::size_t, std::size_t> tfbs_gene_type_count_nonreg;
+  for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
+    tfbs_gene_type_count_nonreg[gene_id] = 0;
+  }
+
+  for (std::size_t i = 0; i < REPETITIONS; i++) {
+    LinearGenome genome;
+    genome.init_random(params_nonregulatory, RNG);
+
+    // check counts after initialisation
+    for (const auto &gene : genome.chromosome) {
+      for (const auto &tfbs : gene.tfbss) {
+        tfbs_gene_type_count_nonreg[tfbs.gene_id] += 1;
+      }
+    }
+  }
+
+  for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
+    if (std::find(non_regulatory_gene_ids.begin(), non_regulatory_gene_ids.end(),
+                  gene_id) != non_regulatory_gene_ids.end()) {
+      EXPECT_EQ(tfbs_gene_type_count_nonreg[gene_id], 0);
+    } else {
+      EXPECT_GT(tfbs_gene_type_count_nonreg[gene_id], 0);
+    }
+  }
+
+  // reset counter, do the same setup but now do some TFBS mutations that can
+  // change gene types and check if the counts still make sense
+  for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
+    tfbs_gene_type_count_nonreg[gene_id] = 0;
+  }
+
+  const std::size_t N_MUTATIONS = 50;
+
+  for (std::size_t i = 0; i < REPETITIONS; i++) {
+    LinearGenome genome;
+    genome.init_random(params_nonregulatory, RNG);
+
+    // do some mutations that change the gene types
+    for (std::size_t n = 0; n < N_MUTATIONS; n++) {
+      genome.mutate_tfbs_innovate(params_nonregulatory, RNG);
+
+      for (auto &gene : genome.chromosome) {
+        for (auto &tfbs : gene.tfbss) {
+          genome.mutate_tfbs_type_change(tfbs, params_nonregulatory, RNG);
+        }
+      }
+    }
+
+    // count again after mutations
+    for (const auto &gene : genome.chromosome) {
+      for (const auto &tfbs : gene.tfbss) {
+        tfbs_gene_type_count_nonreg[tfbs.gene_id] += 1;
+      }
+    }
+  }
+
+  for (std::size_t gene_id = 0; gene_id < params.n_gene_types; gene_id++) {
+    if (std::find(non_regulatory_gene_ids.begin(), non_regulatory_gene_ids.end(),
+                  gene_id) != non_regulatory_gene_ids.end()) {
+      EXPECT_EQ(tfbs_gene_type_count_nonreg[gene_id], 0);
+    } else {
+      EXPECT_GT(tfbs_gene_type_count_nonreg[gene_id], 0);
+    }
+  }
 }
 
 TEST(LinearGenome, DimerHasNoTFBSs) {
@@ -92,7 +202,7 @@ TEST(LinearGenome, DimerHasNoTFBSs) {
 
   params.dimer_gene_ids = {11};
   params.dimer_reactions = {
-    {9, 10, 11}  // 9 + 10 <-> 11
+      {9, 10, 11}  // 9 + 10 <-> 11
   };
 
   const std::size_t REPETITIONS = 1000;
@@ -166,23 +276,23 @@ TEST(LinearGenome, MutationRatesCorrect) {
   const std::size_t REPETITIONS = 3e5;
 
   std::map<MutationType, std::size_t> mutation_counts = {
-    {MutationType::GeneDuplication, 0},
-    {MutationType::GeneDeletion, 0},
-    {MutationType::GeneChangeMaxExpr, 0},
-    {MutationType::GeneChangeDecayRate, 0},
+      {MutationType::GeneDuplication, 0},
+      {MutationType::GeneDeletion, 0},
+      {MutationType::GeneChangeMaxExpr, 0},
+      {MutationType::GeneChangeDecayRate, 0},
 
-    {MutationType::TFBSReverseWeight, 0},
-    {MutationType::TFBSDuplication, 0},
-    {MutationType::TFBSDeletion, 0},
-    {MutationType::TFBSChangeType, 0},
-    {MutationType::TFBSChangeBindingAffinity, 0}
-  };
+      {MutationType::TFBSReverseWeight, 0},
+      {MutationType::TFBSDuplication, 0},
+      {MutationType::TFBSDeletion, 0},
+      {MutationType::TFBSChangeType, 0},
+      {MutationType::TFBSChangeBindingAffinity, 0}};
 
   LinearGenome genome;
   genome.init_random(params, RNG);
 
   for (std::size_t i = 0; i < REPETITIONS; i++) {
-    std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+    std::vector<GeneMutations> mutations =
+        genome.generate_genome_mutations(params, RNG);
 
     for (const auto &gene_mutations : mutations) {
       if (auto gene_mutation = gene_mutations.gene_mutation) {
@@ -201,20 +311,20 @@ TEST(LinearGenome, MutationRatesCorrect) {
   const std::size_t n_tfbs = genome.n_tfbs;
 
   std::map<MutationType, double> expected_mutation_rates = {
-    {MutationType::GeneDuplication, params.prob_gene_duplication * n_genes},
-    {MutationType::GeneDeletion, params.prob_gene_deletion * n_genes},
-    {MutationType::GeneChangeMaxExpr, params.prob_gene_max_expr_change * n_genes},
-    {MutationType::GeneChangeDecayRate, params.prob_gene_decay_change * n_genes},
+      {MutationType::GeneDuplication, params.prob_gene_duplication * n_genes},
+      {MutationType::GeneDeletion, params.prob_gene_deletion * n_genes},
+      {MutationType::GeneChangeMaxExpr, params.prob_gene_max_expr_change * n_genes},
+      {MutationType::GeneChangeDecayRate, params.prob_gene_decay_change * n_genes},
 
-    {MutationType::TFBSReverseWeight, params.prob_tfbs_weight_rev * n_tfbs},
-    {MutationType::TFBSDuplication, params.prob_tfbs_duplication * n_tfbs},
-    {MutationType::TFBSDeletion, params.prob_tfbs_deletion * n_tfbs},
-    {MutationType::TFBSChangeType, params.prob_tfbs_type_change * n_tfbs},
-    {MutationType::TFBSChangeBindingAffinity, params.prob_tfbs_binding_aff_change * n_tfbs}
-  };
+      {MutationType::TFBSReverseWeight, params.prob_tfbs_weight_rev * n_tfbs},
+      {MutationType::TFBSDuplication, params.prob_tfbs_duplication * n_tfbs},
+      {MutationType::TFBSDeletion, params.prob_tfbs_deletion * n_tfbs},
+      {MutationType::TFBSChangeType, params.prob_tfbs_type_change * n_tfbs},
+      {MutationType::TFBSChangeBindingAffinity,
+       params.prob_tfbs_binding_aff_change * n_tfbs}};
 
   for (const auto &[key, expected_mutation_rate] : expected_mutation_rates) {
-    const double mutation_occured_rate = mutation_counts[key]/(double)REPETITIONS;
+    const double mutation_occured_rate = mutation_counts[key] / (double)REPETITIONS;
     const double delta = std::abs(mutation_occured_rate - expected_mutation_rate);
     EXPECT_LT(delta, 5.0e-3);
   }
@@ -231,15 +341,15 @@ TEST(LinearGenome, DimerMutationRatesCorrect) {
   const std::size_t REPETITIONS = 1e5;
 
   std::map<MutationType, std::size_t> mutation_counts = {
-    {MutationType::GeneChangeDimerAssociationRate, 0},
-    {MutationType::GeneChangeDimerDissociationRate, 0}
-  };
+      {MutationType::GeneChangeDimerAssociationRate, 0},
+      {MutationType::GeneChangeDimerDissociationRate, 0}};
 
   LinearGenome genome;
   genome.init_random(params, RNG);
 
   for (std::size_t i = 0; i < REPETITIONS; i++) {
-    std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+    std::vector<GeneMutations> mutations =
+        genome.generate_genome_mutations(params, RNG);
 
     for (const auto &gene_mutations : mutations) {
       if (auto gene_mutation = gene_mutations.gene_mutation) {
@@ -257,14 +367,13 @@ TEST(LinearGenome, DimerMutationRatesCorrect) {
   const std::size_t n_genes = genome.n_genes;
 
   std::map<MutationType, double> expected_mutation_rates = {
-    {MutationType::GeneChangeDimerAssociationRate,
-     params.prob_gene_dimer_association_change * n_genes},
-    {MutationType::GeneChangeDimerDissociationRate,
-     params.prob_gene_dimer_dissociation_change * n_genes}
-  };
+      {MutationType::GeneChangeDimerAssociationRate,
+       params.prob_gene_dimer_association_change * n_genes},
+      {MutationType::GeneChangeDimerDissociationRate,
+       params.prob_gene_dimer_dissociation_change * n_genes}};
 
   for (const auto &[key, expected_mutation_rate] : expected_mutation_rates) {
-    const double mutation_occured_rate = mutation_counts[key]/(double)REPETITIONS;
+    const double mutation_occured_rate = mutation_counts[key] / (double)REPETITIONS;
     const double delta = std::abs(mutation_occured_rate - expected_mutation_rate);
     EXPECT_LT(delta, 5.0e-3);
   }
@@ -283,7 +392,8 @@ TEST(LinearGenome, GeneDuplication) {
   const std::size_t initial_n_tfbs = genome.n_tfbs;
   const std::size_t initial_length = genome.length;
 
-  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+  std::vector<GeneMutations> mutations =
+      genome.generate_genome_mutations(params, RNG);
 
   // Gene duplication should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -308,7 +418,8 @@ TEST(LinearGenome, GeneDuplication) {
   // Single occurance of the gene _before_ duplicating
   EXPECT_EQ(gene_n_occurences, 1);
 
-  auto single_gene_dup = std::vector<GeneMutations>(mutations.begin(), mutations.begin() + 1);
+  auto single_gene_dup =
+      std::vector<GeneMutations>(mutations.begin(), mutations.begin() + 1);
   genome.apply_mutations(single_gene_dup, params, RNG);
 
   const std::size_t after_n_genes = genome.n_genes;
@@ -360,7 +471,8 @@ TEST(LinearGenome, GeneDeletion) {
   const std::size_t initial_n_tfbs = genome.n_tfbs;
   const std::size_t initial_length = genome.length;
 
-  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+  std::vector<GeneMutations> mutations =
+      genome.generate_genome_mutations(params, RNG);
 
   // Gene deletion should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -403,7 +515,8 @@ TEST(LinearGenome, GeneChangeMaxExpr) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+  std::vector<GeneMutations> mutations =
+      genome.generate_genome_mutations(params, RNG);
 
   // Gene max expr change should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -444,7 +557,8 @@ TEST(LinearGenome, GeneChangeDecayRate) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+  std::vector<GeneMutations> mutations =
+      genome.generate_genome_mutations(params, RNG);
 
   // Gene decay rate change should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -483,7 +597,8 @@ TEST(LinearGenome, GeneDimerAssocChange) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+  std::vector<GeneMutations> mutations =
+      genome.generate_genome_mutations(params, RNG);
 
   // Gene association rate change should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -526,7 +641,8 @@ TEST(LinearGenome, GeneDimerDissocChange) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+  std::vector<GeneMutations> mutations =
+      genome.generate_genome_mutations(params, RNG);
 
   // Gene association rate change should have been triggered for every gene
   for (const auto &gene_mutations : mutations) {
@@ -569,7 +685,8 @@ TEST(LinearGenome, TFBSReverseWeight) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+  std::vector<GeneMutations> mutations =
+      genome.generate_genome_mutations(params, RNG);
 
   // TFBS weight reverse should have been triggered for every TFBS
   for (const auto &gene_mutations : mutations) {
@@ -613,7 +730,8 @@ TEST(LinearGenome, TFBSBindingAffinity) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+  std::vector<GeneMutations> mutations =
+      genome.generate_genome_mutations(params, RNG);
 
   // TFBS weight reverse should have been triggered for every TFBS
   for (const auto &gene_mutations : mutations) {
@@ -641,7 +759,8 @@ TEST(LinearGenome, TFBSBindingAffinity) {
 
       EXPECT_NE(tfbs_before.binding_affinity, tfbs_after.binding_affinity);
       // Ensure its square is updated correctly
-      EXPECT_EQ(tfbs_after.binding_affinity2, tfbs_after.binding_affinity * tfbs_after.binding_affinity);
+      EXPECT_EQ(tfbs_after.binding_affinity2,
+                tfbs_after.binding_affinity * tfbs_after.binding_affinity);
 
       // Other attributes should remain unchanged
       EXPECT_EQ(tfbs_before.gene_id, tfbs_after.gene_id);
@@ -659,7 +778,8 @@ TEST(LinearGenome, TFBSDuplication) {
   LinearGenome genome;
   genome.init_random(params, RNG);
 
-  std::vector<GeneMutations> mutations = genome.generate_genome_mutations(params, RNG);
+  std::vector<GeneMutations> mutations =
+      genome.generate_genome_mutations(params, RNG);
 
   // TFBS duplication should have been triggered for every TFBS
   for (const auto &gene_mutations : mutations) {
@@ -765,8 +885,8 @@ TEST(LinearGenome, WholeGenomeDuplicationDimers) {
   // We have two dimer genes
   params.dimer_gene_ids = {10, 11};
   params.dimer_reactions = {
-    {1, 2, 10},  // 1 + 2 <-> 10
-    {2, 3, 11}   // 2 + 3 <-> 11
+      {1, 2, 10},  // 1 + 2 <-> 10
+      {2, 3, 11}   // 2 + 3 <-> 11
   };
 
   set_probabilities_zero(params);

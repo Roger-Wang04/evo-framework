@@ -21,8 +21,7 @@ struct Parameters {
   double diffusion_coeff;
   double protein_decay;
   double k_pigment;
-  double KM_pigment;
-  double KHp4;
+  double k_pigment_eq;
   double init_substrate_conc;
   std::vector<std::tuple<std::size_t, std::size_t, std::size_t>> dimer_reactions;
   std::unordered_set<std::size_t> dimer_gene_ids;
@@ -52,6 +51,7 @@ struct Parameters {
 
   // Linear Genome GPM paramters
   std::size_t n_gene_types;
+  std::vector<std::size_t> regulatory_gene_ids;
   std::size_t n_diff_gene_types;
   std::size_t n_signal_gene_types;
   std::size_t n_avg_initial_tfbs;
@@ -108,12 +108,10 @@ inline Parameters::Parameters() {
   n_dev_cells = 320;
   diffusion_coeff = 5.0;
   protein_decay = 0.2;
-  k_pigment = 50.0;  // effective rate constant, units concentration/time
-  KM_pigment = 200.0;
-  KHp4 = std::pow(200.0, 4);  // 200^4
+  k_pigment = 2.0;
+  k_pigment_eq = 1.0;
   init_substrate_conc = 400.0;
   // NOTE: dimer reactions will only be enabled if USE_DIMERS is definied
-  // (see top of this file, or pass as compilation flag)
   dimer_reactions = {
       {9, 10, 7}  // Heterodimer reaction: 9 + 10 <-> 7
   };
@@ -142,6 +140,12 @@ inline Parameters::Parameters() {
   dt = 0.2;
 
   n_gene_types = 12;
+
+  // Make all genes regulatory by default
+  for (std::size_t gene_id = 0; gene_id < n_gene_types; gene_id++) {
+    regulatory_gene_ids.push_back(gene_id);
+  }
+
   n_diff_gene_types = 3;
   n_signal_gene_types = 3;
   n_avg_initial_tfbs = 2;
@@ -195,7 +199,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     c_x, c_y, c_r, e_x, e_y, e_r,
 
     n_dev_steps, fitness_n_dev_steps, fitness_fixed_bullseye, n_dev_cells,
-    diffusion_coeff, protein_decay, k_pigment, KM_pigment, KHp4, init_substrate_conc,
+    diffusion_coeff, protein_decay, k_pigment, k_pigment_eq, init_substrate_conc,
     dimer_reactions, dimer_gene_ids, constitutive_gene_type, constitutive_gene_conc,
     use_housekeeping_gene, housekeeping_gene_type, housekeeping_gene_initial_conc,
 
@@ -203,9 +207,9 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
 
     per_gene_penalty, per_tfbs_penalty,
 
-    n_gene_types, n_diff_gene_types, n_signal_gene_types, n_avg_initial_tfbs,
-    init_max_expr, init_decay_rate, init_dimer_assoc_rate, init_dimer_dissoc_rate,
-    init_binding_affinity,
+    n_gene_types, regulatory_gene_ids, n_diff_gene_types, n_signal_gene_types,
+    n_avg_initial_tfbs, init_max_expr, init_decay_rate, init_dimer_assoc_rate,
+    init_dimer_dissoc_rate, init_binding_affinity,
 
     max_gene_max_expr, min_gene_max_expr, max_gene_decay, min_gene_decay,
     max_gene_dimer_assoc_dissoc, min_gene_dimer_assoc_dissoc, max_tfbs_binding_aff,
