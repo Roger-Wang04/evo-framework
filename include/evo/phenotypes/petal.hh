@@ -76,13 +76,21 @@ class PetalPhenotype {
   std::vector<double> antho_pigments;
   std::vector<double> flavo_pigments;
   std::vector<double> substrate;
+  std::vector<double> antho_ES;
+  std::vector<double> flavo_ES;
 
   // Runge-Kutta integration variables
+  std::vector<double> antho_k;
+  std::vector<double> flavo_k;
   std::vector<double> substrate_k;
+
+  // substrate slopes at beginning (k1) and midpoint (k2) of interval
   std::vector<double> k1_anthos;
   std::vector<double> k1_flavos;
+  std::vector<double> k1_substrate;
   std::vector<double> k2_anthos;
   std::vector<double> k2_flavos;
+  std::vector<double> k2_substrate;
 
 # ifdef USE_STOCHASTIC_DIFF
   std::vector<double> G1_anthos;
@@ -175,15 +183,22 @@ class PetalPhenotype {
   double df_dt_stoch_G(double rate, double W2) const;
 # endif
 
-  void update_pigment_states(const Parameters &params);
+  //void update_pigment_states(const Parameters &params); //deprecate this method
   void prepare_rk_pigment_states(const std::vector<double> &antho_ks,
                                  const std::vector<double> &flavo_ks,
+                                 const std::vector<double> &substrate_ks,
                                  double mult,
                                  const Parameters &params);
-  void pigment_rk_step(std::vector<double> &k_anthos, std::vector<double> &k_flavos,
-                       const Parameters &params);
+  void pigment_rk_step( std::vector<double> &k_anthos, 
+                        std::vector<double> &k_flavos, 
+                        std::vector<double> &k_substrate, 
+                        const Parameters &params);
   double da_dt(std::size_t n, const Parameters &params) const;
   double df_dt(std::size_t n, const Parameters &params) const;
+  double dS_dt(std::size_t n, const Parameters &params) const;
+  void calc_ES(std::size_t n, const Parameters &params);
+  std::tuple<double, double, double> normalize_dS_dt(
+    double da, double df, std::size_t n, const Parameters &params);
 #endif
 
 #ifdef USE_DIMERS

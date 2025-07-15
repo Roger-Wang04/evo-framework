@@ -92,6 +92,12 @@ struct Parameters {
   double std_tfbs_binding_aff;
   double std_gene_dimer_assoc_dissoc;
 
+
+  // Pigment enzyme kinetics
+  double k_cat_antho;
+  double k_cat_flavo;
+  double Km_pigment;
+
   Parameters();
 };
 

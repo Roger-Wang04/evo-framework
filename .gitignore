@@ -199,4 +199,11 @@ cython_debug/
 
 analysis_output/
 results/
+
+#vscode config
+.markdownlint.json
 .vscode/
+
+
+# Roger's specific debug folder
+debug_test/

@@ -18,7 +18,7 @@ constexpr static std::size_t PRIG_GENE_TYPE = 7;
 constexpr static std::size_t DIG_GENE_TYPE = 8;
 
 // The target concentration of purple and cream cells
-constexpr static double EXPRESSION_TARGET_CONC = 200.0;
+constexpr static double EXPRESSION_TARGET_CONC = 400.0; // 400/(600-400) = 2x differenece
 
 /**
  * @brief Collection of all morphologies. Each morphology is read once from disk
@@ -85,12 +85,16 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype, const Parameters &param
       flavo_pigments(params.n_dev_cells, 0.0),
       substrate(params.n_dev_cells, params.init_substrate_conc),
 
+      antho_k(params.n_dev_cells, 0.0),
+      flavo_k(params.n_dev_cells, 0.0),
       substrate_k(params.n_dev_cells, 0.0),
 
       k1_anthos(params.n_dev_cells, 0.0),
       k1_flavos(params.n_dev_cells, 0.0),
+      k1_substrate(params.n_dev_cells, 0.0),
       k2_anthos(params.n_dev_cells, 0.0),
-      k2_flavos(params.n_dev_cells, 0.0)
+      k2_flavos(params.n_dev_cells, 0.0),
+      k2_substrate(params.n_dev_cells, 0.0)
 #ifdef USE_STOCHASTIC_DIFF
       ,
       G1_anthos(params.n_dev_cells, 0.0),
@@ -500,28 +504,28 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
             protein_states_k.begin());
   cell_cell_signalling(params);
 #ifdef USE_PIGMENT
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    substrate_k[n] = substrate_mm(substrate[n], params);
-  }
+  antho_k = antho_pigments;
+  flavo_k = flavo_pigments;
+  substrate_k = substrate;
 #endif
 
   // Calculate k1 values, i.e. just the derivatives at this point
   mrna_protein_rk_step(k1_mrnas, k1_proteins, params);
 #ifdef USE_PIGMENT
-  pigment_rk_step(k1_anthos, k1_flavos, params);
+  pigment_rk_step(k1_anthos, k1_flavos,k1_substrate, params);
 #endif
 
   // Prepare state variables for sampling derivatives at point x + 2/3*dt*k1
   prepare_rk_mrna_protein_states(k1_mrnas, k1_proteins, TWO_THIRDS * params.dt,
                                  params);
 #ifdef USE_PIGMENT
-  prepare_rk_pigment_states(k1_anthos, k1_flavos, TWO_THIRDS * params.dt, params);
+  prepare_rk_pigment_states(k1_anthos, k1_flavos, k1_substrate, TWO_THIRDS * params.dt, params);
 #endif
 
   // Calculate k2 values
   mrna_protein_rk_step(k2_mrnas, k2_proteins, params);
 #ifdef USE_PIGMENT
-  pigment_rk_step(k2_anthos, k2_flavos, params);
+  pigment_rk_step(k2_anthos, k2_flavos, k2_substrate, params);
 #endif
 
   // Next, update the state variables. We use Ralston's second-order method,
@@ -566,7 +570,12 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
   }
 
 #ifdef USE_PIGMENT
-  update_pigment_states(params);
+  //update_pigment_states(params);
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      antho_pigments[n] += params.dt * (0.25 * k1_anthos[n] + 0.75 * k2_anthos[n]);
+      flavo_pigments[n] += params.dt * (0.25 * k1_flavos[n] + 0.75 * k2_flavos[n]);
+      substrate[n] += params.dt * (0.25 * k1_substrate[n] + 0.75 * k2_substrate[n]);
+    }
 #endif
 
 #ifdef USE_DIMERS
@@ -1019,18 +1028,18 @@ void PetalPhenotype::pigment_rk_step_stoch(std::vector<double> &k_anthos,
 }
 #endif
 
-void PetalPhenotype::update_pigment_states(const Parameters &params) {
-  // Update pigment and substrate values
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    const double antho_dt = params.dt * (0.25 * k1_anthos[n] + 0.75 * k2_anthos[n]);
-    const double flavo_dt = params.dt * (0.25 * k1_flavos[n] + 0.75 * k2_flavos[n]);
+// void PetalPhenotype::update_pigment_states(const Parameters &params) {
+//   // Update pigment and substrate values
+//   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+//     const double antho_dt = params.dt * (0.25 * k1_anthos[n] + 0.75 * k2_anthos[n]);
+//     const double flavo_dt = params.dt * (0.25 * k1_flavos[n] + 0.75 * k2_flavos[n]);
 
-    antho_pigments[n] += antho_dt;
-    flavo_pigments[n] += flavo_dt;
-    // dS/dt = -(da/dt + dF/dt)
-    substrate[n] += -(antho_dt + flavo_dt);
-  }
-}
+//     antho_pigments[n] += antho_dt;
+//     flavo_pigments[n] += flavo_dt;
+//     // dS/dt = -(da/dt + dF/dt)
+//     substrate[n] += -(antho_dt + flavo_dt);
+//   }
+// }
 
 /**
  * @brief This method prepares a copy of the current state's pigment variables
@@ -1039,51 +1048,116 @@ void PetalPhenotype::update_pigment_states(const Parameters &params) {
  *
  * @param antho_ks k_ns of the anthocyanins
  * @param flavo_ks k_ns of the flavonols
+ * @param substrate_ks ns of the substrate
  * @param mult Multiplier of the increment
  * @param params Parameters
  */
 void PetalPhenotype::prepare_rk_pigment_states(const std::vector<double> &antho_ks,
                                                const std::vector<double> &flavo_ks,
+                                               const std::vector<double> &substrate_ks,
                                                double mult,
                                                const Parameters &params) {
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    // dS/dt = -(da/dt + dF/dt)
-    const double inc = mult * -(antho_ks[n] + flavo_ks[n]);
-
-    substrate_k[n] = substrate_mm(substrate[n] + inc, params);
+    antho_k[n] = antho_pigments[n] + mult * antho_ks[n];
+    flavo_k[n] = flavo_pigments[n] + mult * flavo_ks[n];
+    substrate_k[n] = substrate[n] + mult * substrate_ks[n];
   }
 }
 
+/**
+ * @brief This method calculate derivatives of the anthocyanin and flavonol
+ *
+ * @param k_anthos k_n of the anthocyanins
+ * @param k_flavos k_n of the flavonols
+ * @param k_substrate k_n of the substrate
+ * @param params Parameters
+ */
 void PetalPhenotype::pigment_rk_step(std::vector<double> &k_anthos,
                                      std::vector<double> &k_flavos,
+                                     std::vector<double> &k_substrate,
                                      const Parameters &params) {
   // Calculate k_n for anthocyanin and flavonol pigments
+  double da_intermediate;
+  double df_intermediate;
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    k_anthos[n] = da_dt(n, params);
-    k_flavos[n] = df_dt(n, params);
+    // calculate ES concentration within cell
+    calc_ES(n, params);
+    da_intermediate = da_dt(n, params);
+    df_intermediate = df_dt(n, params);
+    auto [da, df, ds] = normalize_dS_dt(da_intermediate, df_intermediate, n, params);
+    k_anthos[n] = da;
+    k_flavos[n] = df;
+    k_substrate[n] = ds;
   }
 }
 
-[[nodiscard]] double substrate_mm(double S, const Parameters &params) {
-  return math::hill(S, params.KM_pigment) * params.k_pigment;
-}
+// [[nodiscard]] double substrate_mm(double S, const Parameters &params) {
+//   return math::hill(S, params.KM_pigment) * params.k_pigment;
+// }
 
+void PetalPhenotype::calc_ES(std::size_t n,
+                                           const Parameters &params) {
+  // Calculate the anthocyanin and flavonol ES concentrations
+  const auto antho_E = protein_states[PRIG_GENE_TYPE][n];
+  const auto flavo_E = protein_states[DIG_GENE_TYPE][n];
+  const auto substrate = substrate_k[n];
+  const double b_2 = 
+    antho_E * antho_E +
+    2 * antho_E * flavo_E +
+    2 * antho_E * params.Km_pigment -
+    2 * antho_E * substrate +
+    flavo_E * flavo_E +
+    2 * flavo_E * params.Km_pigment -
+    2 * flavo_E * substrate +
+    params.Km_pigment * params.Km_pigment +
+    2 * params.Km_pigment * substrate +
+    substrate * substrate;
+
+  const double b = std::sqrt(b_2);
+  const double a = antho_E + 
+                   flavo_E + 
+                   params.Km_pigment + 
+                   substrate;
+  
+  const double c = 2 * (antho_E + flavo_E);
+
+  antho_ES[n] = antho_E * (a - b) / c;
+  flavo_ES[n] = flavo_E * (a - b) / c;
+
+}
 [[nodiscard]] double PetalPhenotype::da_dt(std::size_t n,
                                            const Parameters &params) const {
-  const double prig = protein_states_k[PRIG_GENE_TYPE][n];
-  const double prig2 = prig * prig;
-  const double prig4 = prig2 * prig2;
-
-  return math::hill(prig4, params.KHp4) * substrate_k[n];
+  return antho_ES[n] * params.k_cat_antho;
 }
 
 [[nodiscard]] double PetalPhenotype::df_dt(std::size_t n,
                                            const Parameters &params) const {
-  const double dig = protein_states_k[DIG_GENE_TYPE][n];
-  const double dig2 = dig * dig;
-  const double dig4 = dig2 * dig2;
+  return flavo_ES[n] * params.k_cat_flavo;
+}
 
-  return math::hill(dig4, params.KHp4) * substrate_k[n];
+/**
+ * @brief This method normalizes the change in anthocyanin and flavonol
+ * concentrations to the maximum substrate concentration.
+ *
+ * @param da Change in anthocyanin concentration
+ * @param df Change in flavonol concentration
+ * @param n Cell index
+ * @param params Parameters
+ * @return A pair containing the normalized rate of anthocyanin and flavonol
+ *         synthesis, and the new substrate rate of change.
+ */
+[[nodiscard]] std::tuple<double, double, double> PetalPhenotype::normalize_dS_dt(
+    double da, double df, std::size_t n, const Parameters &params) {
+  // Calculate the total change in substrate concentration
+  const double dS = -(da + df);
+
+  // If the substrate concentration is negative, we need to scale down the
+  // anthocyanin and flavonol concentrations proportionally
+  const double dS_new = std::min(substrate_k[n] / params.dt , -dS);
+  da *= dS_new / dS;
+  df *= dS_new / dS;
+
+  return {da, df, dS_new};
 }
 #endif
 
