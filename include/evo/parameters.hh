@@ -31,6 +31,7 @@ struct Parameters {
   bool use_housekeeping_gene;
   std::size_t housekeeping_gene_type;
   double housekeeping_gene_initial_conc;
+  double noise_modifier;
 
   std::size_t n_morphologies;
   std::string morphology_database;
@@ -125,6 +126,7 @@ inline Parameters::Parameters() {
   use_housekeeping_gene = false;
   housekeeping_gene_type = 11;
   housekeeping_gene_initial_conc = 200.0;
+  noise_modifier = 1.0;
 
   n_morphologies = 1000;
   morphology_database = "./databases/petal_database_320_voronoi_n1000_gradient";
@@ -197,7 +199,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     diffusion_coeff, protein_decay, k_pigment, k_pigment_eq, init_substrate_conc,
     dimer_reactions, dimer_gene_ids, nonregulatory_gene_ids, constitutive_gene_type,
     constitutive_gene_conc, use_housekeeping_gene, housekeeping_gene_type,
-    housekeeping_gene_initial_conc,
+    housekeeping_gene_initial_conc, noise_modifier,
 
     dt,
 

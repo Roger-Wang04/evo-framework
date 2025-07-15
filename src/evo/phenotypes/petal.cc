@@ -809,17 +809,17 @@ void PetalPhenotype::prepare_rk_mrna_protein_states_stoch(
     if (!Gene::is_dimer(gene_types[gene_i], params)) {
       for (std::size_t n = 0; n < params.n_dev_cells; n++) {
         mrna_states_k[gene_i][n] =
-            mrna_states[gene_i][n] +
-            mult * (mrna_ks[gene_i][n] * params.dt + mrna_Gs[gene_i][n]);
+            std::abs(mrna_states[gene_i][n] +
+                     mult * (mrna_ks[gene_i][n] * params.dt + mrna_Gs[gene_i][n]));
       }
     }
   }
 
   for (const auto gene_id : unique_gene_ids) {
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-      protein_states_k[gene_id][n] =
+      protein_states_k[gene_id][n] = std::abs(
           protein_states[gene_id][n] +
-          mult * (protein_ks[gene_id][n] * params.dt + protein_Gs[gene_id][n]);
+          mult * (protein_ks[gene_id][n] * params.dt + protein_Gs[gene_id][n]));
     }
   }
 
@@ -842,12 +842,19 @@ void PetalPhenotype::mrna_protein_rk_step_stoch(CellsConcentrations &k_mrnas,
         double enhancer = dmrna_dt_enhancer(gene_i, n, tfbs_offset);
         double decay = dmrna_dt_decay(gene_i, n);
 
+#ifdef USE_ITO_SDE
+        const double ito_corr =
+            dmrna_dt_stoch_ito_correction(gene_i, n, enhancer, decay);
+        k_mrnas[gene_i][n] = enhancer - decay + ito_corr;
+#else
         k_mrnas[gene_i][n] = enhancer - decay;
+#endif
 
         double W1 = Ws_mrna[gene_i][rn];
         double W2 = Ws_mrna[gene_i][rn + 1];
 
-        G_mrnas[gene_i][n] = dmrna_dt_stoch_G(enhancer, decay, W1, W2);
+        G_mrnas[gene_i][n] =
+            dmrna_dt_stoch_G(enhancer, decay, W1, W2, params.noise_modifier);
       }
     }
 
@@ -863,12 +870,19 @@ void PetalPhenotype::mrna_protein_rk_step_stoch(CellsConcentrations &k_mrnas,
       double transl = dprotein_dt_translation(gene_copies, n);
       double decay = dprotein_dt_decay(gene_id, n, params);
 
+#ifdef USE_ITO_SDE
+      const double ito_corr =
+          dprotein_dt_stoch_ito_correction(gene_id, n, transl, decay, params);
+      k_proteins[gene_id][n] = transl - decay + ito_corr;
+#else
       k_proteins[gene_id][n] = transl - decay;
+#endif
 
       double W1 = Ws_protein[gene_id][rn];
       double W2 = Ws_protein[gene_id][rn + 1];
 
-      G_proteins[gene_id][n] = dprotein_dt_stoch_G(transl, decay, W1, W2);
+      G_proteins[gene_id][n] =
+          dprotein_dt_stoch_G(transl, decay, W1, W2, params.noise_modifier);
     }
   }
 }
@@ -894,10 +908,21 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 }
 
 #ifdef USE_STOCHASTIC_DIFF
-[[nodiscard]] inline double PetalPhenotype::dmrna_dt_stoch_G(double enhancer,
-                                                             double decay, double W1,
-                                                             double W2) const {
-  return W1 * std::sqrt(std::abs(enhancer)) - W2 * std::sqrt(std::abs(decay));
+[[nodiscard]] inline double PetalPhenotype::dmrna_dt_stoch_G(
+    double enhancer, double decay, double W1, double W2,
+    double noise_modifier) const {
+  return noise_modifier *
+         (W1 * std::sqrt(std::abs(enhancer)) - W2 * std::sqrt(std::abs(decay)));
+}
+
+[[nodiscard]] inline double PetalPhenotype::dmrna_dt_stoch_ito_correction(
+    double gene_i, std::size_t n, double enhancer, double decay) const {
+  if (decay < 1e-3) {
+    return 0.0;
+  }
+
+  const double gene_decay_coeff = genes_decay_rates[gene_i];
+  return gene_decay_coeff / 4.0 * (1.0 - std::sqrt(std::abs(enhancer/decay)));
 }
 #endif
 
@@ -972,11 +997,22 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 }
 
 #ifdef USE_STOCHASTIC_DIFF
-[[nodiscard]] inline double PetalPhenotype::dprotein_dt_stoch_G(double transl,
-                                                                double decay,
-                                                                double W1,
-                                                                double W2) const {
-  return W1 * std::sqrt(std::abs(transl)) - W2 * std::sqrt(std::abs(decay));
+[[nodiscard]] inline double PetalPhenotype::dprotein_dt_stoch_G(
+    double transl, double decay, double W1, double W2, double noise_modifier) const {
+  return noise_modifier *
+         (W1 * std::sqrt(std::abs(transl)) - W2 * std::sqrt(std::abs(decay)));
+}
+
+[[nodiscard]] inline double PetalPhenotype::dprotein_dt_stoch_ito_correction(
+    double gene_id, std::size_t n, double transl, double decay,
+    const Parameters &params) const {
+  if (decay < 1e-3) {
+    return 0.0;
+  }
+
+  const double decay_coeff = params.protein_decay;
+
+  return decay_coeff / 4.0 * (1.0 - std::sqrt(std::abs(transl/decay)));
 }
 #endif
 
