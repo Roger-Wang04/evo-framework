@@ -92,7 +92,7 @@ class PetalPhenotype {
   std::vector<double> k2_flavos;
   std::vector<double> k2_substrate;
 
-# ifdef USE_STOCHASTIC_DIFF
+#ifdef USE_STOCHASTIC_DIFF
   std::vector<double> G1_anthos;
   std::vector<double> G1_flavos;
   std::vector<double> G2_anthos;
@@ -100,7 +100,7 @@ class PetalPhenotype {
 
   std::vector<double> Ws_antho;
   std::vector<double> Ws_flavo;
-# endif
+#endif
 #endif
 
   PetalPhenotype() = default;
@@ -140,10 +140,17 @@ class PetalPhenotype {
                                   const Parameters &params);
 
   // Stochastic part of the mRNA differential equation
-  double dmrna_dt_stoch_G(double enhancer, double decay, double W1, double W2) const;
+  double dmrna_dt_stoch_G(double enhancer, double decay, double W1, double W2,
+                          double noise_modifier) const;
+  double dmrna_dt_stoch_ito_correction(double gene_i, std::size_t n, double enhancer,
+                                       double decay) const;
+
   // Stochastic part of the protein differential equation
-  double dprotein_dt_stoch_G(double enhancer, double decay, double W1,
-                             double W2) const;
+  double dprotein_dt_stoch_G(double enhancer, double decay, double W1, double W2,
+                             double noise_modifier) const;
+  double dprotein_dt_stoch_ito_correction(double gene_id, std::size_t n,
+                                          double transl, double decay,
+                                          const Parameters &params) const;
 #endif
   void set_constitutive_gene_states(std::size_t gene_i, const Parameters &params);
   double get_tfbs_activity(std::size_t tfbs_offset, std::size_t n) const;

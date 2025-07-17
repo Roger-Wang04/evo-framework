@@ -21,16 +21,17 @@ struct Parameters {
   double diffusion_coeff;
   double protein_decay;
   double k_pigment;
-  double KM_pigment;
-  double KHp4;
+  double k_pigment_eq;
   double init_substrate_conc;
   std::vector<std::tuple<std::size_t, std::size_t, std::size_t>> dimer_reactions;
   std::unordered_set<std::size_t> dimer_gene_ids;
+  std::unordered_set<std::size_t> nonregulatory_gene_ids;
   std::size_t constitutive_gene_type;
   double constitutive_gene_conc;
   bool use_housekeeping_gene;
   std::size_t housekeeping_gene_type;
   double housekeeping_gene_initial_conc;
+  double noise_modifier;
 
   std::size_t n_morphologies;
   std::string morphology_database;
@@ -114,12 +115,8 @@ inline Parameters::Parameters() {
   n_dev_cells = 320;
   diffusion_coeff = 5.0;
   protein_decay = 0.2;
-  k_pigment = 50.0;  // effective rate constant, units concentration/time
-  KM_pigment = 200.0;
-  KHp4 = std::pow(200.0, 4);  // 200^4
   init_substrate_conc = 600.0;
   // NOTE: dimer reactions will only be enabled if USE_DIMERS is definied
-  // (see top of this file, or pass as compilation flag)
   dimer_reactions = {
       {9, 10, 7}  // Heterodimer reaction: 9 + 10 <-> 7
   };
@@ -127,11 +124,13 @@ inline Parameters::Parameters() {
   for (const auto &[_a, _b, dimer_gene] : dimer_reactions) {
     dimer_gene_ids.insert(dimer_gene);
   }
+  nonregulatory_gene_ids = {};
   constitutive_gene_type = 0;  // 0 is the morphogen gene
   constitutive_gene_conc = 600.0;
   use_housekeeping_gene = false;
   housekeeping_gene_type = 11;
   housekeeping_gene_initial_conc = 200.0;
+  noise_modifier = 1.0;
 
   n_morphologies = 1000;
   morphology_database = "./databases/petal_database_320_voronoi_n1000_gradient";
@@ -208,9 +207,10 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     c_x, c_y, c_r, e_x, e_y, e_r,
 
     n_dev_steps, fitness_n_dev_steps, fitness_fixed_bullseye, n_dev_cells,
-    diffusion_coeff, protein_decay, k_pigment, KM_pigment, KHp4, init_substrate_conc,
-    dimer_reactions, dimer_gene_ids, constitutive_gene_type, constitutive_gene_conc,
-    use_housekeeping_gene, housekeeping_gene_type, housekeeping_gene_initial_conc,
+    diffusion_coeff, protein_decay, k_pigment, k_pigment_eq, init_substrate_conc,
+    dimer_reactions, dimer_gene_ids, nonregulatory_gene_ids, constitutive_gene_type,
+    constitutive_gene_conc, use_housekeeping_gene, housekeeping_gene_type,
+    housekeeping_gene_initial_conc, noise_modifier,
 
     dt,
 

@@ -240,6 +240,7 @@ class LinearGenome {
   void mutate_whole_genome_duplicate(const Parameters &params);
   std::size_t mutate_tfbs_innovate(const Parameters &params, rng::RNG &rng);
   bool is_only_copy(std::size_t gene_id) const;
+  std::vector<std::size_t> get_regulatory_gene_ids(const Parameters &params) const;
 
   auto operator<=>(const LinearGenome &) const = default;
 
