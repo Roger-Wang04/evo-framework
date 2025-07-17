@@ -117,7 +117,7 @@ inline Parameters::Parameters() {
   k_pigment = 50.0;  // effective rate constant, units concentration/time
   KM_pigment = 200.0;
   KHp4 = std::pow(200.0, 4);  // 200^4
-  init_substrate_conc = 400.0;
+  init_substrate_conc = 600.0;
   // NOTE: dimer reactions will only be enabled if USE_DIMERS is definied
   // (see top of this file, or pass as compilation flag)
   dimer_reactions = {
@@ -187,7 +187,14 @@ inline Parameters::Parameters() {
   std_gene_decay = 0.01;
   std_gene_dimer_assoc_dissoc = 0.002;
   std_tfbs_binding_aff = 10.0;
+
+  // Pigment enzyme kinetics
+  k_cat_antho = 0.30;  // effective rate constant, units concentration/time
+  k_cat_flavo = 0.30;  // effective rate constant, units concentration/time
+  Km_pigment = 60.0;  // Michaelis-Menten constant
+
 }
+
 
 // Serialization setup --- each field in Parameters should be present here as
 // well
@@ -224,7 +231,10 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     prob_tfbs_type_change, prob_tfbs_binding_aff_change, prob_tfbs_innovation,
 
     std_gene_max_expr, std_gene_decay, std_gene_dimer_assoc_dissoc,
-    std_tfbs_binding_aff)
+    std_tfbs_binding_aff,
+
+    k_cat_antho, k_cat_flavo, Km_pigment
+  )
 
 inline Parameters json_patch_parameters(const Parameters &params,
                                         const json &patch) {

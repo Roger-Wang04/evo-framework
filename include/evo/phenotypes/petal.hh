@@ -176,7 +176,8 @@ class PetalPhenotype {
   void pigment_rk_step_stoch(std::vector<double> &k_anthos,
                              std::vector<double> &k_flavos,
                              std::vector<double> &antho_Gs,
-                             std::vector<double> &flavo_Gs,
+                             std::vector<double> &flavo_Gs,,
+                             double dt,
                              const Parameters &params);
 
   double da_dt_stoch_G(double rate, double W1) const;
@@ -192,13 +193,16 @@ class PetalPhenotype {
   void pigment_rk_step( std::vector<double> &k_anthos, 
                         std::vector<double> &k_flavos, 
                         std::vector<double> &k_substrate, 
+                        const double dt,
                         const Parameters &params);
   double da_dt(std::size_t n, const Parameters &params) const;
   double df_dt(std::size_t n, const Parameters &params) const;
   double dS_dt(std::size_t n, const Parameters &params) const;
   void calc_ES(std::size_t n, const Parameters &params);
+  void check_states_pigment(const Parameters &params) const;
   std::tuple<double, double, double> normalize_dS_dt(
-    double da, double df, std::size_t n, const Parameters &params);
+    double da, double df, std::size_t n, double dt, const Parameters &params);
+  void cap_pigment_values(const Parameters &params);
 #endif
 
 #ifdef USE_DIMERS
