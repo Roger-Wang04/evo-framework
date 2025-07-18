@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-set(CMAKE_CXX_COMPILER g++)
+set(CMAKE_CXX_COMPILER clang++)
 
 project(evo
   VERSION 1.0
@@ -42,6 +42,11 @@ if(STOCH)
   add_compile_definitions(USE_STOCHASTIC_DIFF)
 endif()
 
+option(ITO_SDE "Build stochastic integration with Ito SDE" OFF)
+if(ITO_SDE)
+  add_compile_definitions(USE_ITO_SDE)
+endif()
+
 option(PIGMENT "Build code with pigments" OFF)
 if(PIGMENT)
   add_compile_definitions(USE_PIGMENT)
@@ -51,6 +56,7 @@ MESSAGE(STATUS "============= USER VARIABLES ===========")
 MESSAGE(STATUS "Architecture type: " ${ARCH})
 MESSAGE(STATUS "Build type: " ${CMAKE_BUILD_TYPE})
 MESSAGE(STATUS "Stochastic integration: " ${STOCH})
+MESSAGE(STATUS "Ito SDE: " ${ITO_SDE})
 MESSAGE(STATUS "Pigments: " ${PIGMENT})
 MESSAGE(STATUS "========================================")
 
