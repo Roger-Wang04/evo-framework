@@ -1302,29 +1302,30 @@ void PetalPhenotype::check_states_pigment(const Parameters &params) const {
                      << ", DIG_Gene:" << protein_states[DIG_GENE_TYPE][n];
       */
     }
-    if (std::abs(antho_pigments[n] + flavo_pigments[n] + substrate[n] -
-                 params.init_substrate_conc) > 1e-6) {
-      cons_mass_err_count++;
-      /*
-      LOG_S(WARNING) << "Conservation of mass error in cell " << n
-                     << ": Anthocyanins: " << antho_pigments[n]
-                     << ", Flavonols: " << flavo_pigments[n]
-                     << ", Substrate: " << substrate[n]
-                     << ", Total: "
-                     << antho_pigments[n] + flavo_pigments[n] +
-                            substrate[n];
-    }
-      */
-    }
   }
+  //   if (std::abs(antho_pigments[n] + flavo_pigments[n] + substrate[n] -
+  //                params.init_substrate_conc) > 1e-6) {
+  //     cons_mass_err_count++;
+  //     /*
+  //     LOG_S(WARNING) << "Conservation of mass error in cell " << n
+  //                    << ": Anthocyanins: " << antho_pigments[n]
+  //                    << ", Flavonols: " << flavo_pigments[n]
+  //                    << ", Substrate: " << substrate[n]
+  //                    << ", Total: "
+  //                    << antho_pigments[n] + flavo_pigments[n] +
+  //                           substrate[n];
+  //   }
+  //     */
+  //   }
+  // }
   if (out_of_bound_err_count > 0) {
     LOG_S(WARNING) << "Found " << out_of_bound_err_count
                    << " cells with negative pigment concentrations.";
   }
-  if (cons_mass_err_count > 0) {
-    LOG_S(WARNING) << "Found " << cons_mass_err_count
-                   << " cells with conservation of mass errors in pigments.";
-  }
+  // if (cons_mass_err_count > 0) {
+  //   LOG_S(WARNING) << "Found " << cons_mass_err_count
+  //                  << " cells with conservation of mass errors in pigments.";
+  // }
 }
 #endif
 

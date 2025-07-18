@@ -47,17 +47,11 @@ if(PIGMENT)
   add_compile_definitions(USE_PIGMENT)
 endif()
 
-option(PIGMENT "Build code with pigments in debug mode" OFF)
-if(PIGMENT_DEBUG)
-  add_compile_definitions(USE_PIGMENT_DEBUG)
-endif()
-
 MESSAGE(STATUS "============= USER VARIABLES ===========")
 MESSAGE(STATUS "Architecture type: " ${ARCH})
 MESSAGE(STATUS "Build type: " ${CMAKE_BUILD_TYPE})
 MESSAGE(STATUS "Stochastic integration: " ${STOCH})
 MESSAGE(STATUS "Pigments: " ${PIGMENT})
-MESSAGE(STATUS "Pigments debug: " ${PIGMENT_DEBUG})
 MESSAGE(STATUS "========================================")
 
 # External libraries
