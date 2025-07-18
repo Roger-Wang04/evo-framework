@@ -864,8 +864,8 @@ TEST(PetalPhenotype, PigmentConcervationMass) {
   }
 
   for (std::size_t i = 0; i < params.n_dev_steps; i++) {
-    
     petal.intracellular_dynamics(params);
+
     for (std::size_t n = 0; n < params.n_dev_cells; n++) {
       // Ensure the substrate is conserved
       petal.mrna_states[1][n] = INIT_MRNA;
@@ -878,17 +878,18 @@ TEST(PetalPhenotype, PigmentConcervationMass) {
       EXPECT_GE(petal.substrate[n], 0.0);
       EXPECT_GE(petal.antho_ES[n], 0.0);
       EXPECT_GE(petal.flavo_ES[n], 0.0);
-      EXPECT_LE(petal.protein_states[7][n] - petal.protein_states[8][n], 1e-5) 
-      << "antho_E" << petal.protein_states[7][n]
-      << " flavo_E" << petal.protein_states[8][n];
-      EXPECT_LE(petal.antho_ES[n] - petal.flavo_ES[n], 1e-5);
+
+      EXPECT_LE(petal.protein_states[7][n] - petal.protein_states[8][n], 1e-12)
+        << "antho_E" << petal.protein_states[7][n]
+        << " flavo_E" << petal.protein_states[8][n];
+      EXPECT_LE(petal.antho_ES[n] - petal.flavo_ES[n], 1e-12);
     }
   }
   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
     // Ensure the substrate is conserved
 
-    EXPECT_LE(std::abs(petal.antho_pigments[n] - petal.flavo_pigments[n]), 1e-6);
-    EXPECT_LE(petal.substrate[n], 1e-6);
+    EXPECT_LE(std::abs(petal.antho_pigments[n] - petal.flavo_pigments[n]), 1e-12);
+    EXPECT_LE(petal.substrate[n], 1e-12);
 
   }
 }

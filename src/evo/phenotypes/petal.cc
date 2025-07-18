@@ -1173,37 +1173,30 @@ void PetalPhenotype::calc_ES(std::size_t n, const Parameters &params) {
                    << ", Substrate: " << substrate_k[n];
     */
   }
+
   const auto antho_E = protein_states_k[PRIG_GENE_TYPE][n];
   const auto flavo_E = protein_states_k[DIG_GENE_TYPE][n];
   const auto substrate = substrate_k[n];
-  const auto anthoE2 = antho_E * antho_E;
-  const auto flavoE2 = flavo_E * flavo_E;
-  const double b_2 = // do horner's method in next implementation
-      anthoE2 + 2 * antho_E * flavo_E + 2 * antho_E * params.Km_pigment -
-      2 * antho_E * substrate + flavoE2 + 2 * flavo_E * params.Km_pigment -
-      2 * flavo_E * substrate + params.Km_pigment * params.Km_pigment +
-      2 * params.Km_pigment * substrate + substrate * substrate;
 
-  if (b_2 < 0.0) {  // only possible if any value is < 0
-    err_flag = true;
-    /*    LOG_S(WARNING) << "Negative b_2 in cell " << n
-                   << ": Anthocyanins: " << antho_E
-                   << ", Flavonols: " << flavo_E
-                   << ", Substrate: " << substrate
-                   << ", b_2: " << b_2;
-    */
-  }
-  const double b = (b_2 > 0.0) ? std::sqrt(b_2) : 0.0;  //
-  const double a = antho_E + flavo_E + params.Km_pigment + substrate;
-  const double c = 2 * (antho_E + flavo_E);
-  const auto scaler = (a-b) /c;
-  if (scaler > 1e-16) {  //TODO: change this to the better numerics
-    antho_ES[n] = antho_E * scaler;
-    flavo_ES[n] = flavo_E * scaler;
-  } else {
-    antho_ES[n] = 0.0;
-    flavo_ES[n] = 0.0;
-  }
+  const double a = antho_E + flavo_E;
+  const double b = params.Km_pigment + antho_E + flavo_E + substrate;
+  const double c = substrate;
+
+  const double discriminant = b*b - 4 * c;
+  const double sqrt_disc = std::sqrt(discriminant);
+
+  // Numerically stable quadratic solve, see
+  // https://math.stackexchange.com/questions/4000135/quadratic-formula-fails-numerically-at-small-a-coefficients/4000145#4000145
+  const double x_small = [&]{
+    if (b > 0.0) {
+      return (2.0 * c) / (b + sqrt_disc);
+    } else {
+      return (b - sqrt_disc) / (2.0 * a);
+    }
+  }();
+
+  antho_ES[n] = antho_E * x_small;
+  flavo_ES[n] = flavo_E * x_small;
 }
 
 [[nodiscard]] double PetalPhenotype::da_dt(std::size_t n,
