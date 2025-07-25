@@ -190,7 +190,6 @@ class PetalPhenotype {
                              std::vector<double> &antho_Gs,
                              std::vector<double> &flavo_Gs,
                              std::vector<double> &substrate_Gs,
-                             double dt,
                              const Parameters &params);
 
   double da_dt_stoch_G(double rate, double Wa, double noise_modifier) const;
