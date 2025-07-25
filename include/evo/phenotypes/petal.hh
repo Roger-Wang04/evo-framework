@@ -95,8 +95,10 @@ class PetalPhenotype {
 #ifdef USE_STOCHASTIC_DIFF
   std::vector<double> G1_anthos;
   std::vector<double> G1_flavos;
+  std::vector<double> G1_substrate;
   std::vector<double> G2_anthos;
   std::vector<double> G2_flavos;
+  std::vector<double> G2_substrate;
 
   std::vector<double> Ws_antho;
   std::vector<double> Ws_flavo;
@@ -172,43 +174,45 @@ class PetalPhenotype {
                      const std::vector<std::size_t> &gene_copies, std::size_t n,
                      const Parameters &params) const;
 #ifdef USE_PIGMENT
-# ifdef USE_STOCHASTIC_DIFF
-  void update_pigment_states_stoch(const Parameters &params);
+#ifdef USE_STOCHASTIC_DIFF
+  void update_pigment_states_stoch(const Parameters &params, const double mult1,
+                                   const double mult2);
   void prepare_rk_pigment_states_stoch(const std::vector<double> &antho_ks,
                                        const std::vector<double> &flavo_ks,
+                                       const std::vector<double> &substrate_ks,
                                        const std::vector<double> &antho_Gs,
                                        const std::vector<double> &flavo_Gs,
-                                       double mult,
-                                       const Parameters &params);
+                                       const std::vector<double> &substrate_Gs,
+                                       double mult, const Parameters &params);
   void pigment_rk_step_stoch(std::vector<double> &k_anthos,
                              std::vector<double> &k_flavos,
+                             std::vector<double> &k_substrate,
                              std::vector<double> &antho_Gs,
-                             std::vector<double> &flavo_Gs,,
+                             std::vector<double> &flavo_Gs,
+                             std::vector<double> &substrate_Gs,
                              double dt,
                              const Parameters &params);
 
-  double da_dt_stoch_G(double rate, double W1) const;
-  double df_dt_stoch_G(double rate, double W2) const;
-# endif
+  double da_dt_stoch_G(double rate, double Wa, double noise_modifier) const;
+  double df_dt_stoch_G(double rate, double Wf, double noise_modifier) const;
+#endif
 
-  //void update_pigment_states(const Parameters &params); //deprecate this method
+  // void update_pigment_states(const Parameters &params); //deprecate this method
   void prepare_rk_pigment_states(const std::vector<double> &antho_ks,
                                  const std::vector<double> &flavo_ks,
                                  const std::vector<double> &substrate_ks,
-                                 double mult,
-                                 const Parameters &params);
-  void pigment_rk_step( std::vector<double> &k_anthos, 
-                        std::vector<double> &k_flavos, 
-                        std::vector<double> &k_substrate, 
-                        const double dt,
-                        const Parameters &params);
+                                 double mult, const Parameters &params);
+  void pigment_rk_step(std::vector<double> &k_anthos, std::vector<double> &k_flavos,
+                       std::vector<double> &k_substrate, const double dt,
+                       const Parameters &params);
   double da_dt(std::size_t n, const Parameters &params) const;
   double df_dt(std::size_t n, const Parameters &params) const;
   double dS_dt(std::size_t n, const Parameters &params) const;
   void calc_ES(std::size_t n, const Parameters &params);
   void check_states_pigment(const Parameters &params) const;
-  std::tuple<double, double, double> normalize_dS_dt(
-    double da, double df, std::size_t n, double dt, const Parameters &params);
+  std::tuple<double, double, double> normalize_dS_dt(double da, double df,
+                                                     std::size_t n, double dt,
+                                                     const Parameters &params);
   void cap_pigment_values(const Parameters &params);
 #endif
 
