@@ -101,8 +101,10 @@ PetalPhenotype::PetalPhenotype(const Genotype &genotype, const Parameters &param
       ,
       G1_anthos(params.n_dev_cells, 0.0),
       G1_flavos(params.n_dev_cells, 0.0),
+      G1_substrate(params.n_dev_cells, 0.0),
       G2_anthos(params.n_dev_cells, 0.0),
       G2_flavos(params.n_dev_cells, 0.0),
+      G2_substrate(params.n_dev_cells, 0.0),
 
       Ws_antho(params.n_dev_cells, 0.0),
       Ws_flavo(params.n_dev_cells, 0.0)
@@ -263,8 +265,10 @@ void PetalPhenotype::reset(const Genotype &genotype, const Parameters &params) {
 #ifdef USE_STOCHASTIC_DIFF
   G1_anthos = std::vector<double>(n_dev_cells, 0.0);
   G1_flavos = std::vector<double>(n_dev_cells, 0.0);
+  G1_substrate = std::vector<double>(n_dev_cells, 0.0);
   G2_anthos = std::vector<double>(n_dev_cells, 0.0);
   G2_flavos = std::vector<double>(n_dev_cells, 0.0);
+  G2_substrate = std::vector<double>(n_dev_cells, 0.0);
 
   Ws_antho = std::vector<double>(n_dev_cells, 0.0);
   Ws_flavo = std::vector<double>(n_dev_cells, 0.0);
@@ -538,17 +542,17 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
 #ifdef USE_PIGMENT
   pigment_rk_step(k2_anthos, k2_flavos, k2_substrate, ONE_THIRD * params.dt, params);
 #endif
-  //cap_pigment_values();
-  // Next, update the state variables. We use Ralston's second-order method,
-  // which has a minimum local error bound
-  // (https://www.ams.org/journals/mcom/1962-16-080/S0025-5718-1962-0150954-0/).
-  // Its Butcher tableau is as follows:
-  //   0  |  0    0
-  //  2/3 | 2/3   0
-  //  ---------------
-  //      | 1/4  3/4
+  // cap_pigment_values();
+  //  Next, update the state variables. We use Ralston's second-order method,
+  //  which has a minimum local error bound
+  //  (https://www.ams.org/journals/mcom/1962-16-080/S0025-5718-1962-0150954-0/).
+  //  Its Butcher tableau is as follows:
+  //    0  |  0    0
+  //   2/3 | 2/3   0
+  //   ---------------
+  //       | 1/4  3/4
   //
-  // That is, y_{n+1} = y_n + (Δt)(1/4 * k1 + 3/4 * k2)
+  //  That is, y_{n+1} = y_n + (Δt)(1/4 * k1 + 3/4 * k2)
 
   // Update mRNA values
   for (std::size_t gene_i = 0; gene_i < mrna_states.size(); gene_i++) {
@@ -587,7 +591,7 @@ void PetalPhenotype::intracellular_dynamics(const Parameters &params) {
     flavo_pigments[n] += params.dt * (0.25 * k1_flavos[n] + 0.75 * k2_flavos[n]);
     substrate[n] += params.dt * (0.25 * k1_substrate[n] + 0.75 * k2_substrate[n]);
   }
-  //cap_pigment_values(params);
+  // cap_pigment_values(params);
 #endif
 
 #ifdef USE_DIMERS
@@ -661,6 +665,8 @@ void PetalPhenotype::mrna_protein_rk_step(CellsConcentrations &k_mrnas,
 // Stochastic intracellular dynamic functions
 // ----------------------------------------------
 //
+constexpr static double ONE_FOURTH = 1.0 / 4.0;
+constexpr static double THREE_FOURTHS = 3.0 / 4.0;
 
 #ifdef USE_STOCHASTIC_DIFF
 void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
@@ -674,9 +680,9 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
             protein_states_k.begin());
   cell_cell_signalling(params);
 #ifdef USE_PIGMENT
-  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
-    substrate_k[n] = substrate_mm(substrate[n], params);
-  }
+  antho_k = antho_pigments;
+  flavo_k = flavo_pigments;
+  substrate_k = substrate;
 #endif
 
   generate_intracellular_random_numbers(params, rng);
@@ -684,21 +690,23 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
   // Calculate k1 values, i.e. just the derivatives at this point
   mrna_protein_rk_step_stoch(k1_mrnas, k1_proteins, G1_mrnas, G1_proteins, params);
 #ifdef USE_PIGMENT
-  pigment_rk_step_stoch(k1_anthos, k1_flavos, G1_anthos, G1_flavos, params);
+  pigment_rk_step_stoch(k1_anthos, k1_flavos, k1_substrate, G1_anthos, G1_flavos,
+                        G1_substrate, params);
 #endif
 
   // Prepare state variables for sampling derivatives at point x + 2/3*dt*k1
   prepare_rk_mrna_protein_states_stoch(k1_mrnas, k1_proteins, G1_mrnas, G1_proteins,
                                        TWO_THIRDS, params);
 #ifdef USE_PIGMENT
-  prepare_rk_pigment_states_stoch(k1_anthos, k1_flavos, G1_anthos, G1_flavos,
-                                  TWO_THIRDS * params.dt, params);
+  prepare_rk_pigment_states_stoch(k1_anthos, k1_flavos, k1_substrate, G1_anthos,
+                                  G1_flavos, G1_substrate, TWO_THIRDS, params);
 #endif
 
   // Calculate k2 values
   mrna_protein_rk_step_stoch(k2_mrnas, k2_proteins, G2_mrnas, G2_proteins, params);
 #ifdef USE_PIGMENT
-  pigment_rk_step_stoch(k2_anthos, k2_flavos, G2_anthos, G2_flavos, params);
+  pigment_rk_step_stoch(k2_anthos, k2_flavos, k2_substrate, G2_anthos, G2_flavos,
+                        G2_substrate, params);
 #endif
 
   // We use the same Ralston's second-order method for the SDEs as we do for
@@ -751,7 +759,7 @@ void PetalPhenotype::intracellular_dynamics_stoch(const Parameters &params,
   }
 
 #ifdef USE_PIGMENT
-  update_pigment_states_stoch(params);
+  update_pigment_states_stoch(params, ONE_FOURTH, THREE_FOURTHS);
 #endif
 
 #ifdef USE_DIMERS
@@ -805,8 +813,22 @@ void PetalPhenotype::generate_intracellular_random_numbers(const Parameters &par
       }
     }
   }
+#ifdef USE_PIGMENT
+  // for pigment only 1 rnd is needed per pigment, so a pair of rnd is generated of
+  // length n_dev_cells
+  for (std::size_t n = 0, rn = 0; n < params.n_dev_cells / (N_SIMD_RANDS);
+       n++, rn += N_SIMD_RANDS) {
+    auto arands = rng.next_doubles_simd();
+    auto frands = rng.next_doubles_simd();
 
-  // TODO: pigment random numbers
+    math::generate_wiener_random(arands, frands, sqrt_dt_vec);
+
+    for (std::size_t i = 0; i < N_SIMD_RANDS; i++) {
+      Ws_antho[rn + i] = arands[i];
+      Ws_flavo[rn + i] = frands[i];
+    }
+  }
+#endif
 }
 
 /**
@@ -943,7 +965,7 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
   }
 
   const double gene_decay_coeff = genes_decay_rates[gene_i];
-  return gene_decay_coeff / 4.0 * (1.0 - std::sqrt(std::abs(enhancer/decay)));
+  return gene_decay_coeff / 4.0 * (1.0 - std::sqrt(std::abs(enhancer / decay)));
 }
 #endif
 
@@ -1033,7 +1055,7 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 
   const double decay_coeff = params.protein_decay;
 
-  return decay_coeff / 4.0 * (1.0 - std::sqrt(std::abs(transl/decay)));
+  return decay_coeff / 4.0 * (1.0 - std::sqrt(std::abs(transl / decay)));
 }
 #endif
 
@@ -1046,35 +1068,112 @@ void PetalPhenotype::set_constitutive_gene_states(std::size_t gene_i,
 
 #ifdef USE_PIGMENT
 #ifdef USE_STOCHASTIC_DIFF
-void PetalPhenotype::update_pigment_states_stoch(const Parameters &params) {
-  // TODO
+/**
+ * Update pigment_States using the stochastic Runge-Kutta method.
+ * This method caps max rate of pigment production to prevent occurrence of negative
+ * pigment values.
+ * It distributes increment of S evenly into antho and flavo pigments.
+ * @param params Parameters
+ * @param mult1 Multiplier for the first increment
+ * @param mult2 Multiplier for the second increment
+ */
+void PetalPhenotype::update_pigment_states_stoch(const Parameters &params,
+                                                 const double mult1,
+                                                 const double mult2) {
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    auto d_antho = mult1 * (k1_anthos[n] + G1_anthos[n]) +
+                   mult2 * (k2_anthos[n] + G2_anthos[n]);
+    auto d_flavo = mult1 * (k1_flavos[n] + G1_flavos[n]) +
+                   mult2 * (k2_flavos[n] + G2_flavos[n]);
+    if (d_antho + antho_pigments[n] < 0.0) {
+      d_antho = -antho_pigments[n];
+    }
+    if (d_flavo + flavo_pigments[n] < 0.0) {
+      d_flavo = -flavo_pigments[n];
+    }
+    auto dS = -(d_antho + d_flavo);
+    if (dS + substrate[n] < 0.0) {
+      auto dS_new = -substrate[n];
+      d_antho = d_antho * (dS_new / dS);
+      d_flavo = d_flavo * (dS_new / dS);
+      dS = dS_new;
+      if (d_antho + antho_pigments[n] < 0.0) {
+        d_antho = -antho_pigments[n];
+      }
+      if (d_flavo + flavo_pigments[n] < 0.0) {
+        d_flavo = -flavo_pigments[n];
+      }
+    }
+    antho_pigments[n] += d_antho;
+    flavo_pigments[n] += d_flavo;
+    substrate[n] += dS;
+  }
 }
-
 void PetalPhenotype::prepare_rk_pigment_states_stoch(
     const std::vector<double> &antho_ks, const std::vector<double> &flavo_ks,
-    const std::vector<double> &antho_Gs, const std::vector<double> &flavo_Gs,
+    const std::vector<double> &substrate_ks, const std::vector<double> &antho_Gs,
+    const std::vector<double> &flavo_Gs, const std::vector<double> &substrate_Gs,
+
     double mult, const Parameters &params) {
-  // TODO
+  // update antho_k, flavo_k, substrate_k using the antho_ks, flavo_ks,
+  // antho_Gs, flavo_Gs vectors
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    antho_k[n] = antho_pigments[n] + mult * (antho_ks[n] * params.dt + antho_Gs[n]);
+    flavo_k[n] = flavo_pigments[n] + mult * (flavo_ks[n] * params.dt + flavo_Gs[n]);
+    substrate_k[n] = std::max(
+        0.0, substrate[n] + mult * (substrate_ks[n] * params.dt - substrate_Gs[n]));
+    // cap here to prevent negative substrate values, since it is a substep it would
+    // not influence the
+  }
+  // Do no need to recalculate protein diffusion
+  // whether or not use abs?
 }
 
 void PetalPhenotype::pigment_rk_step_stoch(std::vector<double> &k_anthos,
                                            std::vector<double> &k_flavos,
+                                           std::vector<double> &k_substrate,
                                            std::vector<double> &antho_Gs,
                                            std::vector<double> &flavo_Gs,
+                                           std::vector<double> &substrate_Gs,
                                            const Parameters &params) {
-  // TODO
+  // calc ES
+  // since only 1 rnd is needed per pigment, no need to use rn
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    // calculate ES concentration within cell
+    calc_ES(n, params);
+    const auto da_intermediate = da_dt(n, params);
+    const auto df_intermediate = df_dt(n, params);
+#ifdef USE_ITO_SDE
+    // use Ito correction
+    // TODO
+    // right now, it is not used
+    k_anthos[n] = da_intermediate;
+    k_flavos[n] = df_intermediate;
+    k_substrate[n] = -(da_intermediate + df_intermediate);
+#else
+    // no correction
+    k_anthos[n] = da_intermediate;
+    k_flavos[n] = df_intermediate;
+    k_substrate[n] = -(da_intermediate + df_intermediate);
+#endif
+    // calc G pigments
+    double Wa = Ws_antho[n];
+    double Wf = Ws_flavo[n];
+
+    antho_Gs[n] = da_dt_stoch_G(da_intermediate, Wa, params.noise_modifier);
+    flavo_Gs[n] = df_dt_stoch_G(df_intermediate, Wf, params.noise_modifier);
+    substrate_Gs[n] = -(antho_Gs[n] + flavo_Gs[n]);
+  }
 }
 
-[[nodiscard]] inline double PetalPhenotype::da_dt_stoch_G(double rate,
-                                                          double W1) const {
-  // TODO
-  return 0.0;
+[[nodiscard]] inline double PetalPhenotype::da_dt_stoch_G(
+    double rate, double Wa, double noise_modifier) const {
+  return noise_modifier * Wa * std::sqrt(std::abs(rate));
 }
 
-[[nodiscard]] inline double PetalPhenotype::df_dt_stoch_G(double rate,
-                                                          double W2) const {
-  // TODO
-  return 0.0;
+[[nodiscard]] inline double PetalPhenotype::df_dt_stoch_G(
+    double rate, double Wf, double noise_modifier) const {
+  return noise_modifier * Wf * std::sqrt(std::abs(rate));
 }
 #endif
 
@@ -1082,7 +1181,8 @@ void PetalPhenotype::pigment_rk_step_stoch(std::vector<double> &k_anthos,
 //   // Update pigment and substrate values
 //   for (std::size_t n = 0; n < params.n_dev_cells; n++) {
 //     const double antho_dt = params.dt * (0.25 * k1_anthos[n] + 0.75 *
-//     k2_anthos[n]); const double flavo_dt = params.dt * (0.25 * k1_flavos[n] + 0.75
+//     k2_anthos[n]); const double flavo_dt = params.dt * (0.25 * k1_flavos[n] +
+//     0.75
 //     * k2_flavos[n]);
 
 //     antho_pigments[n] += antho_dt;
@@ -1142,7 +1242,7 @@ void PetalPhenotype::pigment_rk_step(std::vector<double> &k_anthos,
     k_anthos[n] = da_intermediate;
     k_flavos[n] = df_intermediate;
     k_substrate[n] = -(da_intermediate + df_intermediate);
-    //cap_pigment_values(n);
+    // cap_pigment_values(n);
   }
 }
 
@@ -1179,24 +1279,29 @@ void PetalPhenotype::calc_ES(std::size_t n, const Parameters &params) {
   const auto substrate = substrate_k[n];
 
   const double a = antho_E + flavo_E;
-  const double b = params.Km_pigment + antho_E + flavo_E + substrate;
+  const double b = -(params.Km_pigment + antho_E + flavo_E + substrate);
   const double c = substrate;
 
-  const double discriminant = b*b - 4 * c;
+  const double discriminant = b * b - 4 * a * c;
   const double sqrt_disc = std::sqrt(discriminant);
 
   // Numerically stable quadratic solve, see
   // https://math.stackexchange.com/questions/4000135/quadratic-formula-fails-numerically-at-small-a-coefficients/4000145#4000145
-  const double x_small = [&]{
-    if (b > 0.0) {
-      return (2.0 * c) / (b + sqrt_disc);
-    } else {
-      return (b - sqrt_disc) / (2.0 * a);
+  // c might get very small, b < 0.0
+  // take the smaller root as biologically meaningful root
+  const double x = [&]{
+    if (c == 0.0 || a == 0.0) {
+      // if a is too small, then the anthocyanin and flavonol concentrations
+      // are not affected by the substrate concentration
+      return 0.0;
     }
+    return 2 * c / (-b + sqrt_disc);
   }();
-
-  antho_ES[n] = antho_E * x_small;
-  flavo_ES[n] = flavo_E * x_small;
+  // if (a < 1e-12) {
+  //   x = 0.0;
+  // }
+  antho_ES[n] = antho_E * x;
+  flavo_ES[n] = flavo_E * x;
 }
 
 [[nodiscard]] double PetalPhenotype::da_dt(std::size_t n,

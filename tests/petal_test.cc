@@ -826,7 +826,159 @@ TEST(PetalPhenotype, WienerProcessRNGs) {
 Test whether the pigment concentration is conserved during development.
 */
 #ifdef USE_PIGMENT
-TEST(PetalPhenotype, PigmentConcervationMass) {
+
+#ifdef USE_STOCHASTIC_DIFF
+void print_histogram(const double *data, size_t n, int bins) {
+  double min = data[0], max = data[0];
+  for (size_t i = 1; i < n; ++i) {
+    if (data[i] < min) min = data[i];
+    if (data[i] > max) max = data[i];
+  }
+
+  double bin_width = (max - min) / bins;
+  int *counts = (int *)calloc(bins, sizeof(int));
+
+  for (size_t i = 0; i < n; ++i) {
+    int bin = (int)((data[i] - min) / bin_width);
+    if (bin == bins) bin = bins - 1;  // edge case
+    counts[bin]++;
+  }
+
+  int max_count = 0;
+  for (int i = 0; i < bins; ++i)
+    if (counts[i] > max_count) max_count = counts[i];
+
+  for (int i = 0; i < bins; ++i) {
+    double bin_start = min + i * bin_width;
+    printf("[%6.2f - %6.2f] | ", bin_start, bin_start + bin_width);
+    int bar_len = (int)(50.0 * counts[i] / max_count);  // scale to 50 chars
+    for (int j = 0; j < bar_len; ++j) printf("#");
+    printf(" (%d)\n", counts[i]);
+  }
+
+  free(counts);
+}
+TEST(PetalPhenotype, RNG_WienerNoiseDistributions) {
+  void print_histogram(const double *data, size_t n,
+                       int bins);  // Make sure this is defined above
+
+  rng::RNG RNG = rng::init_seeded_rng(42);
+
+  Parameters params;
+  disable_dimers(params);
+  params.morphology_database = PROJECT_SOURCE_DIR "/tests/data";
+  params.n_dev_steps = 700;
+  params.n_morphologies = 1;
+  params.n_gene_types = 2;
+  params.n_dev_cells = 320;
+
+  LinearGenome genome({
+      Gene(0, params),
+      Gene(1, params),
+  });
+
+  PetalPhenotype::pre_run(params);
+
+  std::vector<double> acc_mrna, acc_protein, acc_antho, acc_flavo;
+
+  for (int i = 0; i < 100; ++i) {
+    PetalPhenotype petal(genome, params, RNG);
+    petal.generate_intracellular_random_numbers(params, RNG);
+
+    for (const auto &v : petal.Ws_mrna)
+      acc_mrna.insert(acc_mrna.end(), v.begin(), v.end());
+
+    for (const auto &v : petal.Ws_protein)
+      acc_protein.insert(acc_protein.end(), v.begin(), v.end());
+
+    acc_antho.insert(acc_antho.end(), petal.Ws_antho.begin(), petal.Ws_antho.end());
+    acc_flavo.insert(acc_flavo.end(), petal.Ws_flavo.begin(), petal.Ws_flavo.end());
+  }
+
+  auto stats_and_plot = [](const std::string &label,
+                           const std::vector<double> &data) {
+    std::cout << "\n--- " << label << " (accumulated over 100 runs) ---\n";
+    print_histogram(data.data(), data.size(), 50);
+
+    double sum = 0.0, sq_sum = 0.0;
+    for (double x : data) {
+      sum += x;
+      sq_sum += x * x;
+    }
+    double mean = sum / data.size();
+    double stddev = std::sqrt(sq_sum / data.size() - mean * mean);
+    std::cout << "Mean: " << mean << ", Stddev: " << stddev << "\n";
+  };
+
+  stats_and_plot("Ws_mrna", acc_mrna);
+  stats_and_plot("Ws_protein", acc_protein);
+  stats_and_plot("Ws_antho", acc_antho);
+  stats_and_plot("Ws_flavo", acc_flavo);
+}
+constexpr static std::size_t PRIG_GENE_TYPE = 7;
+constexpr static std::size_t DIG_GENE_TYPE = 8;
+TEST(PetalPhenotype, PigmentConcervationMass_STOCH) {
+  rng::RNG RNG = rng::init_seeded_rng(11);
+
+  Parameters params;
+  disable_dimers(params);
+
+  params.morphology_database = PROJECT_SOURCE_DIR "/tests/data";
+  params.n_dev_steps = 700;
+  params.n_morphologies = 1;
+  params.n_gene_types = 12;
+  params.n_dev_cells = 320;
+
+  // Fewer steps so we can measure the housekeeping proteins
+  // params.n_dev_steps = 100;
+
+  // Create genome with housekeeping gene and no gene interactions
+  LinearGenome genome({
+      Gene(PRIG_GENE_TYPE, params),
+      Gene(DIG_GENE_TYPE, params),
+  });
+
+  PetalPhenotype::pre_run(params);
+
+  PetalPhenotype petal(genome, params, RNG);
+  constexpr double INIT_MRNA = 60.0;
+  constexpr double INIT_PROTEIN = 600.0;
+  constexpr double INIT_SUBSTRATE = 600.0;
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    petal.protein_states[PRIG_GENE_TYPE][n] = INIT_PROTEIN;
+    petal.protein_states[DIG_GENE_TYPE][n] = INIT_PROTEIN;
+    petal.substrate[n] = INIT_SUBSTRATE;
+  }
+
+  for (std::size_t i = 0; i < params.n_dev_steps; i++) {
+    petal.intracellular_dynamics_stoch(params, RNG);
+
+    for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+      // Ensure the substrate is conserved
+      petal.protein_states[PRIG_GENE_TYPE][n] = INIT_PROTEIN;
+      petal.protein_states[DIG_GENE_TYPE][n] = INIT_PROTEIN;
+      EXPECT_LE(std::abs(petal.substrate[n] + petal.antho_pigments[n] +
+                         petal.flavo_pigments[n] - INIT_SUBSTRATE),
+                1e-12);
+      EXPECT_GE(petal.antho_pigments[n], 0.0);
+      EXPECT_GE(petal.flavo_pigments[n], 0.0);
+      EXPECT_GE(petal.substrate[n], 0.0);
+      EXPECT_GE(petal.antho_ES[n], 0.0);
+      EXPECT_GE(petal.flavo_ES[n], 0.0);
+
+      EXPECT_LE(petal.protein_states[7][n] - petal.protein_states[8][n], 1e-12);
+      // EXPECT_LE(petal.antho_ES[n] - petal.flavo_ES[n], 1e-12);
+    }
+  }
+  for (std::size_t n = 0; n < params.n_dev_cells; n++) {
+    // Ensure the substrate is conserved
+
+    // EXPECT_LE(std::abs(petal.antho_pigments[n] - petal.flavo_pigments[n]), 1e-12);
+    EXPECT_LE(petal.substrate[n], 1e-12);
+  }
+}
+#else
+TEST(PetalPhenotype, PigmentConcervationMass_DETER) {
   rng::RNG RNG = rng::init_seeded_rng(11);
 
   Parameters params;
@@ -880,8 +1032,8 @@ TEST(PetalPhenotype, PigmentConcervationMass) {
       EXPECT_GE(petal.flavo_ES[n], 0.0);
 
       EXPECT_LE(petal.protein_states[7][n] - petal.protein_states[8][n], 1e-12)
-        << "antho_E" << petal.protein_states[7][n]
-        << " flavo_E" << petal.protein_states[8][n];
+          << "antho_E" << petal.protein_states[7][n] << " flavo_E"
+          << petal.protein_states[8][n];
       EXPECT_LE(petal.antho_ES[n] - petal.flavo_ES[n], 1e-12);
     }
   }
@@ -890,8 +1042,7 @@ TEST(PetalPhenotype, PigmentConcervationMass) {
 
     EXPECT_LE(std::abs(petal.antho_pigments[n] - petal.flavo_pigments[n]), 1e-12);
     EXPECT_LE(petal.substrate[n], 1e-12);
-
   }
 }
-
+#endif  // USE_STOCHASTIC_DIFF
 #endif
